@@ -18,14 +18,14 @@
     "prepare": "git config core.hooksPath scripts/git-hooks 2>/dev/null || true"
   },
   "devDependencies": {
-    "turbo": "2.11.9"
+    "turbo": "2.11.13"
   },
   "overrides": {
     "@hono/node-server": "^1.19.13",
     "@tootallnate/once": "^3.0.1",
     "cross-spawn": "^7.0.6",
     "effect": "^3.22.1",
-    "fast-uri": "3.1.8",
+    "fast-uri": "3.1.9",
     "lodash": "^4.18.1",
     "minimatch": "^9.0.7",
     "multer": "^2.3.0",
