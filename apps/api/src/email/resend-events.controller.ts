@@ -115,14 +115,20 @@ export class ResendEventsController {
 
     let event: ResendWebhookEvent;
     try {
-      event = this.webhook.verify(rawBody, {
+      // svix >= 2.11: verify() only checks the signature (it throws on a bad
+      // one) and no longer returns the parsed body, so parse the verified
+      // bytes ourselves. A verified-but-unparsable body is rejected the same
+      // way a bad signature is.
+      this.webhook.verify(rawBody, {
         'svix-id': svixId ?? '',
         'svix-timestamp': svixTimestamp ?? '',
         'svix-signature': svixSignature ?? '',
-      }) as ResendWebhookEvent;
+      });
+      event = JSON.parse(rawBody.toString('utf8')) as ResendWebhookEvent;
     } catch (err) {
       // WebhookVerificationError (bad signature, stale timestamp, missing
-      // headers). Log the class only — never the body or headers.
+      // headers) or SyntaxError (body not JSON). Log the class only — never
+      // the body or headers.
       const kind = err instanceof Error ? err.name : 'UnknownError';
       this.logger.warn({ event: 'RESEND_WEBHOOK_SIGNATURE_INVALID', kind });
       throw new ForbiddenException();
