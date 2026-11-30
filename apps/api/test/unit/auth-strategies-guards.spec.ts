@@ -265,6 +265,16 @@ describe('GoogleAuthGuard — callback failures', () => {
     expect(g.handleRequest(tokenError, false, undefined, ctxFor(CALLBACK, { code: 'used-code' }))).toBeNull();
   });
 
+  test('callback route with a trailing slash (Express serves it as the same route) + TokenError → no user, does not throw', () => {
+    const g = new GoogleAuthGuard();
+    expect(g.handleRequest(tokenError, false, undefined, ctxFor(`${CALLBACK}/`, { code: 'used-code' }))).toBeNull();
+  });
+
+  test('initiation route with a trailing slash is still NOT lenient', () => {
+    const g = new GoogleAuthGuard();
+    expect(() => g.handleRequest(tokenError, false, undefined, ctxFor(`${INITIATE}/`, {}))).toThrow(tokenError);
+  });
+
   test('callback route + cancelled consent (?error=access_denied, no user) → no user, does not throw', () => {
     const g = new GoogleAuthGuard();
     expect(

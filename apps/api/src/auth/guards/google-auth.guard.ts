@@ -36,9 +36,13 @@ function sanitizeCallbackUrl(raw: string | undefined): string {
   return decoded;
 }
 
-/** True for the route Google redirects back to (NOT the initiation route). */
+/**
+ * True for the route Google redirects back to (NOT the initiation route).
+ * Express (non-strict routing) serves '/google/callback/' as the same route, so
+ * trailing slashes are ignored.
+ */
 function isCallbackRoute(req: Request): boolean {
-  return typeof req.path === 'string' && req.path.endsWith('/google/callback');
+  return typeof req.path === 'string' && req.path.replace(/\/+$/, '').endsWith('/google/callback');
 }
 
 /**
