@@ -366,6 +366,13 @@ export class AuthController {
       return response.redirect(`${frontendUrl}/login?error=oauth_failed`);
     }
 
+    // Google refused the exchange (reused/expired one-time code, cancelled
+    // consent): GoogleAuthGuard hands us no user rather than throwing a 500.
+    // A failed login, not a server fault - send the browser back to /login.
+    if (!req.user) {
+      return response.redirect(`${frontendUrl}/login?error=oauth_failed`);
+    }
+
     try {
       const userData = await this.authService.handleGoogleAuth(req.user as GoogleProfile, response, req);
       if (userData.role === 'ADMIN') return response.redirect(`${frontendUrl}/admin/dashboard`);

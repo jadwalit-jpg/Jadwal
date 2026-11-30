@@ -241,3 +241,75 @@ describe('JwtAuthGuard + GoogleAuthGuard', () => {
     expect(g.canActivate).toBeInstanceOf(Function);
   });
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// GoogleAuthGuard.handleRequest — a refused callback is a failed login, not a 500
+// (production saw "500 TokenError" on /api/auth/google/callback, 2026-11-24)
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('GoogleAuthGuard — callback failures', () => {
+  const CALLBACK = '/api/auth/google/callback';
+  const INITIATE = '/api/auth/google';
+  const ctxFor = (path: string, query: Record<string, string>, cookie = jest.fn()) =>
+    ({
+      switchToHttp: () => ({
+        getRequest: () => ({ path, query }),
+        getResponse: () => ({ cookie }),
+      }),
+    }) as any;
+  const tokenError = Object.assign(new Error('Bad Request'), { name: 'TokenError' });
+  const goodUser = { googleId: 'g1' };
+
+  test('callback route + TokenError (reused/expired code) → no user, does not throw', () => {
+    const g = new GoogleAuthGuard();
+    expect(g.handleRequest(tokenError, false, undefined, ctxFor(CALLBACK, { code: 'used-code' }))).toBeNull();
+  });
+
+  test('callback route with a trailing slash (Express serves it as the same route) + TokenError → no user, does not throw', () => {
+    const g = new GoogleAuthGuard();
+    expect(g.handleRequest(tokenError, false, undefined, ctxFor(`${CALLBACK}/`, { code: 'used-code' }))).toBeNull();
+  });
+
+  test('initiation route with a trailing slash is still NOT lenient', () => {
+    const g = new GoogleAuthGuard();
+    expect(() => g.handleRequest(tokenError, false, undefined, ctxFor(`${INITIATE}/`, {}))).toThrow(tokenError);
+  });
+
+  test('callback route + cancelled consent (?error=access_denied, no user) → no user, does not throw', () => {
+    const g = new GoogleAuthGuard();
+    expect(
+      g.handleRequest(null, false, { message: 'access_denied' }, ctxFor(CALLBACK, { error: 'access_denied' })),
+    ).toBeNull();
+  });
+
+  test('callback route + a real user → returned unchanged', () => {
+    const g = new GoogleAuthGuard();
+    expect(g.handleRequest(null, goodUser, undefined, ctxFor(CALLBACK, { code: 'c' }))).toBe(goodUser);
+  });
+
+  test('initiation route + error → still throws (stock Passport behaviour, not swallowed)', () => {
+    const g = new GoogleAuthGuard();
+    expect(() => g.handleRequest(tokenError, false, undefined, ctxFor(INITIATE, {}))).toThrow(tokenError);
+  });
+
+  test('initiation route + ?error=x + no user → still throws (initiation is not made lenient)', () => {
+    const g = new GoogleAuthGuard();
+    expect(() => g.handleRequest(null, false, undefined, ctxFor(INITIATE, { error: 'x' }))).toThrow();
+  });
+
+  test('initiation leg still mints a nonce cookie and state', () => {
+    const g = new GoogleAuthGuard();
+    const cookie = jest.fn();
+    const opts: any = g.getAuthenticateOptions(ctxFor(INITIATE, {}, cookie));
+    expect(cookie).toHaveBeenCalledTimes(1);
+    expect(typeof opts.state).toBe('string');
+  });
+
+  test('callback leg (?code) does not mint a new nonce', () => {
+    const g = new GoogleAuthGuard();
+    const cookie = jest.fn();
+    const opts = g.getAuthenticateOptions(ctxFor(CALLBACK, { code: 'c' }, cookie));
+    expect(cookie).not.toHaveBeenCalled();
+    expect(opts).toEqual({ scope: ['email', 'profile'] });
+  });
+});
