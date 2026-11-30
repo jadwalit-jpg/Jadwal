@@ -1,4 +1,4 @@
-import { ExecutionContext, Injectable } from '@nestjs/common';
+import { ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Request, Response } from 'express';
 import * as crypto from 'crypto';
@@ -36,6 +36,11 @@ function sanitizeCallbackUrl(raw: string | undefined): string {
   return decoded;
 }
 
+/** True for the route Google redirects back to (NOT the initiation route). */
+function isCallbackRoute(req: Request): boolean {
+  return typeof req.path === 'string' && req.path.endsWith('/google/callback');
+}
+
 /**
  * Custom Google OAuth guard that embeds the post-login callbackUrl into
  * the OAuth `state` parameter so it survives the Google redirect round-trip.
@@ -46,6 +51,8 @@ function sanitizeCallbackUrl(raw: string | undefined): string {
  */
 @Injectable()
 export class GoogleAuthGuard extends AuthGuard('google') {
+  private readonly logger = new Logger(GoogleAuthGuard.name);
+
   override getAuthenticateOptions(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<Request>();
 
@@ -70,5 +77,29 @@ export class GoogleAuthGuard extends AuthGuard('google') {
     });
     const state = Buffer.from(JSON.stringify({ callbackUrl, nonce })).toString('base64url');
     return { scope: ['email', 'profile'], state };
+  }
+
+  /**
+   * Callback route only: if Google refuses the exchange (a reused or expired
+   * one-time code => TokenError, a cancelled consent screen, a failed profile
+   * fetch) that is a failed LOGIN, not a server fault. Hand the controller no
+   * user so it sends the browser back to /login?error=oauth_failed; the stock
+   * behaviour rethrows the error and it surfaced as a 500 (seen in production
+   * 2026-11-24). The initiation route keeps the stock Passport behaviour.
+   * Only the error NAME is logged - its message can carry the one-time code.
+   */
+  override handleRequest<TUser = any>(
+    err: any,
+    user: any,
+    info: any,
+    context: ExecutionContext,
+    status?: any,
+  ): TUser {
+    const req = context.switchToHttp().getRequest<Request>();
+    if (isCallbackRoute(req) && (err || !user)) {
+      this.logger.warn(`Google OAuth callback rejected (${err instanceof Error ? err.name : 'no user'})`);
+      return null as unknown as TUser;
+    }
+    return super.handleRequest(err, user, info, context, status);
   }
 }

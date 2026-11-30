@@ -403,6 +403,21 @@ describe('AuthController — Google OAuth callback', () => {
     expect(res.redirect.mock.calls[0][0]).toContain('/login?error=oauth_failed');
     expect(authSvc.handleGoogleAuth).not.toHaveBeenCalled();
   });
+
+  test('Google refused the exchange (no user, e.g. TokenError) → oauth_failed redirect, no session minted', async () => {
+    const { ctrl, authSvc } = await buildCtrl();
+    const res = makeResponseMock();
+    const req = makeRequestMock() as any;
+    // GoogleAuthGuard.handleRequest returns no user when Google rejects the code.
+    req.user = null;
+    req.query = { state: noncedState() };
+    req.cookies = { g_oauth_state: OAUTH_NONCE };
+
+    await ctrl.googleCallback(req, res as any);
+    expect(res.redirect).toHaveBeenCalledTimes(1);
+    expect(res.redirect.mock.calls[0][0]).toContain('/login?error=oauth_failed');
+    expect(authSvc.handleGoogleAuth).not.toHaveBeenCalled();
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
