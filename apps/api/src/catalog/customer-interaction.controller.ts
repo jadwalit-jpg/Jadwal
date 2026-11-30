@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Get, Param, Body, Query, ParseUUIDPipe,
+  Controller, Post, Get, Param, Body, ParseUUIDPipe,
   UseGuards, ForbiddenException, BadRequestException, NotFoundException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
