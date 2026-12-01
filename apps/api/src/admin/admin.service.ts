@@ -4,11 +4,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PaginationDto } from './dto/query-params.dto';
 import { ExportPaginationDto } from '../common/dto/pagination.dto';
 import { LoyaltyUserQueryDto } from './dto/loyalty-user-query.dto';
-import { Prisma } from '@prisma/client';
+import { Prisma, type TrendingEvent } from '@prisma/client';
 import { CreateCountryDto, UpdateCountryDto } from './dto/country.dto';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 import { CreateCityDto, UpdateCityDto } from './dto/city.dto';
-import { CreateTrendingEventDto, UpdateTrendingEventDto } from './dto/trending-event.dto';
+import { CreateTrendingEventDto, UpdateTrendingEventDto, TrendingListQueryDto } from './dto/trending-event.dto';
+import { qatarStartOfToday, trendingCurrentWhere, trendingEndedWhere, isTrendingEnded } from '../common/utils/trending-ended';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdatePlatformSettingsDto } from './dto/platform-settings.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
@@ -2463,16 +2464,72 @@ export class AdminService {
   }
 
   // ─── Trending Events CRUD ──────────────────────────────────
-  async getTrendingEvents(query: PaginationDto = {}) {
-    // Same bounded-list pattern. Default 20 / max 100.
+  /**
+   * Admin trending list: pages of `limit` over the whole table, with the real
+   * total, a name search in either language and an All / Current / Ended
+   * filter. Current cards (running, upcoming, undated) come first, soonest
+   * event first and undated last; ended cards follow, most recently ended
+   * first. "Ended" is the Qatar-time rule in common/utils/trending-ended.ts.
+   *
+   * The two groups are sorted in the database by two ordered queries joined
+   * at the page boundary (no raw SQL), so a page never mixes orders.
+   */
+  async getTrendingEvents(query: TrendingListQueryDto = {}) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    return this.prisma.client.trendingEvent.findMany({
-      // Stable pagination — id as tie-breaker on createdAt.
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit,
-      skip: (page - 1) * limit,
-    });
+    const status = query.status ?? 'ALL';
+    const search = query.search?.trim();
+    const db = this.prisma.client;
+    const cutoff = qatarStartOfToday();
+
+    // Case-insensitive match on either title; ILIKE compares Arabic letters as-is.
+    const nameMatch: Prisma.TrendingEventWhereInput = search
+      ? {
+          OR: [
+            { titleEn: { contains: search, mode: 'insensitive' } },
+            { titleAr: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+    const currentWhere: Prisma.TrendingEventWhereInput = { AND: [nameMatch, trendingCurrentWhere(cutoff)] };
+    const endedWhere: Prisma.TrendingEventWhereInput = { AND: [nameMatch, trendingEndedWhere(cutoff)] };
+
+    const [currentTotal, endedTotal] = await Promise.all([
+      status === 'ENDED' ? 0 : db.trendingEvent.count({ where: currentWhere }),
+      status === 'CURRENT' ? 0 : db.trendingEvent.count({ where: endedWhere }),
+    ]);
+    const total = currentTotal + endedTotal;
+    const skip = (page - 1) * limit;
+
+    const rows: TrendingEvent[] = [];
+    if (skip < currentTotal) {
+      rows.push(
+        ...(await db.trendingEvent.findMany({
+          where: currentWhere,
+          orderBy: [{ eventDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take: limit,
+        })),
+      );
+    }
+    if (rows.length < limit && endedTotal > 0) {
+      rows.push(
+        ...(await db.trendingEvent.findMany({
+          where: endedWhere,
+          orderBy: [{ eventDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }],
+          skip: Math.max(0, skip - currentTotal),
+          take: limit - rows.length,
+        })),
+      );
+    }
+
+    return {
+      data: rows.map((event) => ({ ...event, isEnded: isTrendingEnded(event, cutoff) })),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async createTrendingEvent(dto: CreateTrendingEventDto) {

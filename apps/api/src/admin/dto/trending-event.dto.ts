@@ -1,4 +1,5 @@
-import { IsString, IsOptional, IsBoolean, IsDateString, IsUrl, MaxLength, MinLength, registerDecorator, ValidationOptions } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsDateString, IsUrl, IsIn, IsInt, Min, Max, MaxLength, MinLength, registerDecorator, ValidationOptions } from 'class-validator';
+import { Type } from 'class-transformer';
 
 function IsNotPastDate(validationOptions?: ValidationOptions) {
   return function (object: object, propertyName: string) {
@@ -144,4 +145,37 @@ export class UpdateTrendingEventDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+export const TRENDING_STATUS_FILTERS = ['ALL', 'CURRENT', 'ENDED'] as const;
+export type TrendingStatusFilter = (typeof TRENDING_STATUS_FILTERS)[number];
+
+/**
+ * Query for GET /admin/settings/trending: the same page / limit / search
+ * rules as PaginationDto plus a strict All / Current / Ended filter (a
+ * standalone class because PaginationDto's `status` is a free-form string).
+ * "Ended" is the Qatar-time rule in common/utils/trending-ended.ts.
+ */
+export class TrendingListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @IsOptional()
+  @IsIn([...TRENDING_STATUS_FILTERS])
+  status?: TrendingStatusFilter;
 }

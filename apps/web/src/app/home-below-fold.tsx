@@ -323,6 +323,13 @@ export default function HomeBelowFold() {
             <div className="relative">
               <div
                 ref={trendingScrollRef}
+                // The collapsed row scrolls sideways, so keyboard users must be
+                // able to focus it (arrow keys then scroll it); cards only carry
+                // a button when their description is long. The expanded grid
+                // does not scroll and is not a tab stop. (axe: scrollable-region-focusable)
+                role={trendingExpanded ? undefined : 'region'}
+                aria-label={trendingExpanded ? undefined : t('home.trending')}
+                tabIndex={trendingExpanded ? undefined : 0}
                 className={cn(
                   trendingExpanded
                     // Expanded: responsive grid of every event (no snap-scroll).

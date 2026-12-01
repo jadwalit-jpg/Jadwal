@@ -1,18 +1,18 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import NextImage from 'next/image';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
 import { sanitize } from '@/lib/validation';
 import { useToast } from '@/components/toast';
 import AdminLayout from '../_components/admin-layout';
-import { Plus, Pencil, Trash2, X, Calendar, Clock, ImageIcon, AlertTriangle, MapPin } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Calendar, Clock, ImageIcon, AlertTriangle, MapPin, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import DatePicker from '@/components/date-picker';
 import TimePicker from '@/components/time-picker';
 
-interface TrendingEvent {
+export interface TrendingEvent {
   id: string;
   titleEn: string;
   titleAr: string;
@@ -24,7 +24,32 @@ interface TrendingEvent {
   countryId: string | null;
   isActive: boolean;
   createdAt: string;
+  /** Last day over in Qatar time (end date, else event date); undated cards never end. Server-computed. */
+  isEnded: boolean;
   country?: { nameEn: string } | null;
+}
+
+/** GET /admin/settings/trending — one page of cards plus the real total. */
+export interface TrendingListResponse {
+  data: TrendingEvent[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const TRENDING_PAGE_SIZE = 20;
+
+export const STATUS_FILTERS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'CURRENT', label: 'Current' },
+  { value: 'ENDED', label: 'Ended' },
+] as const;
+export type TrendingStatusFilter = (typeof STATUS_FILTERS)[number]['value'];
+
+/** The page to show after the server reports `totalPages` (e.g. after a delete emptied the current page). */
+export function clampPage(page: number, totalPages: number): number {
+  return Math.min(page, Math.max(1, totalPages));
 }
 
 const inputCls =
@@ -65,13 +90,36 @@ export default function AdminTrendingPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: events, isLoading } = useQuery<TrendingEvent[]>({
-    queryKey: ['admin', 'trending'],
+  // Paging, search and filter live on the server: the list is every card in
+  // the table, 20 per page, current cards first then ended ones.
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TrendingStatusFilter>('ALL');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSearch = (value: string) => {
+    setSearch(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => { setDebouncedSearch(value.trim()); setPage(1); }, 300);
+  };
+  useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current); }, []);
+
+  const { data, isLoading } = useQuery<TrendingListResponse>({
+    queryKey: ['admin', 'trending', page, debouncedSearch, statusFilter],
     queryFn: async () => {
-      const { data } = await api.get('/admin/settings/trending');
-      return data;
+      const params = new URLSearchParams({ page: String(page), limit: String(TRENDING_PAGE_SIZE) });
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      const res = await api.get(`/admin/settings/trending?${params}`);
+      return res.data;
     },
+    placeholderData: keepPreviousData,
   });
+
+  const events = data?.data;
+  const total = data?.total ?? 0;
+  const filtering = debouncedSearch !== '' || statusFilter !== 'ALL';
 
   const { data: countries = [] } = useQuery<{ id: string; nameEn: string }[]>({
     queryKey: ['admin', 'settings', 'countries'],
@@ -112,10 +160,14 @@ export default function AdminTrendingPage() {
     mutationFn: async (id: string) => {
       await api.delete(`/admin/settings/trending/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'trending'] });
+    onSuccess: async () => {
       setDeleteConfirm(null);
       toast('Trending item deleted');
+      // Stay on the same page; if the delete emptied it, step back to the
+      // last page that still exists (the refetch above reports totalPages).
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'trending'] });
+      const fresh = queryClient.getQueryData<TrendingListResponse>(['admin', 'trending', page, debouncedSearch, statusFilter]);
+      if (fresh && fresh.data.length === 0) setPage(clampPage(page, fresh.totalPages));
     },
     onError: () => { toast('Failed to delete trending item', 'error'); },
   });
@@ -242,10 +294,43 @@ export default function AdminTrendingPage() {
   return (
     <AdminLayout title="Trending Management" subtitle="Manage trending events and featured activities displayed on the platform.">
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-6">
-        <p className="text-sm text-gray-500 dark:text-slate-400">
-          {events?.length ?? 0} trending item{events?.length !== 1 ? 's' : ''}
-        </p>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+        <div className="flex flex-1 items-center flex-wrap gap-3 w-full">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-slate-500" />
+            <input
+              type="text"
+              aria-label="Search trending items by name"
+              placeholder="Search by event name (English or Arabic)"
+              value={search}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="w-full ps-10 pe-4 py-2.5 bg-white dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+            />
+          </div>
+          {/* All / Current / Ended — "ended" is decided by the server in Qatar time */}
+          <div role="group" aria-label="Filter by status" className="inline-flex items-center rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-1 shadow-sm">
+            {STATUS_FILTERS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={statusFilter === opt.value}
+                onClick={() => { setStatusFilter(opt.value); setPage(1); }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === opt.value
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {data && (
+            <p className="text-sm text-gray-500 dark:text-slate-400" data-testid="trending-total">
+              {total} trending item{total !== 1 ? 's' : ''}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           onClick={openCreate}
@@ -257,28 +342,35 @@ export default function AdminTrendingPage() {
       </div>
 
       {/* Events Grid */}
-      {isLoading ? (
+      {isLoading || !data ? (
         <TableSkeleton />
-      ) : events?.length === 0 ? (
+      ) : data.total === 0 ? (
         <div className="text-center py-20">
           <div className="mx-auto w-16 h-16 rounded-2xl bg-gray-100 dark:bg-slate-800/60 flex items-center justify-center mb-4">
             <Calendar className="h-8 w-8 text-gray-400 dark:text-slate-500" />
           </div>
-          <p className="text-gray-500 dark:text-slate-400 text-sm mb-4">No trending items yet</p>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-all cursor-pointer"
-          >
-            Add Your First Item
-          </button>
+          <p className="text-gray-500 dark:text-slate-400 text-sm mb-4">
+            {filtering ? 'No trending items match your search or filter' : 'No trending items yet'}
+          </p>
+          {!filtering && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-all cursor-pointer"
+            >
+              Add Your First Item
+            </button>
+          )}
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {events?.map((event) => {
             return (
               <div
                 key={event.id}
+                data-testid="trending-card"
+                data-ended={event.isEnded || undefined}
                 className="group rounded-2xl border border-gray-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 overflow-hidden hover:shadow-lg hover:shadow-blue-500/5 transition-all"
               >
                 {/* Image */}
@@ -287,13 +379,21 @@ export default function AdminTrendingPage() {
                     <img
                       src={event.image}
                       alt={event.titleEn}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${event.isEnded ? 'grayscale' : ''}`}
                       width={400}
                       height={176}
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full">
                       <ImageIcon className="h-12 w-12 text-gray-300 dark:text-slate-700" />
+                    </div>
+                  )}
+                  {/* Ended label — the card stays in admin but customers no longer see it */}
+                  {event.isEnded && (
+                    <div className="absolute top-3 inset-s-3">
+                      <span className="inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-800/85 text-white shadow-lg">
+                        Ended
+                      </span>
                     </div>
                   )}
                   {/* Status badge */}
@@ -372,6 +472,38 @@ export default function AdminTrendingPage() {
             );
           })}
         </div>
+
+        {data.totalPages > 1 && (
+          <div className="flex items-center justify-between mt-6 px-1">
+            <p className="text-xs text-gray-500 dark:text-slate-400">
+              Showing {((data.page - 1) * data.limit) + 1}–{Math.min(data.page * data.limit, data.total)} of {data.total}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Previous page"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-default transition-all cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4 text-gray-600 dark:text-slate-400" />
+              </button>
+              <span className="text-xs text-gray-600 dark:text-slate-400 font-medium" data-testid="trending-page">
+                {data.page} / {data.totalPages}
+              </span>
+              <button
+                type="button"
+                aria-label="Next page"
+                onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
+                disabled={page >= data.totalPages}
+                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-default transition-all cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4 text-gray-600 dark:text-slate-400" />
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
 
       {/* Create / Edit Modal */}
