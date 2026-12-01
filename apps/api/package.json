@@ -69,7 +69,7 @@
     "rxjs": "^7.8.2",
     "sharp": "^0.35.5",
     "svix": "^2.11.1",
-    "web-push": "^3.6.7",
+    "web-push": "^4.0.0",
     "zxcvbn": "^4.4.2"
   },
   "devDependencies": {
