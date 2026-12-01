@@ -1622,8 +1622,13 @@ export class BookingsService {
             if (!svc) {
               throw new BadRequestException('One or more selected extras are not available for this activity');
             }
-            // Determine quantity: from selectedExtrasQty if provided, otherwise default
-            let qty = dto.selectedExtrasQty?.[name] ?? dto.selectedExtrasQty?.[svc.name];
+            // Determine quantity: from selectedExtrasQty if provided, otherwise default.
+            // Own keys only — a name such as "constructor" must not read a
+            // function off Object.prototype and turn the quantity into NaN.
+            const qtyMap = dto.selectedExtrasQty;
+            const ownQty = (k: string): number | undefined =>
+              qtyMap && Object.prototype.hasOwnProperty.call(qtyMap, k) ? qtyMap[k] : undefined;
+            let qty = ownQty(name) ?? ownQty(svc.name);
             if (svc.wholeGroup) {
               // Whole group: every guest in the booking, whatever the browser
               // sent. The REAL guest count, not the minimum charged for the base
