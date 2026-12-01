@@ -15,6 +15,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
+import { randomUUID } from 'crypto';
 import { getTestContext, seedReference } from './_setup';
 import { BookingsController } from '../../src/bookings/bookings.controller';
 import { BookingsService } from '../../src/bookings/bookings.service';
@@ -104,7 +105,7 @@ function post(body: Record<string, unknown>) {
   const nights = 1; const checkIn = futureDate(10 + caseNo); const d = new Date(`${checkIn}T00:00:00.000Z`); d.setUTCDate(d.getUTCDate() + nights);
   return request(app.getHttpServer()).post('/bookings').send({
     activityId: seed.activity.id, checkInDate: checkIn, checkOutDate: d.toISOString().slice(0, 10), guests: 2,
-    bookingPhone: '+97455123456', idempotencyKey: '1f6e8c1e-3b2a-4c4d-9e8f-0a1b2c3d4e5f'.replace(/^1f6e8c1e/, (10000000 + caseNo).toString(16).padStart(8, '0')),
+    bookingPhone: '+97455123456', idempotencyKey: randomUUID(),
     ...body,
   });
 }
