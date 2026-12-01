@@ -202,6 +202,12 @@ jobs:
   # ("Cannot read properties of null (reading 'useState')") and takes the whole
   # frontend down. A stale `overrides` pin did exactly that to every Dependabot
   # PR for months while `main` looked healthy. Lockfile-only check — no install.
+  #
+  # The same job also guards the lockfile's `libc` markers on native binaries
+  # (glibc/musl variants of @next/swc, sharp, lightningcss, ...). npm 10/11 drop
+  # them silently whenever they rewrite the lockfile (it happened: 36 -> 0 on
+  # 2026-11-10, unnoticed for weeks). Kept in this job so the required check name
+  # "Single React" stays the same and no branch-protection change is needed.
   single-react:
     name: Single React
     runs-on: ubuntu-latest
@@ -218,6 +224,9 @@ jobs:
 
       - name: Exactly one copy of react / react-dom in the tree
         run: node scripts/check-single-react.mjs
+
+      - name: Native binaries keep their libc (glibc/musl) markers
+        run: node scripts/check-lockfile-libc.mjs
 
   # ─── Stage 4b: Lint (eslint on api + web) ──────────────────────
   lint:
