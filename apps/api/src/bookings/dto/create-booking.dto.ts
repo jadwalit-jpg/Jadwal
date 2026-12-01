@@ -38,6 +38,39 @@ class IsValidGuestBreakdown implements ValidatorConstraintInterface {
   }
 }
 
+/**
+ * selectedExtrasQty: add-on NAME → quantity. Names are whatever the vendor
+ * typed for the add-on ("Vip cabin", "وجبة غداء", "Photo-shoot"), so keys get
+ * the same limits selectedExtras already has (1–200 characters) rather than
+ * guestBreakdown's identifier rule, which rejected any name with a space.
+ * Prototype keys are refused outright; the service only ever reads own keys
+ * that match an add-on the listing offers.
+ */
+const EXTRAS_QTY_MAX_KEYS = 50;
+const EXTRAS_QTY_MAX_KEY_LENGTH = 200;
+const EXTRAS_QTY_MAX_VALUE = 500;
+const EXTRAS_QTY_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+@ValidatorConstraint({ name: 'isValidExtrasQty', async: false })
+export class IsValidExtrasQty implements ValidatorConstraintInterface {
+  validate(value: unknown, _args: ValidationArguments) {
+    if (value === undefined || value === null) return true;
+    if (typeof value !== 'object' || Array.isArray(value)) return false;
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length > EXTRAS_QTY_MAX_KEYS) return false;
+    for (const [key, val] of entries) {
+      if (typeof key !== 'string' || key.length < 1 || key.length > EXTRAS_QTY_MAX_KEY_LENGTH) return false;
+      if (EXTRAS_QTY_FORBIDDEN_KEYS.has(key)) return false;
+      if (typeof val !== 'number' || !Number.isInteger(val) || val < 1 || val > EXTRAS_QTY_MAX_VALUE) return false;
+    }
+    return true;
+  }
+
+  defaultMessage() {
+    return `selectedExtrasQty must map add-on names (1–${EXTRAS_QTY_MAX_KEY_LENGTH} characters, at most ${EXTRAS_QTY_MAX_KEYS}) to whole quantities from 1 to ${EXTRAS_QTY_MAX_VALUE}`;
+  }
+}
+
 export class CreateBookingDto {
   @IsUUID('4')
   activityId!: string;
@@ -135,7 +168,7 @@ export class CreateBookingDto {
 
   /** Quantity per extra: { "Food": 3, "VIP Upgrade": 1 }. Per-person extras can be 1..guests, per-booking always 1. */
   @IsOptional()
-  @Validate(IsValidGuestBreakdown) // reuse: same shape — string keys, non-negative integer values
+  @Validate(IsValidExtrasQty)
   selectedExtrasQty?: Record<string, number>;
 
   /** Vendor coupon code to apply (optional — typed manually by customer) */
