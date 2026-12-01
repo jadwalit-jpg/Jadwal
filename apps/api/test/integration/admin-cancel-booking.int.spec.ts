@@ -28,6 +28,25 @@ beforeAll(async () => { await ctx.start(); }, 30_000);
 beforeEach(async () => { await ctx.reset(); });
 afterAll(async () => { await ctx.stop(); });
 
+/**
+ * Customer notifications are sent fire-and-forget: the booking code does not
+ * await NotificationService.send(), so the row can land a few ms AFTER the
+ * service call returns. Reading it once raced that write and flaked in CI
+ * (note === null). Poll for it instead - same approach as waitForAuditRow in
+ * audit-log.int.spec.ts - and fail with a clear message if it never lands.
+ */
+async function waitForNotification(where: { userId: string; type: string }, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const row = await ctx.prisma.notification.findFirst({ where: where as any });
+    if (row) return row;
+    if (Date.now() > deadline) {
+      throw new Error(`${where.type} notification never landed within ${timeoutMs}ms (fire-and-forget write lost?)`);
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
 function makeServices() {
   const prismaSvc = { client: ctx.prisma } as any;
   const loyalty = new LoyaltyService(prismaSvc);
@@ -626,8 +645,8 @@ describe('outside refund (externalRefund)', () => {
     expect(Number(customer.loyaltyPoints)).toBe(105);
     const payment = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: booking.paymentId! } });
     expect(payment.refundMethod).toBeNull();
-    const note = await ctx.prisma.notification.findFirst({ where: { userId: seed.customer.id, type: 'BOOKING_CANCELLED' } });
-    expect(note!.message).toMatch(/refunded as Wanasa points/);
+    const note = await waitForNotification({ userId: seed.customer.id, type: 'BOOKING_CANCELLED' });
+    expect(note.message).toMatch(/refunded as Wanasa points/);
   });
 
   test('vendor payout already PAID: the clawback alert is still raised', async () => {
@@ -754,8 +773,8 @@ describe('outside refund (externalRefund)', () => {
       const customer = await ctx.prisma.user.findUniqueOrThrow({ where: { id: seed.customer.id } });
       expect(Number(customer.loyaltyPoints)).toBe(0);
       expect(await refundLedger(booking.id)).toHaveLength(0);
-      const note = await ctx.prisma.notification.findFirst({ where: { userId: seed.customer.id, type: 'REFUND_DECIDED' } });
-      expect(note!.message).toBe(`Your refund of QAR 100 for booking ${booking.ref} ("Sample Tour") was made by cash on 2 Nov 2026.`);
+      const note = await waitForNotification({ userId: seed.customer.id, type: 'REFUND_DECIDED' });
+      expect(note.message).toBe(`Your refund of QAR 100 for booking ${booking.ref} ("Sample Tour") was made by cash on 2 Nov 2026.`);
       expect(note!.message).not.toMatch(/Wanasa/i);
       const auditCall = bookingsAudit.log.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.action === 'REFUND_APPROVED_OUTSIDE');
       expect(auditCall).toMatchObject({ actorType: 'ADMIN', actorId: admin.id, entity: 'Booking', entityId: booking.id });
@@ -910,9 +929,9 @@ describe('Sealine overnight camp: DAILY per person (QAR 250), minimum 2 guests, 
     const after = await ctx.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(after.status).toBe('CANCELLED');
     expect(after.refundDecisionNote).toBe('Refunded outside the website: QAR 505 by Bank transfer on 1 Nov 2026. Ref: TRF-CAMP');
-    const note = await ctx.prisma.notification.findFirst({ where: { userId: seed.customer.id, type: 'BOOKING_CANCELLED' } });
-    expect(note!.message).toMatch(/Your refund of QAR 505 was made by bank transfer on 1 Nov 2026\./);
-    expect(note!.message).not.toMatch(/Wanasa/i);
+    const note = await waitForNotification({ userId: seed.customer.id, type: 'BOOKING_CANCELLED' });
+    expect(note.message).toMatch(/Your refund of QAR 505 was made by bank transfer on 1 Nov 2026\./);
+    expect(note.message).not.toMatch(/Wanasa/i);
 
     expect(dayOf(await bookings.getCalendarAvailability(seed.activity.id, monthOf(checkIn)), checkIn)).toMatchObject({ booked: 0, available: CAPACITY });
     expect(await bookings.getDailyAvailability(seed.activity.id, checkIn, checkOut)).toMatchObject({ booked: 0, available: CAPACITY });
