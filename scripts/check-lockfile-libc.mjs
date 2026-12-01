@@ -46,8 +46,9 @@ const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta
 function expectedLibc(name) {
   // NOT the 32-bit ARM `*-gnueabihf` / `*-musleabihf` packages: the registry declares
   // no libc for them, so npm cannot (and does not) write a marker.
-  if (/(^|[-/])linuxmusl[-/]|-musl$/.test(name)) return 'musl';
-  if (/-gnu$|-glibc$/.test(name)) return 'glibc';
+  // Plain string checks on purpose: no regex alternation, so no precedence trap.
+  if (name.includes('linuxmusl') || name.endsWith('-musl')) return 'musl';
+  if (name.endsWith('-gnu') || name.endsWith('-glibc')) return 'glibc';
   // sharp ships its glibc build under a plain `linux-<cpu>` name.
   if (/^@img\/sharp(-libvips)?-linux-(?!wasm)/.test(name)) return 'glibc';
   return null;
