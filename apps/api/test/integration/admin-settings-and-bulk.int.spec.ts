@@ -9,6 +9,7 @@
  */
 
 import { getTestContext, seedReference } from './_setup';
+import { CatalogController } from '../../src/catalog/catalog.controller';
 import { AdminService } from '../../src/admin/admin.service';
 import { LoyaltyService } from '../../src/common/services/loyalty.service';
 import { ForbiddenException } from '@nestjs/common';
@@ -128,8 +129,10 @@ describe('AdminService trending events — CRUD', () => {
 
     // LIST
     const list = await admin.getTrendingEvents();
-    expect(list).toHaveLength(1);
-    expect(list[0].id).toBe(created.id);
+    expect(list.total).toBe(1);
+    expect(list.data).toHaveLength(1);
+    expect(list.data[0].id).toBe(created.id);
+    expect(list.data[0].isEnded).toBe(false);
 
     // UPDATE
     const updated = await admin.updateTrendingEvent(created.id, {
@@ -140,6 +143,187 @@ describe('AdminService trending events — CRUD', () => {
     // DELETE
     await admin.deleteTrendingEvent(created.id);
     expect(await ctx.prisma.trendingEvent.count()).toBe(0);
+  });
+});
+
+// ═════════════════════════════════════════════════
+// Trending events — paging, order, search, ended rule
+// ═════════════════════════════════════════════════
+
+/** Instants in Qatar time (UTC+3), independent of the helper under test. */
+const qatarAt = (ymd: string, time = '00:00:00') => new Date(`${ymd}T${time}+03:00`);
+function qatarYmd(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+function shiftYmd(ymd: string, days: number): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+type TrendingSeed = { titleEn: string; titleAr?: string; eventDate?: Date | null; eventEndDate?: Date | null; isActive?: boolean };
+async function seedTrending(rows: TrendingSeed[]) {
+  for (const r of rows) {
+    await ctx.prisma.trendingEvent.create({
+      data: {
+        titleEn: r.titleEn, titleAr: r.titleAr ?? `${r.titleEn} AR`,
+        eventDate: r.eventDate ?? null, eventEndDate: r.eventEndDate ?? null,
+        isActive: r.isActive ?? true,
+      },
+    });
+  }
+}
+const titles = (res: { data: Array<{ titleEn: string }> }) => res.data.map((e) => e.titleEn);
+const pad2 = (n: number) => String(n).padStart(2, '0');
+function makeCatalog() {
+  const refCache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) };
+  return new CatalogController({ client: ctx.prisma } as any, refCache as any, { get: () => '' } as any);
+}
+
+describe('AdminService trending events — paging, order, search, ended rule', () => {
+  const today = qatarYmd();
+  const yesterday = shiftYmd(today, -1);
+  const tomorrow = shiftYmd(today, 1);
+
+  test('pages of 20 with the real total; current cards first by date, undated last, then ended most recent first', async () => {
+    const rows: TrendingSeed[] = [];
+    for (let i = 0; i < 23; i++) rows.push({ titleEn: `Upcoming ${pad2(i)}`, eventDate: qatarAt(shiftYmd(tomorrow, i), '18:00:00') });
+    rows.push({ titleEn: 'Undated' });
+    rows.push({ titleEn: 'Ended old', eventDate: qatarAt(shiftYmd(today, -30)) });
+    rows.push({ titleEn: 'Ended recent', eventDate: qatarAt(shiftYmd(today, -5)), eventEndDate: qatarAt(yesterday, '23:59:59') });
+    // Insert in reverse so "newest added first" (the old order) would be wrong.
+    await seedTrending([...rows].reverse());
+    const admin = makeAdmin();
+
+    const page1 = await admin.getTrendingEvents({ page: 1, limit: 20 });
+    expect(page1).toEqual(expect.objectContaining({ total: 26, page: 1, limit: 20, totalPages: 2 }));
+    expect(titles(page1)).toEqual(Array.from({ length: 20 }, (_, i) => `Upcoming ${pad2(i)}`));
+    expect(page1.data.every((e) => e.isEnded === false)).toBe(true);
+
+    const page2 = await admin.getTrendingEvents({ page: 2, limit: 20 });
+    expect(page2.total).toBe(26);
+    expect(titles(page2)).toEqual(['Upcoming 20', 'Upcoming 21', 'Upcoming 22', 'Undated', 'Ended recent', 'Ended old']);
+    expect(page2.data.map((e) => e.isEnded)).toEqual([false, false, false, false, true, true]);
+
+    // One big page gives the same sequence; a page past the end is empty but keeps the total.
+    const all = await admin.getTrendingEvents({ limit: 100 });
+    expect(titles(all)).toEqual([...titles(page1), ...titles(page2)]);
+    const page3 = await admin.getTrendingEvents({ page: 3, limit: 20 });
+    expect(page3.data).toEqual([]);
+    expect(page3.total).toBe(26);
+
+    // Defaults: page 1 of 20.
+    const defaults = await admin.getTrendingEvents();
+    expect(defaults.data).toHaveLength(20);
+    expect(defaults).toEqual(expect.objectContaining({ page: 1, limit: 20 }));
+  });
+
+  test('a page that starts inside the ended group is sliced from the right offset', async () => {
+    await seedTrending([
+      { titleEn: 'C1', eventDate: qatarAt(tomorrow) },
+      { titleEn: 'C2', eventDate: qatarAt(shiftYmd(tomorrow, 1)) },
+      { titleEn: 'C3', eventDate: qatarAt(shiftYmd(tomorrow, 2)) },
+      { titleEn: 'E1', eventDate: qatarAt(yesterday) },
+      { titleEn: 'E2', eventDate: qatarAt(shiftYmd(today, -2)) },
+      { titleEn: 'E3', eventDate: qatarAt(shiftYmd(today, -3)) },
+      { titleEn: 'E4', eventDate: qatarAt(shiftYmd(today, -4)) },
+      { titleEn: 'E5', eventDate: qatarAt(shiftYmd(today, -5)) },
+    ]);
+    const admin = makeAdmin();
+    const pages = await Promise.all([1, 2, 3, 4, 5].map((page) => admin.getTrendingEvents({ page, limit: 2 })));
+    expect(pages.map(titles)).toEqual([['C1', 'C2'], ['C3', 'E1'], ['E2', 'E3'], ['E4', 'E5'], []]);
+    expect(pages.map((p) => p.totalPages)).toEqual([4, 4, 4, 4, 4]);
+  });
+
+  test('search matches the English or Arabic name, case-insensitively, across the whole table', async () => {
+    await seedTrending([
+      { titleEn: 'Doha Winter Festival', titleAr: 'مهرجان الدوحة الشتوي', eventDate: qatarAt(tomorrow) },
+      { titleEn: 'Lusail Night Run', titleAr: 'سباق لوسيل الليلي', eventDate: qatarAt(shiftYmd(tomorrow, 3)) },
+      { titleEn: 'Katara Food Fair', titleAr: 'معرض كتارا للطعام', eventDate: qatarAt(shiftYmd(today, -10)) }, // ended
+    ]);
+    const admin = makeAdmin();
+
+    const en = await admin.getTrendingEvents({ search: 'doha' });
+    expect(en.total).toBe(1);
+    expect(titles(en)).toEqual(['Doha Winter Festival']);
+
+    const ar = await admin.getTrendingEvents({ search: 'لوسيل' });
+    expect(ar.total).toBe(1);
+    expect(titles(ar)).toEqual(['Lusail Night Run']);
+
+    // An ended card is still found (admin keeps it) and labelled.
+    const ended = await admin.getTrendingEvents({ search: 'كتارا' });
+    expect(titles(ended)).toEqual(['Katara Food Fair']);
+    expect(ended.data[0].isEnded).toBe(true);
+
+    // Search and filter combine; whitespace around the term is ignored.
+    expect((await admin.getTrendingEvents({ search: 'katara', status: 'CURRENT' })).total).toBe(0);
+    expect((await admin.getTrendingEvents({ search: 'katara', status: 'ENDED' })).total).toBe(1);
+    expect((await admin.getTrendingEvents({ search: '  Lusail ' })).total).toBe(1);
+
+    // No match: empty first page, zero pages.
+    expect(await admin.getTrendingEvents({ search: 'nothing here' })).toEqual({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
+  });
+
+  test('All / Current / Ended filter and the Qatar-time boundary on the last day', async () => {
+    await seedTrending([
+      { titleEn: 'ends today 23:59', eventDate: qatarAt(yesterday), eventEndDate: qatarAt(today, '23:59:59') },
+      { titleEn: 'ends today 00:00', eventDate: qatarAt(shiftYmd(today, -2)), eventEndDate: qatarAt(today) },
+      { titleEn: 'single day today', eventDate: qatarAt(today, '19:00:00') },
+      { titleEn: 'single day today 00:00', eventDate: qatarAt(today) },
+      { titleEn: 'tomorrow', eventDate: qatarAt(tomorrow) },
+      { titleEn: 'no date' },
+      { titleEn: 'running since last month', eventDate: qatarAt(shiftYmd(today, -30)), eventEndDate: qatarAt(shiftYmd(today, 7), '23:59:59') },
+      { titleEn: 'ended yesterday 23:59', eventDate: qatarAt(shiftYmd(today, -3)), eventEndDate: qatarAt(yesterday, '23:59:59') },
+      { titleEn: 'single day yesterday', eventDate: qatarAt(yesterday, '23:00:00') },
+    ]);
+    const admin = makeAdmin();
+
+    const current = await admin.getTrendingEvents({ status: 'CURRENT', limit: 100 });
+    expect(current.total).toBe(7);
+    expect(titles(current)).toEqual([
+      // current cards sort by event (start) date ascending; undated last
+      'running since last month', 'ends today 00:00', 'ends today 23:59', 'single day today 00:00',
+      'single day today', 'tomorrow', 'no date',
+    ]);
+    expect(current.data.every((e) => !e.isEnded)).toBe(true);
+
+    const ended = await admin.getTrendingEvents({ status: 'ENDED' });
+    expect(ended.total).toBe(2);
+    expect(titles(ended)).toEqual(['single day yesterday', 'ended yesterday 23:59']);
+    expect(ended.data.every((e) => e.isEnded)).toBe(true);
+
+    const all = await admin.getTrendingEvents({ status: 'ALL' });
+    expect(all.total).toBe(9);
+    expect(titles(all)).toEqual([...titles(current), ...titles(ended)]);
+  });
+
+  test('public /catalog/trending hides ended and inactive cards, keeps country scoping and its array shape', async () => {
+    const seed = await seedReference(ctx.prisma);
+    await seedTrending([
+      { titleEn: 'current', eventDate: qatarAt(tomorrow) },
+      { titleEn: 'last day today', eventDate: qatarAt(yesterday), eventEndDate: qatarAt(today, '23:59:59') },
+      { titleEn: 'no date' },
+      { titleEn: 'ended', eventDate: qatarAt(yesterday, '20:00:00') },
+      { titleEn: 'ended by end date', eventDate: qatarAt(shiftYmd(today, -9)), eventEndDate: qatarAt(yesterday, '23:59:59') },
+      { titleEn: 'inactive current', eventDate: qatarAt(tomorrow), isActive: false },
+    ]);
+    await ctx.prisma.trendingEvent.create({
+      data: { titleEn: 'country only', titleAr: 'لبلد واحد', countryId: seed.country.id, eventDate: qatarAt(tomorrow), isActive: true },
+    });
+    const catalog = makeCatalog();
+
+    const everywhere = await catalog.getTrending();
+    expect(Array.isArray(everywhere)).toBe(true);
+    expect(everywhere.map((e) => e.titleEn).sort()).toEqual(['country only', 'current', 'last day today', 'no date']);
+    // Same public fields as before: no isActive / isEnded / timestamps leak.
+    expect(Object.keys(everywhere[0]).sort()).toEqual([
+      'countryId', 'description', 'descriptionAr', 'eventDate', 'eventEndDate', 'id', 'image', 'titleAr', 'titleEn',
+    ]);
+
+    expect((await catalog.getTrending(seed.country.id)).map((e) => e.titleEn).sort())
+      .toEqual(['country only', 'current', 'last day today', 'no date']);
+    expect((await catalog.getTrending(crypto.randomUUID())).map((e) => e.titleEn).sort())
+      .toEqual(['current', 'last day today', 'no date']);
   });
 });
 

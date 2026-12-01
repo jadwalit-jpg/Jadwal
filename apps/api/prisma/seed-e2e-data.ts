@@ -935,6 +935,43 @@ async function main() {
     });
   }
 
+  // ── Trending cards (admin paging + the "ended" rule; admin-trending-paging
+  // and home-trending-ended specs). 22 upcoming + 1 undated + 1 ended = 24
+  // rows, so /admin/trending has a second page. Fixed ids keep the seed
+  // idempotent; dates are relative to the run so the ended card is always
+  // "yesterday" in Qatar time and the upcoming ones always lie ahead.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const qatarToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const qatarMidnight = new Date(`${qatarToday}T00:00:00+03:00`);
+  const trendingId = (n: number) => `e2e7e000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const trendingRows = [
+    ...Array.from({ length: 22 }, (_, i) => ({
+      id: trendingId(i + 1),
+      titleEn: `E2E Trending ${String(i + 1).padStart(2, '0')}`,
+      titleAr: `فعالية تجريبية ${String(i + 1).padStart(2, '0')}`,
+      description: `Seeded upcoming trending card ${i + 1}`,
+      // 18:00 Qatar, i+1 days ahead: ascending event dates → card 21 opens page 2.
+      eventDate: new Date(qatarMidnight.getTime() + (i + 1) * DAY_MS + 18 * 60 * 60 * 1000),
+      eventEndDate: null as Date | null,
+    })),
+    {
+      id: trendingId(23), titleEn: 'E2E Undated Trending', titleAr: 'فعالية تجريبية بلا تاريخ',
+      description: 'Seeded card with no date: never ends', eventDate: null as Date | null, eventEndDate: null as Date | null,
+    },
+    {
+      id: trendingId(24), titleEn: 'E2E Ended Trending', titleAr: 'فعالية تجريبية منتهية',
+      description: 'Seeded card whose last day was yesterday (Qatar time)',
+      eventDate: new Date(qatarMidnight.getTime() - 3 * DAY_MS), eventEndDate: new Date(qatarMidnight.getTime() - 1000) as Date | null,
+    },
+  ];
+  for (const row of trendingRows) {
+    await prisma.trendingEvent.upsert({
+      where: { id: row.id },
+      create: { ...row, countryId: null, isActive: true },
+      update: { ...row, countryId: null, isActive: true },
+    });
+  }
+
   console.log('E2E data seeded:');
   console.log('  activities (5):    1 ACTIVE-HOURLY (e2e-activity) + 1 ACTIVE-HOURLY +');
   console.log('                     1 ACTIVE-DAILY + 1 PENDING-DAILY + 1 INACTIVE-HOURLY');
@@ -943,6 +980,7 @@ async function main() {
   console.log('  bookings (4):      pending / confirmed / refund-pending / completed');
   console.log('  reviews (2):       on e2e-activity (5★ + 4★)');
   console.log('  review asks (2):   JDWL-E2ERVWA (pop-up) + JDWL-E2ERVWB (/review page)');
+  console.log('  trending (24):     E2E Trending 01-22 (upcoming) + undated + E2E Ended Trending');
   console.log('  payout-request:    1 PENDING for 450 QAR');
   console.log('  audit-logs (3):    1 FINANCIAL (4y old) + 2 OPERATIONAL');
   console.log('  loyalty points:    50 (customer)');

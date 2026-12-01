@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReferenceDataCacheService } from '../redis/reference-data-cache.service';
 import { RATE_LIMIT_VENDOR } from '../common/throttle-config';
 import { nowInTimezone } from '../common/validators/timezone';
+import { qatarStartOfToday, trendingCurrentWhere } from '../common/utils/trending-ended';
 
 /**
  * Cache-Control values for public catalog GETs (Stream D, perf sprint).
@@ -203,8 +204,14 @@ export class CatalogController {
   @Throttle(RATE_LIMIT_VENDOR)
   @CatalogCache(CACHE_LIVE_SHORT)
   getTrending(@Query('countryId') countryId?: string) {
-    // Return events for the given country + global events (countryId = null)
-    const where: any = { isActive: true };
+    // Events for the given country + global events (countryId = null), and
+    // only cards whose last day has not passed in Qatar time: ended events
+    // leave the home page by themselves (see common/utils/trending-ended.ts).
+    // Admin keeps them until they are deleted. Edge cache: CACHE_LIVE_SHORT.
+    const where: Prisma.TrendingEventWhereInput = {
+      isActive: true,
+      AND: [trendingCurrentWhere(qatarStartOfToday())],
+    };
     if (countryId) {
       where.OR = [{ countryId }, { countryId: null }];
     }

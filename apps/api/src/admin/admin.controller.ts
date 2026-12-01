@@ -41,7 +41,7 @@ import { CreateCityDto, UpdateCityDto } from './dto/city.dto';
 import { UpdateCouponStatusDto } from './dto/coupon-status.dto';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCommissionDto, UpdateVendorCommissionDto } from './dto/commission.dto';
-import { CreateTrendingEventDto, UpdateTrendingEventDto } from './dto/trending-event.dto';
+import { CreateTrendingEventDto, UpdateTrendingEventDto, TrendingListQueryDto } from './dto/trending-event.dto';
 import { UpdatePlatformSettingsDto } from './dto/platform-settings.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 import { CreateActivityBlockDto } from '../vendor/dto/create-activity-block.dto';
@@ -553,7 +553,7 @@ export class AdminController {
   }
 
   @Get('settings/trending')
-  getTrendingEvents(@Query() query: PaginationDto) {
+  getTrendingEvents(@Query() query: TrendingListQueryDto) {
     return this.adminService.getTrendingEvents(query);
   }
 
