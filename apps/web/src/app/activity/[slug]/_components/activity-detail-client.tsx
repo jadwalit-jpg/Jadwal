@@ -86,7 +86,8 @@ export interface ActivityDetail {
   extraServices: { name: string; nameAr?: string; price: number; perPerson?: boolean; wholeGroup?: boolean }[] | null;
   cancellationPolicy: string | null;
   createdAt: string;
-  category: { nameEn: string; nameAr: string } | null;
+  category: { nameEn: string; nameAr: string; slug?: string } | null;
+  subCategoryId?: string | null;
   city: { nameEn: string; nameAr: string } | null;
   country: { nameEn: string; nameAr: string; currencyCode: string } | null;
   vendor: { businessNameEn: string; businessNameAr: string; slug: string } | null;
@@ -148,8 +149,14 @@ function Section({
 export default function ActivityDetailClient({
   slug,
   initialActivity,
+  landing = null,
+  moreLikeThis = null,
 }: {
   slug: string;
+  /** The listing's SEO landing page (server-resolved): the category crumb links to it. */
+  landing?: { slug: string; h1: { en: string; ar: string } } | null;
+  /** Server-rendered "More like this" block, shown above the footer. */
+  moreLikeThis?: React.ReactNode;
   // Server-fetched activity (from page.tsx) seeded into react-query so the body
   // renders in the SSR HTML for crawlers. null on an API blip → the client
   // fetches on mount (the pre-SSR behaviour). Either way interactivity is
@@ -432,7 +439,19 @@ export default function ActivityDetailClient({
                 {t('nav.explore')}
               </Link>
             </li>
-            {categoryName ? (
+            {landing ? (
+              <>
+                <li aria-hidden="true" className="text-jadwal-text-faint">/</li>
+                <li>
+                  <Link
+                    href={`/${landing.slug}`}
+                    className="font-semibold hover:text-jadwal-primary transition-colors"
+                  >
+                    {isRtl ? landing.h1.ar : landing.h1.en}
+                  </Link>
+                </li>
+              </>
+            ) : categoryName ? (
               <>
                 <li aria-hidden="true" className="text-jadwal-text-faint">/</li>
                 <li className="font-semibold">{categoryName}</li>
@@ -1321,6 +1340,8 @@ export default function ActivityDetailClient({
           </div>
         </aside>
       </div>
+
+      {moreLikeThis}
 
       {/* Mobile pinned booking CTA */}
       <div className="lg:hidden sticky bottom-0 inset-x-0 z-30 border-t border-jadwal-border-subtle bg-jadwal-surface/95 backdrop-blur-md">

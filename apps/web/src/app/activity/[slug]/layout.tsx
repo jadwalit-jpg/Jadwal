@@ -26,7 +26,9 @@ import { notFound } from 'next/navigation';
 import { JsonLd } from '@/components/json-ld';
 import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
 import { readLangServer } from '@/lib/lang-cookie.server';
-import { localeAlternates } from '@/lib/locale-path';
+import { localeAlternates, localePath } from '@/lib/locale-path';
+import { landingForActivityDetail } from '@/lib/activity-landing.server';
+import { landingCopy } from '@/lib/seo-landings';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -209,12 +211,19 @@ export default async function ActivityLayout({
   // ── Product (+ Offer + AggregateRating) ──
   const product = buildProductJsonLd(activity, { lang, url: activityUrl, title, description, image });
 
-  // ── BreadcrumbList: Home → [Category] → Activity ──
-  const category = categoryCrumb(activity, lang, origin);
+  // ── BreadcrumbList: Home → [landing page | category] → Activity ──
+  // The listing's landing page (its H1 + URL, /ar/... in Arabic) when one
+  // matches; otherwise the category crumb as before. Every crumb points at the
+  // page in the current language.
+  const at = (path: string) => `${origin}${localePath(path, lang)}`;
+  const landing = await landingForActivityDetail(activity);
+  const middle = landing
+    ? { name: landingCopy(landing, lang).h1, item: at(`/${landing.slug}`) }
+    : categoryCrumb(activity, lang, origin);
   const breadcrumb = buildBreadcrumbJsonLd([
-    { name: lang === 'ar' ? 'الرئيسية' : 'Home', item: origin },
-    ...(category ? [category] : []),
-    { name: title, item: activityUrl },
+    { name: lang === 'ar' ? 'الرئيسية' : 'Home', item: lang === 'ar' ? `${origin}/ar` : origin },
+    ...(middle ? [middle] : []),
+    { name: title, item: at(`/activity/${slug}`) },
   ]);
 
   return (

@@ -78,7 +78,8 @@ export function categoryCrumb(activity: PublicActivity, lang: Lang, origin: stri
   const name = lang === 'ar' ? activity.category?.nameAr : activity.category?.nameEn;
   const slug = activity.category?.slug;
   if (!name || !slug) return null;
-  return { name, item: `${origin}/explore?category=${encodeURIComponent(slug)}` };
+  const explore = lang === 'ar' ? '/ar/explore' : '/explore';
+  return { name, item: `${origin}${explore}?category=${encodeURIComponent(slug)}` };
 }
 
 export function buildBreadcrumbJsonLd(crumbs: Crumb[]): Record<string, unknown> {

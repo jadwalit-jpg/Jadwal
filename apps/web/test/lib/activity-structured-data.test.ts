@@ -65,7 +65,10 @@ describe('categoryCrumb + buildBreadcrumbJsonLd', () => {
       name: 'Leisure & Fun',
       item: `${ORIGIN}/explore?category=leisure-fun`,
     });
-    expect(categoryCrumb(overnight, 'ar', ORIGIN)?.name).toBe('ترفيه ومرح');
+    expect(categoryCrumb(overnight, 'ar', ORIGIN)).toEqual({
+      name: 'ترفيه ومرح',
+      item: `${ORIGIN}/ar/explore?category=leisure-fun`,
+    });
   });
 
   it('no category slug → no crumb', () => {
