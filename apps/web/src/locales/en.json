@@ -332,6 +332,8 @@
     "notAvailable": "This booking cannot be rated.",
     "notFound": "We could not find this booking in your account.",
     "customersOnly": "Only customers can rate an activity.",
+    "googleLine": "Enjoyed it? A Google review helps other families find us.",
+    "googleLink": "Review us on Google",
     "viewListing": "View the activity"
   },
   "likes": {
