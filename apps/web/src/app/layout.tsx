@@ -22,6 +22,7 @@ import { Suspense } from "react";
 import { CustomerShell } from "@/components/customer-shell";
 import { LandingNavProvider } from "@/context/landing-nav-context";
 import { landingNavItems } from "@/lib/landing-nav";
+import { organizationJsonLd } from "@/lib/organization-structured-data";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { JsonLd } from "@/components/json-ld";
 import { readLangServer } from "@/lib/lang-cookie.server";
@@ -191,14 +192,7 @@ export default async function RootLayout({
   // sitelinks search box in Google results (targets /explore?search=, the
   // param the explore page actually reads). Emitted on every page via the
   // root layout. Classic rich-result SEO — not AI/GEO.
-  const orgJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "AL Jadwal",
-    url: siteUrl.toString(),
-    logo: new URL("/android-chrome-512x512.png", siteUrl).toString(),
-    sameAs: ["https://www.instagram.com/jadwal.qtr/"],
-  };
+  const orgJsonLd = organizationJsonLd(siteUrl);
   const webSiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
