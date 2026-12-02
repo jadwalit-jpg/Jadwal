@@ -109,3 +109,38 @@ describe('fetchActivitiesForLanding — plain landings are unchanged', () => {
     expect(calls[0]).toContain('limit=12');
   });
 });
+
+describe('fetchActivitiesForLanding — more listings than one API page', () => {
+  // The catalog API caps each request at 20. A landing asking for more must
+  // follow the pages, or listings past the first page never show (Dec 2026:
+  // the water page has 27 listings and showed 12).
+  const ALL = Array.from({ length: 27 }, (_, i) => row(`w${i + 1}`));
+
+  beforeEach(() => {
+    calls = [];
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      const u = new URL(url);
+      const limit = Math.min(Number(u.searchParams.get('limit')) || 20, 20);
+      const page = Number(u.searchParams.get('page')) || 1;
+      const data = ALL.slice((page - 1) * limit, page * limit);
+      return { ok: true, json: async () => ({ data, total: ALL.length }) } as Response;
+    }) as unknown as typeof fetch;
+  });
+
+  it('fetches the second page and returns every listing, in order', async () => {
+    const { data, total } = await fetchActivitiesForLanding({ category: 'water-activities' }, 60);
+    expect(total).toBe(27);
+    expect(data.map((a) => a.id)).toEqual(ALL.map((a) => a.id));
+    const listCalls = calls.filter((c) => c.includes('/catalog/activities'));
+    expect(listCalls).toHaveLength(2);
+    expect(listCalls[1]).toContain('page=2');
+  });
+
+  it('makes a single request when the limit fits in one page', async () => {
+    const { data } = await fetchActivitiesForLanding({ category: 'water-activities' }, 12);
+    expect(data).toHaveLength(12);
+    expect(calls.filter((c) => c.includes('/catalog/activities'))).toHaveLength(1);
+  });
+});

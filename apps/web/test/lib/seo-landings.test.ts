@@ -91,8 +91,9 @@ describe('seo-landings config integrity', () => {
     const desert = SEO_LANDINGS.find((l) => l.slug === 'desert-safari-qatar')!;
     const en = desert.faq?.en ?? [];
     const ar = desert.faq?.ar ?? [];
-    expect(en).toHaveLength(7);
-    expect(ar).toHaveLength(7);
+    // 9 since Dec 2026: cancellation and best-season questions were added.
+    expect(en).toHaveLength(9);
+    expect(ar).toHaveLength(9);
     for (const { q, a } of [...en, ...ar]) {
       expect(q).not.toMatch(/\[[^\]]*\]/);
       expect(a).not.toMatch(/\[[^\]]*\]/);
