@@ -4,8 +4,8 @@
  * 404s (Search Console, Dec 2026 — about 60 URLs). Answered by middleware.ts.
  *
  * Gone (with or without an /ar or /en prefix):
- *   - Shopify pixel / analytics sandboxes: paths starting /web-pixels, /wpm,
- *     /cdn/wpm (e.g. /web-pixels@…/custom/…/sandbox/modern/products/…);
+ *   - Shopify pixel / analytics paths: starting /web-pixels, /wpm, /cdn/wpm
+ *     (e.g. /web-pixels@…/custom/web-pixel-shopify-custom-pixel/…/products/…);
  *   - any feed ending in .atom (/collections/x.atom, /blogs/news/tagged/y.atom);
  *   - /collections and /blogs (the store's collection and blog pages; the live
  *     site has /blog, never /blogs);
@@ -28,7 +28,7 @@ function sourceToRegExp(source: string): RegExp {
 
 const LEGACY_SOURCES = legacyRedirects().map((r) => sourceToRegExp(r.source));
 
-const SHOPIFY_SANDBOX = /^\/(?:web-pixels|wpm|cdn\/wpm)/i;
+const SHOPIFY_PIXEL_PATHS = /^\/(?:web-pixels|wpm|cdn\/wpm)/i;
 const ATOM_FEED = /\.atom\/?$/i;
 const SHOPIFY_SECTIONS = /^\/(?:collections|blogs)(?:\/|$)/i;
 const BASE64_TOKEN = /^\/[A-Za-z0-9+_-]{16,}={1,2}\/?$/;
@@ -45,7 +45,7 @@ export function isGonePath(pathname: string): boolean {
   // One optional locale prefix (the old store and the old site both used them).
   const p = path.replace(/^\/(?:ar|en)(?=\/)/, '');
 
-  return SHOPIFY_SANDBOX.test(p) || ATOM_FEED.test(p) || SHOPIFY_SECTIONS.test(p) || BASE64_TOKEN.test(p);
+  return SHOPIFY_PIXEL_PATHS.test(p) || ATOM_FEED.test(p) || SHOPIFY_SECTIONS.test(p) || BASE64_TOKEN.test(p);
 }
 
 /** Small bilingual page for people who follow an old link (crawlers read the 410). */
