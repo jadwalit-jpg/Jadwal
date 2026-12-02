@@ -12,6 +12,7 @@
     "country": "Country",
     "home": "Home",
     "explore": "Explore",
+    "activities": "Activities",
     "guides": "Guides",
     "redSea": "Red Sea",
     "offers": "Offers & Coupons",
@@ -92,6 +93,7 @@
     "getStarted": "Get Started"
   },
   "activity": {
+    "galleryPhotoAlt": "{{title}} – photo {{n}}",
     "bookNow": "Book Now",
     "reviews": "Reviews",
     "noReviews": "No reviews yet",
@@ -330,6 +332,8 @@
     "notAvailable": "This booking cannot be rated.",
     "notFound": "We could not find this booking in your account.",
     "customersOnly": "Only customers can rate an activity.",
+    "googleLine": "Enjoyed it? A Google review helps other families find us.",
+    "googleLink": "Review us on Google",
     "viewListing": "View the activity"
   },
   "likes": {

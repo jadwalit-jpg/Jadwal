@@ -24,7 +24,7 @@
  */
 
 import { LocaleLink as Link } from '@/components/locale-link';
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import { useTheme } from 'next-themes';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -32,10 +32,11 @@ import { useAuth } from '@/context/auth-context';
 import { useLangSwitch } from '@/context/i18n-provider';
 import api from '@/lib/api';
 import { CountryPicker } from '@/components/country-picker';
+import { useLandingNav } from '@/context/landing-nav-context';
 import {
   Sun, Moon, Menu, X, Globe,
   Home, Compass, Tag, Store, BookOpen, Waves,
-  Bell, CalendarDays, Heart, User, LogOut, ChevronDown,
+  Bell, CalendarDays, Heart, User, LogOut, ChevronDown, Sparkles,
 } from 'lucide-react';
 
 export default function Navbar({ variant = 'transparent' }: { variant?: 'transparent' | 'solid' } = {}) {
@@ -50,6 +51,15 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  // "Activities" menu: desktop dropdown + mobile sub-list of the launched landing pages.
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  const [mobileActivitiesOpen, setMobileActivitiesOpen] = useState(false);
+  const activitiesRef = useRef<HTMLDivElement>(null);
+  const activitiesButtonRef = useRef<HTMLButtonElement>(null);
+  // Set when a mouse hover opened the dropdown, so the click that usually
+  // follows the hover keeps it open instead of toggling it shut.
+  const activitiesHoverOpenedRef = useRef(false);
+  const landingNav = useLandingNav();
   const userMenuRef = useRef<HTMLDivElement>(null);
   // Stash the body's prior `overflow` value when we lock the page scroll for
   // the mobile menu, so we can restore exactly that on close — not just `''`,
@@ -82,6 +92,9 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
+      if (activitiesRef.current && !activitiesRef.current.contains(e.target as Node)) {
+        setActivitiesOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -109,6 +122,19 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
       }
     };
   }, [open]);
+
+  // Escape closes the desktop Activities dropdown and returns focus to its button.
+  useEffect(() => {
+    if (!activitiesOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActivitiesOpen(false);
+        activitiesButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [activitiesOpen]);
 
   // Escape closes the mobile menu — overlay is modal-like, so a keyboard user
   // who can't reach the hamburger toggle needs a way out without a click.
@@ -192,20 +218,80 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
             <div className={`h-7 w-28 rounded-full animate-pulse ${isOpaque ? 'bg-gray-200/80 dark:bg-slate-700/60' : 'bg-white/15'}`} />
           </div>
         ) : (
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
             {links.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${l.href === '/redsea' ? (isOpaque ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-[#D4AF6E] hover:text-[#E6C988]') : linkCls}`}
-              >
-                {l.label}
-              </Link>
+              <Fragment key={l.href}>
+                <Link
+                  href={l.href}
+                  className={`px-2.5 xl:px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${l.href === '/redsea' ? (isOpaque ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-[#D4AF6E] hover:text-[#E6C988]') : linkCls}`}
+                >
+                  {l.label}
+                </Link>
+                {l.href === '/explore' && landingNav.length > 0 ? (
+                  // Activities dropdown: every launched landing page, labelled
+                  // with its H1. The list is always in the HTML (hidden until
+                  // opened) so crawlers see the links; it opens on mouse hover
+                  // or on click/tap, and closes on Escape or an outside click.
+                  <div
+                    ref={activitiesRef}
+                    className="relative"
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== 'mouse' || activitiesOpen) return;
+                      activitiesHoverOpenedRef.current = true;
+                      setActivitiesOpen(true);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== 'mouse') return;
+                      activitiesHoverOpenedRef.current = false;
+                      setActivitiesOpen(false);
+                    }}
+                  >
+                    <button
+                      ref={activitiesButtonRef}
+                      type="button"
+                      aria-expanded={activitiesOpen}
+                      aria-controls="navbar-activities-menu"
+                      onClick={() => {
+                        if (activitiesHoverOpenedRef.current) {
+                          activitiesHoverOpenedRef.current = false;
+                          return; // hover already opened it — the click confirms, not toggles
+                        }
+                        setActivitiesOpen((v) => !v);
+                      }}
+                      className={`flex items-center gap-1 px-2.5 xl:px-4 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${linkCls}`}
+                    >
+                      {t('nav.activities')}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 transition-transform ${activitiesOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                    <div
+                      id="navbar-activities-menu"
+                      className={`absolute inset-s-0 top-full pt-2 z-50 transition-opacity ${activitiesOpen ? 'visible opacity-100' : 'invisible opacity-0'}`}
+                    >
+                      <ul className="w-72 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200/60 dark:border-slate-700/60 shadow-xl shadow-black/10 dark:shadow-black/30">
+                        {landingNav.map((item) => (
+                          <li key={item.slug}>
+                            <Link
+                              href={`/${item.slug}`}
+                              onClick={() => setActivitiesOpen(false)}
+                              className="block px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 hover:text-gray-900 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                            >
+                              {isAr ? item.h1.ar : item.h1.en}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ) : null}
+              </Fragment>
             ))}
             {!isCustomer && (
               <Link
                 href="/register/vendor"
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${linkCls}`}
+                className={`px-2.5 xl:px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${linkCls}`}
               >
                 {t('nav.becomeVendor')}
               </Link>
@@ -213,7 +299,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
           </div>
         )}
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 lg:gap-2 xl:gap-3">
           {/* Language toggle — `EN` / `ع`. Shown on the header at EVERY
               breakpoint (mobile included, alongside the theme toggle) so
               switching language is a one-tap action that doesn't require
@@ -452,15 +538,49 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
             >
               <div className="p-3 space-y-1">
                 {links.map((l) => (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setOpen(false)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-gray-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-white'}`}
-                  >
-                    <l.icon aria-hidden="true" className={`h-4 w-4 ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E]' : 'text-gray-400 dark:text-slate-500'}`} />
-                    {l.label}
-                  </Link>
+                  <Fragment key={l.href}>
+                    <Link
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-gray-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-white'}`}
+                    >
+                      <l.icon aria-hidden="true" className={`h-4 w-4 ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E]' : 'text-gray-400 dark:text-slate-500'}`} />
+                      {l.label}
+                    </Link>
+                    {l.href === '/explore' && landingNav.length > 0 ? (
+                      <div>
+                        <button
+                          type="button"
+                          aria-expanded={mobileActivitiesOpen}
+                          aria-controls="navbar-mobile-activities"
+                          onClick={() => setMobileActivitiesOpen((v) => !v)}
+                          className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                        >
+                          <Sparkles aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
+                          {t('nav.activities')}
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`ms-auto h-4 w-4 text-gray-400 dark:text-slate-500 transition-transform ${mobileActivitiesOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                        {mobileActivitiesOpen ? (
+                          <ul id="navbar-mobile-activities" className="ms-6 ps-3 border-s border-gray-200 dark:border-slate-700 space-y-0.5">
+                            {landingNav.map((item) => (
+                              <li key={item.slug}>
+                                <Link
+                                  href={`/${item.slug}`}
+                                  onClick={() => setOpen(false)}
+                                  className="block px-4 py-2.5 rounded-xl text-sm text-gray-600 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                                >
+                                  {isAr ? item.h1.ar : item.h1.en}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </Fragment>
                 ))}
 
                 {/* Become a Vendor — same `!isCustomer` gate as desktop. */}

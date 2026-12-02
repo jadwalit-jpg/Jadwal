@@ -22,7 +22,7 @@
 
 import Image from 'next/image';
 import { LocaleLink as Link } from '@/components/locale-link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { computeScrollDelta, readCarouselMetrics } from '@/lib/carousel-scroll';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -93,6 +93,15 @@ export default function HomeBelowFold() {
   // desktop arrows); expanded = a responsive grid showing every trending event.
   // A "Show less" control collapses it back to the row.
   const [trendingExpanded, setTrendingExpanded] = useState(false);
+
+  // The footer links to /#featured and /#trending. These sections are client-
+  // rendered after the page loads, so the browser's own jump-to-anchor has
+  // nothing to land on yet: scroll once on mount (scroll-mt-24 keeps the
+  // heading clear of the fixed navbar).
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id === 'featured' || id === 'trending') document.getElementById(id)?.scrollIntoView();
+  }, []);
 
   // Desktop prev/next arrows for the horizontally-scrolling trending row.
   // The row scrolls fine via swipe/trackpad, but its scrollbar is hidden

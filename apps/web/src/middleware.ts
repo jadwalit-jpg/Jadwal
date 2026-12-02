@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { LANG_COOKIE, LANG_HEADER } from './lib/lang-cookie';
 import { hasArPrefix, isLocalizablePath, localePath, stripLocalePrefix } from './lib/locale-path';
 import { allGuideSlugs } from './lib/seo-guides';
+import { GONE_HTML, isGonePath } from './lib/gone-paths';
 
 /**
  * True when `path` is /blog/<slug> for a slug that does not exist.
@@ -350,6 +351,22 @@ export function middleware(request: NextRequest) {
   // ─── Kill switch — runs before any auth / route logic ───────
   if (LAUNCH_DISABLED && !isAllowedDuringKillswitch(pathname)) {
     return applyCspHeaders(NextResponse.redirect(new URL('/maintenance', request.url)));
+  }
+
+  // ─── 410 Gone: old Shopify addresses + junk paths ───────────
+  // See lib/gone-paths.ts. Before locale routing so /ar/... variants are
+  // answered too; legacy redirects (next.config) have already run.
+  if (isGonePath(pathname)) {
+    return applyCspHeaders(
+      new NextResponse(GONE_HTML, {
+        status: 410,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Robots-Tag': 'noindex',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      }),
+    );
   }
 
   // ─── Bilingual /ar locale routing (PUBLIC routes only) ───────

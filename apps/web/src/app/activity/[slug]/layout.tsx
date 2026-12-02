@@ -15,7 +15,8 @@
  * Security / robustness:
  *   - 3s AbortSignal timeout; any error falls back to brand metadata and
  *     simply omits JSON-LD (page still renders).
- *   - Description truncated to 160 chars and stripped of angle brackets.
+ *   - Description cut at the last full sentence (else word) within 155
+ *     chars, no ellipsis, angle brackets stripped (lib/meta-description.ts).
  *   - Image URL normalised to an absolute allowlisted origin.
  *   - JSON-LD is emitted via the audited <JsonLd> component (server-built
  *     object, JSON.stringify'd, `<` escaped — never raw user HTML).
@@ -26,101 +27,17 @@ import { notFound } from 'next/navigation';
 import { JsonLd } from '@/components/json-ld';
 import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
 import { readLangServer } from '@/lib/lang-cookie.server';
-import { localeAlternates } from '@/lib/locale-path';
-
-const DESCRIPTION_MAX = 160;
-
-interface PublicActivity {
-  slug?: string;
-  titleEn?: string;
-  titleAr?: string;
-  descriptionEn?: string | null;
-  descriptionAr?: string | null;
-  coverImage?: string | null;
-  pricePerPerson?: number | string | null;
-  avgRating?: number | null;
-  reviewCount?: number | null;
-  category?: { nameEn?: string | null; nameAr?: string | null; slug?: string | null } | null;
-  country?: { nameEn?: string | null; currencyCode?: string | null } | null;
-  vendor?: { businessNameEn?: string | null; businessNameAr?: string | null } | null;
-}
-
-/** Strip stray HTML brackets and clamp to a social-card-friendly length. */
-function safeDescription(raw: string | null | undefined): string {
-  if (!raw) return '';
-  const stripped = raw.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
-  return stripped.length > DESCRIPTION_MAX
-    ? stripped.slice(0, DESCRIPTION_MAX - 1) + '…'
-    : stripped;
-}
-
-// Trusted origins for OG + schema images. Mirrors next.config `images.remotePatterns`
-// (the CDN + S3 upload buckets) PLUS any configured origins. This is the fix for a
-// prod bug where the image was silently dropped: cover images are served from
-// https://cdn.jadwal.qa/… but the old allowlist was derived solely from
-// NEXT_PUBLIC_API_URL, which is the RELATIVE "/api" in prod (no origin) — so every
-// image failed the check. Defense-in-depth is preserved: an off-domain / untrusted
-// coverImage is still rejected from share previews + structured data.
-const TRUSTED_IMAGE_HOSTS = [
-  'cdn.jadwal.qa',
-  'jadwal-assets.s3.amazonaws.com',
-  'jadwal-assets.s3.eu-central-1.amazonaws.com', // active region — matches the CSP allowlist in middleware.ts
-  'jadwal-assets.s3.me-south-1.amazonaws.com',   // legacy — matches next.config images.remotePatterns
-] as const;
-
-function trustedImageOrigins(): Set<string> {
-  const allowed = new Set<string>();
-  for (const host of TRUSTED_IMAGE_HOSTS) allowed.add(`https://${host}`);
-  for (const base of [
-    process.env.NEXT_PUBLIC_CDN_URL,
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.NEXT_PUBLIC_API_URL,
-    process.env.INTERNAL_API_URL,
-  ]) {
-    if (!base) continue;
-    try {
-      allowed.add(new URL(base).origin);
-    } catch {
-      /* relative ("/api") or invalid → contributes no origin; skip */
-    }
-  }
-  return allowed;
-}
-
-/**
- * Build an absolute, ALLOWLISTED URL for the cover image, dropping it entirely
- * if it points to an untrusted origin (defense-in-depth on share previews +
- * schema images). Prod cover images are absolute `https://cdn.jadwal.qa/…` URLs;
- * dev may serve a relative `/uploads/…` path from the API origin.
- */
-function absoluteImageUrl(coverImage: string | null | undefined): string | null {
-  if (!coverImage) return null;
-  const allowed = trustedImageOrigins();
-  if (allowed.size === 0) return null;
-
-  let absolute: string;
-  if (/^https?:\/\//i.test(coverImage)) {
-    absolute = coverImage;
-  } else {
-    // Relative path (dev /uploads) → resolve against the API origin if it has one.
-    let apiOrigin: string | null = null;
-    try {
-      apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : null;
-    } catch {
-      apiOrigin = null;
-    }
-    if (!apiOrigin) return null;
-    absolute = coverImage.startsWith('/') ? `${apiOrigin}${coverImage}` : `${apiOrigin}/${coverImage}`;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(absolute);
-  } catch {
-    return null;
-  }
-  return allowed.has(parsed.origin) ? parsed.toString() : null;
-}
+import { localeAlternates, localePath } from '@/lib/locale-path';
+import { metaDescription } from '@/lib/meta-description';
+import { absoluteImageUrl } from '@/lib/social-image';
+import { landingForActivityDetail } from '@/lib/activity-landing.server';
+import { landingCopy } from '@/lib/seo-landings';
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+  categoryCrumb,
+  type PublicActivity,
+} from '@/lib/activity-structured-data';
 
 /** Site origin for absolute schema URLs (canonical/breadcrumb items). */
 function siteOrigin(): string {
@@ -159,7 +76,7 @@ export async function generateMetadata({
 
   const title =
     (lang === 'ar' ? activity.titleAr : activity.titleEn) || activity.titleEn || 'AL Jadwal';
-  const description = safeDescription(
+  const description = metaDescription(
     lang === 'ar' ? activity.descriptionAr : activity.descriptionEn,
   );
   const image = absoluteImageUrl(activity.coverImage);
@@ -210,67 +127,28 @@ export default async function ActivityLayout({
   const activityUrl = `${origin}/activity/${slug}`;
   const title =
     (lang === 'ar' ? activity.titleAr : activity.titleEn) || activity.titleEn || 'AL Jadwal';
-  const description = safeDescription(
+  const description = metaDescription(
     lang === 'ar' ? activity.descriptionAr : activity.descriptionEn,
   );
   const image = absoluteImageUrl(activity.coverImage);
-  const price = activity.pricePerPerson != null ? Number(activity.pricePerPerson) : null;
-  const currency = activity.country?.currencyCode || 'QAR';
-  const brand = lang === 'ar'
-    ? activity.vendor?.businessNameAr || activity.vendor?.businessNameEn
-    : activity.vendor?.businessNameEn;
-  const categoryName = lang === 'ar' ? activity.category?.nameAr : activity.category?.nameEn;
-  const categorySlug = activity.category?.slug;
-  const reviewCount = activity.reviewCount ?? 0;
-  const avgRating = activity.avgRating ?? 0;
 
   // ── Product (+ Offer + AggregateRating) ──
-  const product: Record<string, unknown> = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: title,
-    url: activityUrl,
-  };
-  if (description) product.description = description;
-  if (image) product.image = [image];
-  if (brand) product.brand = { '@type': 'Brand', name: brand };
-  if (price != null && Number.isFinite(price) && price >= 0) {
-    product.offers = {
-      '@type': 'Offer',
-      price: price.toFixed(2),
-      priceCurrency: currency,
-      availability: 'https://schema.org/InStock',
-      url: activityUrl,
-    };
-  }
-  if (reviewCount > 0 && avgRating > 0) {
-    product.aggregateRating = {
-      '@type': 'AggregateRating',
-      ratingValue: avgRating.toFixed(1),
-      reviewCount: String(reviewCount),
-      bestRating: '5',
-      worstRating: '1',
-    };
-  }
+  const product = buildProductJsonLd(activity, { lang, url: activityUrl, title, description, image });
 
-  // ── BreadcrumbList: Home → [Category] → Activity ──
-  const crumbs: Array<Record<string, unknown>> = [
-    { '@type': 'ListItem', position: 1, name: lang === 'ar' ? 'الرئيسية' : 'Home', item: origin },
-  ];
-  if (categoryName && categorySlug) {
-    crumbs.push({
-      '@type': 'ListItem',
-      position: 2,
-      name: categoryName,
-      item: `${origin}/explore?category=${encodeURIComponent(categorySlug)}`,
-    });
-  }
-  crumbs.push({ '@type': 'ListItem', position: crumbs.length + 1, name: title, item: activityUrl });
-  const breadcrumb = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: crumbs,
-  };
+  // ── BreadcrumbList: Home → [landing page | category] → Activity ──
+  // The listing's landing page (its H1 + URL, /ar/... in Arabic) when one
+  // matches; otherwise the category crumb as before. Every crumb points at the
+  // page in the current language.
+  const at = (path: string) => `${origin}${localePath(path, lang)}`;
+  const landing = await landingForActivityDetail(activity);
+  const middle = landing
+    ? { name: landingCopy(landing, lang).h1, item: at(`/${landing.slug}`) }
+    : categoryCrumb(activity, lang, origin);
+  const breadcrumb = buildBreadcrumbJsonLd([
+    { name: lang === 'ar' ? 'الرئيسية' : 'Home', item: lang === 'ar' ? `${origin}/ar` : origin },
+    ...(middle ? [middle] : []),
+    { name: title, item: at(`/activity/${slug}`) },
+  ]);
 
   return (
     <>

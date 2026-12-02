@@ -12,10 +12,15 @@
  * NO metadata — the layout does.
  */
 
+import { Suspense } from 'react';
 import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
+import { landingForActivityDetail } from '@/lib/activity-landing.server';
+import { readLangServer } from '@/lib/lang-cookie.server';
+import { landingCopy } from '@/lib/seo-landings';
 import ActivityDetailClient, {
   type ActivityDetail,
 } from './_components/activity-detail-client';
+import MoreLikeThis from './_components/more-like-this';
 
 // Render per request so the server-fetched body lands in the SSR HTML for every
 // visitor (the layout already reads the lang cookie → dynamic; this is explicit).
@@ -35,5 +40,28 @@ export default async function ActivityPage({
   const initialActivity =
     result.status === 'ok' ? (result.activity as unknown as ActivityDetail) : null;
 
-  return <ActivityDetailClient slug={slug} initialActivity={initialActivity} />;
+  // The listing's landing page (if any): the breadcrumb's category crumb links
+  // to it, and "More like this" draws from it. Streamed in its own Suspense
+  // boundary so the extra listing query never delays the page itself.
+  const lang = await readLangServer();
+  const landing = initialActivity ? await landingForActivityDetail(initialActivity) : null;
+
+  return (
+    <ActivityDetailClient
+      slug={slug}
+      initialActivity={initialActivity}
+      landing={
+        landing
+          ? { slug: landing.slug, h1: { en: landingCopy(landing, 'en').h1, ar: landingCopy(landing, 'ar').h1 } }
+          : null
+      }
+      moreLikeThis={
+        landing && initialActivity ? (
+          <Suspense fallback={null}>
+            <MoreLikeThis landing={landing} currentId={initialActivity.id} lang={lang} />
+          </Suspense>
+        ) : null
+      }
+    />
+  );
 }

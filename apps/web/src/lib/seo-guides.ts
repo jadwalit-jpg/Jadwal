@@ -125,8 +125,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد في قطر بشكل لا نجده في معظم الدول، والخيارات واسعة. أرخص بداية شقة في لوسيل بـ800 ر.ق. أما الكرفانات — وحدات مجهّزة بالكامل تقف في الصحراء أو قرب الساحل — فتبدأ من 1,050 ر.ق لكرفان المارونة VIP، و1,200 ر.ق لفئة VVIP، و1,500 ر.ق لأي من كابينتي كرفان الخور.',
           },
           {
-            en: 'For a full resort or chalet, Cavilam Resort is QAR 1,200, Ghatha Resort QAR 1,500, and at the top Stone Chalet and North Villa at QAR 2,500, with Al Kadi Resort and J Rest Private Chalet at QAR 2,600. These suit groups and families who want a private base with a kitchen rather than a hotel room — which is most of the reason people book them.',
-            ar: 'أما المنتجعات والشاليهات الكاملة، فمنتجع كافيلام بـ1,200 ر.ق، ومنتجع غاثة بـ1,500 ر.ق، وفي الأعلى شاليه ستون وفيلا الشمال بـ2,500 ر.ق، ومنتجع الكادي وشاليه J Rest الخاص بـ2,600 ر.ق. وتناسب هذه المجموعات والعائلات التي تريد قاعدة خاصة بمطبخ بدلاً من غرفة فندقية — وهو السبب الأهم وراء حجزها.',
+            en: 'For a full resort or chalet, Cavilam Resort is QAR 1,200, Ghatha Resort QAR 1,500, and at the top Stone Chalet and North Villa at QAR 2,500, with Al Kadi Resort and J Rest Private Chalet from QAR 1,700. These suit groups and families who want a private base with a kitchen rather than a hotel room — which is most of the reason people book them.',
+            ar: 'أما المنتجعات والشاليهات الكاملة، فمنتجع كافيلام بـ1,200 ر.ق، ومنتجع غاثة بـ1,500 ر.ق، وفي الأعلى شاليه ستون وفيلا الشمال بـ2,500 ر.ق، ومنتجع الكادي وشاليه J Rest الخاص من 1,700 ر.ق. وتناسب هذه المجموعات والعائلات التي تريد قاعدة خاصة بمطبخ بدلاً من غرفة فندقية — وهو السبب الأهم وراء حجزها.',
           },
         ],
       },
@@ -618,8 +618,8 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'If you want a base outside the city', ar: 'إن أردت قاعدة خارج المدينة' },
         body: [
           {
-            en: 'Renting a private place for a weekend is normal here. A Lusail Apartment is QAR 800, caravans start at QAR 1,050 for the Al Marona VIP, and full resorts and chalets run from QAR 1,200 for Cavilam Resort up to QAR 2,600 for Al Kadi Resort or J Rest Private Chalet. These suit groups who would rather have a kitchen and privacy than a hotel room.',
-            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد هنا. شقة في لوسيل بـ800 ر.ق، وتبدأ الكرفانات من 1,050 ر.ق لكرفان المارونة VIP، وتتراوح المنتجعات والشاليهات الكاملة من 1,200 ر.ق لمنتجع كافيلام حتى 2,600 ر.ق لمنتجع الكادي أو شاليه J Rest الخاص. وتناسب هذه المجموعات التي تفضّل مطبخاً وخصوصية على غرفة فندقية.',
+            en: 'Renting a private place for a weekend is normal here. A Lusail Apartment is QAR 800, caravans start at QAR 1,050 for the Al Marona VIP, and full resorts and chalets run from QAR 1,200 for Cavilam Resort and from QAR 1,700 for Al Kadi Resort or J Rest Private Chalet. These suit groups who would rather have a kitchen and privacy than a hotel room.',
+            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد هنا. شقة في لوسيل بـ800 ر.ق، وتبدأ الكرفانات من 1,050 ر.ق لكرفان المارونة VIP، وتبدأ المنتجعات والشاليهات الكاملة من 1,200 ر.ق لمنتجع كافيلام، ومن 1,700 ر.ق لمنتجع الكادي أو شاليه J Rest الخاص. وتناسب هذه المجموعات التي تفضّل مطبخاً وخصوصية على غرفة فندقية.',
           },
         ],
       },
@@ -648,8 +648,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'وغرباً في الصحراء عند الشحانية، منتجع غاثة بـ1,500 ر.ق لخمسة عشر وشاليه ستون بـ2,500 ر.ق لثمانية — أصغر وأهدأ وأقرب إلى الصحراء المفتوحة منها إلى الشاطئ. وجنوباً في سيلين، كرفان ميس الريم بـ2,000 ر.ق لخمسة عشر، ما يضعك حيث تنطلق رحلات السفاري.',
           },
           {
-            en: 'Inside the city, a Lusail Apartment at QAR 800 suits two, while Al Kadi Resort and J Rest Private Chalet are QAR 2,600 each for up to thirty. Because these are priced per property rather than per guest, a group almost always pays less per head here than for hotel rooms.',
-            ar: 'وداخل المدينة، شقة في لوسيل بـ800 ر.ق تناسب شخصين، بينما منتجع الكادي وشاليه J Rest الخاص بـ2,600 ر.ق لكل منهما حتى ثلاثين شخصاً. ولأن هذه تُسعَّر للعقار لا للنزيل، فإن المجموعة تدفع للفرد أقل من غرف الفنادق في معظم الحالات.',
+            en: 'Inside the city, a Lusail Apartment at QAR 800 suits two, while Al Kadi Resort and J Rest Private Chalet are from QAR 1,700 each for up to thirty. Because these are priced per property rather than per guest, a group almost always pays less per head here than for hotel rooms.',
+            ar: 'وداخل المدينة، شقة في لوسيل بـ800 ر.ق تناسب شخصين، بينما منتجع الكادي وشاليه J Rest الخاص من 1,700 ر.ق لكل منهما حتى ثلاثين شخصاً. ولأن هذه تُسعَّر للعقار لا للنزيل، فإن المجموعة تدفع للفرد أقل من غرف الفنادق في معظم الحالات.',
           },
         ],
       },
