@@ -15,7 +15,8 @@
  * Security / robustness:
  *   - 3s AbortSignal timeout; any error falls back to brand metadata and
  *     simply omits JSON-LD (page still renders).
- *   - Description truncated to 160 chars and stripped of angle brackets.
+ *   - Description cut at the last full sentence (else word) within 155
+ *     chars, no ellipsis, angle brackets stripped (lib/meta-description.ts).
  *   - Image URL normalised to an absolute allowlisted origin.
  *   - JSON-LD is emitted via the audited <JsonLd> component (server-built
  *     object, JSON.stringify'd, `<` escaped — never raw user HTML).
@@ -27,6 +28,7 @@ import { JsonLd } from '@/components/json-ld';
 import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localeAlternates, localePath } from '@/lib/locale-path';
+import { metaDescription } from '@/lib/meta-description';
 import { landingForActivityDetail } from '@/lib/activity-landing.server';
 import { landingCopy } from '@/lib/seo-landings';
 import {
@@ -35,17 +37,6 @@ import {
   categoryCrumb,
   type PublicActivity,
 } from '@/lib/activity-structured-data';
-
-const DESCRIPTION_MAX = 160;
-
-/** Strip stray HTML brackets and clamp to a social-card-friendly length. */
-function safeDescription(raw: string | null | undefined): string {
-  if (!raw) return '';
-  const stripped = raw.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
-  return stripped.length > DESCRIPTION_MAX
-    ? stripped.slice(0, DESCRIPTION_MAX - 1) + '…'
-    : stripped;
-}
 
 // Trusted origins for OG + schema images. Mirrors next.config `images.remotePatterns`
 // (the CDN + S3 upload buckets) PLUS any configured origins. This is the fix for a
@@ -152,7 +143,7 @@ export async function generateMetadata({
 
   const title =
     (lang === 'ar' ? activity.titleAr : activity.titleEn) || activity.titleEn || 'AL Jadwal';
-  const description = safeDescription(
+  const description = metaDescription(
     lang === 'ar' ? activity.descriptionAr : activity.descriptionEn,
   );
   const image = absoluteImageUrl(activity.coverImage);
@@ -203,7 +194,7 @@ export default async function ActivityLayout({
   const activityUrl = `${origin}/activity/${slug}`;
   const title =
     (lang === 'ar' ? activity.titleAr : activity.titleEn) || activity.titleEn || 'AL Jadwal';
-  const description = safeDescription(
+  const description = metaDescription(
     lang === 'ar' ? activity.descriptionAr : activity.descriptionEn,
   );
   const image = absoluteImageUrl(activity.coverImage);
