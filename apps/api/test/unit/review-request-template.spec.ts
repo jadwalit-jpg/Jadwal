@@ -4,6 +4,7 @@
  */
 import { reviewRequestTemplate } from '../../src/email/templates/review-request';
 import { GOOGLE_REVIEW_URL } from '../../src/common/google-review';
+import { escapeHtml } from '../../src/email/templates/base';
 
 const data = {
   customerName: 'Sara <b>x</b>',
@@ -52,7 +53,7 @@ describe('reviewRequestTemplate', () => {
   });
 
   describe('Google review line (one line for everyone, never gated on a rating)', () => {
-    const href = `href="${GOOGLE_REVIEW_URL.replace(/&/g, '&amp;')}"`;
+    const href = `href="${escapeHtml(GOOGLE_REVIEW_URL)}"`;
 
     it('is the AL Jadwal Google Business Profile review link', () => {
       expect(GOOGLE_REVIEW_URL).toBe('https://search.google.com/local/writereview?placeid=ChIJy7RDC27bRT4R2fRwrnbtxYo');
@@ -78,7 +79,7 @@ describe('reviewRequestTemplate', () => {
 
     it('opens in a new tab without leaking the opener', () => {
       const r = reviewRequestTemplate(data, 'EN');
-      expect(r.html).toMatch(new RegExp(`${href.replace(/[?.]/g, '\\$&')} target="_blank" rel="noopener noreferrer"`));
+      expect(r.html).toContain(`${href} target="_blank" rel="noopener noreferrer"`);
     });
   });
 });
