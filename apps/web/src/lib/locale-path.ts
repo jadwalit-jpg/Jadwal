@@ -58,7 +58,11 @@ export function stripLocalePrefix(path: string): { lang: Lang; path: string } {
 export function localePath(path: string, lang: Lang): string {
   if (lang !== 'ar') return path;
   if (hasArPrefix(path) || !isLocalizablePath(path)) return path;
-  return path === '/' ? '/ar' : `/ar${path}`;
+  if (path === '/') return '/ar';
+  // Home with a fragment or query ("/#featured", "/?x=1") → "/ar#featured",
+  // not "/ar/#featured" (a trailing-slash URL that only redirects).
+  if (path.startsWith('/#') || path.startsWith('/?')) return `/ar${path.slice(1)}`;
+  return `/ar${path}`;
 }
 
 /**

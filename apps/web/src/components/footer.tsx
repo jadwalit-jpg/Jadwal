@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Mail, Phone, MapPin } from 'lucide-react';
 import { Instagram } from '@/components/icons/instagram';
 import { useCookieConsent } from '@/context/cookie-consent';
+import { useLandingNav } from '@/context/landing-nav-context';
 import api from '@/lib/api';
 
 interface PlatformInfo {
@@ -15,30 +16,11 @@ interface PlatformInfo {
   aboutText: string | null;
 }
 
-function smoothScrollTo(targetY: number, duration = 1200) {
-  const startY = window.scrollY;
-  const diff = targetY - startY;
-  let startTime: number | null = null;
-
-  function easeInOutCubic(t: number) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
-
-  function step(timestamp: number) {
-    if (!startTime) startTime = timestamp;
-    const elapsed = timestamp - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    window.scrollTo(0, startY + diff * easeInOutCubic(progress));
-    if (progress < 1) requestAnimationFrame(step);
-  }
-
-  requestAnimationFrame(step);
-}
-
 export default function Footer() {
   const { t, i18n } = useTranslation();
   const { reopen } = useCookieConsent();
   const isAr = (i18n.language || '').toLowerCase().startsWith('ar');
+  const landingNav = useLandingNav();
   const { data: platform } = useQuery<PlatformInfo>({
     queryKey: ['platform-info'],
     queryFn: () => api.get('/catalog/platform-info').then(r => r.data),
@@ -70,42 +52,18 @@ export default function Footer() {
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('footer.explore')}</h2>
             <ul className="space-y-2.5">
               <li><Link href="/explore" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.allActivities')}</Link></li>
-              <li>
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('featured');
-                    if (el) {
-                      const top = el.getBoundingClientRect().top + window.scrollY - 96;
-                      smoothScrollTo(top);
-                    } else {
-                      window.location.href = '/#featured';
-                    }
-                  }}
-                  className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                >
-                  {t('footer.featured')}
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('trending');
-                    if (el) {
-                      const top = el.getBoundingClientRect().top + window.scrollY - 96;
-                      smoothScrollTo(top);
-                    } else {
-                      window.location.href = '/#trending';
-                    }
-                  }}
-                  className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                >
-                  {t('footer.trending')}
-                </button>
-              </li>
-              {/* Ad landing page — linked here (not the main nav) so the menu
-                  structure stays as is. LocaleLink → /ar/desert-safari-qatar
-                  on the Arabic site. */}
-              <li><Link href="/desert-safari-qatar" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.desertSafari')}</Link></li>
+              {/* Every launched landing page (Desert Safari, Water Sports, Resorts,
+                  Yacht, Caravan, Boat Tours…), labelled with its H1. LocaleLink →
+                  /ar/... on the Arabic site. */}
+              {landingNav.map((item) => (
+                <li key={item.slug}>
+                  <Link href={`/${item.slug}`} className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{isAr ? item.h1.ar : item.h1.en}</Link>
+                </li>
+              ))}
+              {/* Real anchors to the home page sections (/#featured, /ar#featured):
+                  crawlable, and they work without JavaScript. */}
+              <li><Link href="/#featured" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.featured')}</Link></li>
+              <li><Link href="/#trending" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.trending')}</Link></li>
             </ul>
           </div>
 

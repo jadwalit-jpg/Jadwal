@@ -20,6 +20,8 @@ import { Suspense } from "react";
 // they don't need country detection or "verify your phone" prompts.
 // Verified safe: 0 useGeo calls in admin / vendor source.
 import { CustomerShell } from "@/components/customer-shell";
+import { LandingNavProvider } from "@/context/landing-nav-context";
+import { landingNavItems } from "@/lib/landing-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { JsonLd } from "@/components/json-ld";
 import { readLangServer } from "@/lib/lang-cookie.server";
@@ -228,6 +230,8 @@ export default async function RootLayout({
         className={`${inter.variable} ${outfit.variable} ${tajawal.variable} antialiased font-outfit`}
       >
         <ErrorBoundary>
+          {/* Launched landing pages for the navbar "Activities" menu + footer. */}
+          <LandingNavProvider items={landingNavItems()}>
           <QueryProvider>
             <I18nProvider initialLang={lang}>
               {/* disableTransitionOnChange: next-themes injects `* { transition: none }`
@@ -267,6 +271,7 @@ export default async function RootLayout({
               </CookieConsentProvider>
             </I18nProvider>
           </QueryProvider>
+          </LandingNavProvider>
         </ErrorBoundary>
       </body>
     </html>

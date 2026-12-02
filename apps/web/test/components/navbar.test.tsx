@@ -45,6 +45,13 @@ jest.mock('@tanstack/react-query', () => ({
 
 // Import AFTER jest.mock so the stubs are in place.
 import Navbar from '@/components/navbar';
+import { LandingNavProvider, type LandingNavItem } from '@/context/landing-nav-context';
+
+const LANDINGS: LandingNavItem[] = [
+  { slug: 'desert-safari-qatar', h1: { en: 'Desert Safari in Qatar', ar: 'سفاري الصحراء في قطر' } },
+  { slug: 'water-activities-qatar', h1: { en: 'Water Sports & Boat Trips in Qatar', ar: 'الرياضات المائية ورحلات القوارب في قطر' } },
+];
+const withLandings = (ui: React.ReactElement) => <LandingNavProvider items={LANDINGS}>{ui}</LandingNavProvider>;
 
 describe('<Navbar />', () => {
   it('shows public nav links when anonymous (no user)', () => {
@@ -123,5 +130,75 @@ describe('<Navbar />', () => {
     // to poll). Confirms the gate works — no API call on a public page load.
     const enabledFlags = useQueryMock.mock.calls.map(([opts]) => (opts as { enabled?: boolean }).enabled);
     expect(enabledFlags).toContain(false);
+  });
+
+  describe('Activities menu', () => {
+    it('desktop: the dropdown links every launched landing page by its H1 and is in the HTML before it opens', async () => {
+      useAuthMock.mockReturnValue({ user: null, loading: false, logout: jest.fn() });
+      const user = userEvent.setup();
+      render(withLandings(<Navbar variant="solid" />));
+
+      const button = screen.getByRole('button', { name: 'nav.activities' });
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      const menu = document.getElementById('navbar-activities-menu') as HTMLElement;
+      // Crawlable: the links exist while the menu is closed (just hidden).
+      expect(Array.from(menu.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['Desert Safari in Qatar', '/desert-safari-qatar'],
+        ['Water Sports & Boat Trips in Qatar', '/water-activities-qatar'],
+      ]);
+      expect(menu.className).toContain('invisible');
+
+      await user.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(menu.className).toContain('visible opacity-100');
+
+      await user.keyboard('{Escape}');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveFocus();
+    });
+
+    it('desktop: a keyboard user toggles the dropdown with Enter', async () => {
+      useAuthMock.mockReturnValue({ user: null, loading: false, logout: jest.fn() });
+      const user = userEvent.setup();
+      render(withLandings(<Navbar variant="solid" />));
+      const button = screen.getByRole('button', { name: 'nav.activities' });
+      button.focus();
+      await user.keyboard('{Enter}');
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.keyboard('{Enter}');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps every existing desktop link', () => {
+      useAuthMock.mockReturnValue({ user: null, loading: false, logout: jest.fn() });
+      render(withLandings(<Navbar variant="solid" />));
+      expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(
+        expect.arrayContaining(['/', '/explore', '/blog', '/redsea', '/offers', '/register/vendor']),
+      );
+    });
+
+    it('mobile: an Activities sub-list opens inside the menu', async () => {
+      useAuthMock.mockReturnValue({ user: null, loading: false, logout: jest.fn() });
+      const user = userEvent.setup();
+      render(withLandings(<Navbar variant="solid" />));
+      await user.click(screen.getByRole('button', { name: /toggle menu/i }));
+
+      const mobileToggle = screen.getAllByRole('button', { name: 'nav.activities' })
+        .find((b) => b.getAttribute('aria-controls') === 'navbar-mobile-activities') as HTMLElement;
+      expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(document.getElementById('navbar-mobile-activities')).toBeNull();
+
+      await user.click(mobileToggle);
+      const list = document.getElementById('navbar-mobile-activities') as HTMLElement;
+      expect(Array.from(list.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual([
+        '/desert-safari-qatar', '/water-activities-qatar',
+      ]);
+    });
+
+    it('renders no Activities menu when there are no launched landing pages', () => {
+      useAuthMock.mockReturnValue({ user: null, loading: false, logout: jest.fn() });
+      render(<Navbar variant="solid" />);
+      expect(screen.queryByRole('button', { name: 'nav.activities' })).not.toBeInTheDocument();
+    });
   });
 });
