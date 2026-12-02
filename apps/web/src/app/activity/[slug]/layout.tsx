@@ -29,6 +29,7 @@ import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localeAlternates, localePath } from '@/lib/locale-path';
 import { metaDescription } from '@/lib/meta-description';
+import { absoluteImageUrl } from '@/lib/social-image';
 import { landingForActivityDetail } from '@/lib/activity-landing.server';
 import { landingCopy } from '@/lib/seo-landings';
 import {
@@ -37,74 +38,6 @@ import {
   categoryCrumb,
   type PublicActivity,
 } from '@/lib/activity-structured-data';
-
-// Trusted origins for OG + schema images. Mirrors next.config `images.remotePatterns`
-// (the CDN + S3 upload buckets) PLUS any configured origins. This is the fix for a
-// prod bug where the image was silently dropped: cover images are served from
-// https://cdn.jadwal.qa/… but the old allowlist was derived solely from
-// NEXT_PUBLIC_API_URL, which is the RELATIVE "/api" in prod (no origin) — so every
-// image failed the check. Defense-in-depth is preserved: an off-domain / untrusted
-// coverImage is still rejected from share previews + structured data.
-const TRUSTED_IMAGE_HOSTS = [
-  'cdn.jadwal.qa',
-  'jadwal-assets.s3.amazonaws.com',
-  'jadwal-assets.s3.eu-central-1.amazonaws.com', // active region — matches the CSP allowlist in middleware.ts
-  'jadwal-assets.s3.me-south-1.amazonaws.com',   // legacy — matches next.config images.remotePatterns
-] as const;
-
-function trustedImageOrigins(): Set<string> {
-  const allowed = new Set<string>();
-  for (const host of TRUSTED_IMAGE_HOSTS) allowed.add(`https://${host}`);
-  for (const base of [
-    process.env.NEXT_PUBLIC_CDN_URL,
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.NEXT_PUBLIC_API_URL,
-    process.env.INTERNAL_API_URL,
-  ]) {
-    if (!base) continue;
-    try {
-      allowed.add(new URL(base).origin);
-    } catch {
-      /* relative ("/api") or invalid → contributes no origin; skip */
-    }
-  }
-  return allowed;
-}
-
-/**
- * Build an absolute, ALLOWLISTED URL for the cover image, dropping it entirely
- * if it points to an untrusted origin (defense-in-depth on share previews +
- * schema images). Prod cover images are absolute `https://cdn.jadwal.qa/…` URLs;
- * dev may serve a relative `/uploads/…` path from the API origin.
- */
-function absoluteImageUrl(coverImage: string | null | undefined): string | null {
-  if (!coverImage) return null;
-  const allowed = trustedImageOrigins();
-  if (allowed.size === 0) return null;
-
-  let absolute: string;
-  if (/^https?:\/\//i.test(coverImage)) {
-    absolute = coverImage;
-  } else {
-    // Relative path (dev /uploads) → resolve against the API origin if it has one.
-    let apiOrigin: string | null = null;
-    try {
-      apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : null;
-    } catch {
-      apiOrigin = null;
-    }
-    if (!apiOrigin) return null;
-    absolute = coverImage.startsWith('/') ? `${apiOrigin}${coverImage}` : `${apiOrigin}/${coverImage}`;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(absolute);
-  } catch {
-    return null;
-  }
-  return allowed.has(parsed.origin) ? parsed.toString() : null;
-}
 
 /** Site origin for absolute schema URLs (canonical/breadcrumb items). */
 function siteOrigin(): string {

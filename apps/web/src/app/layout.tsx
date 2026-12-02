@@ -23,6 +23,7 @@ import { CustomerShell } from "@/components/customer-shell";
 import { LandingNavProvider } from "@/context/landing-nav-context";
 import { landingNavItems } from "@/lib/landing-nav";
 import { organizationJsonLd } from "@/lib/organization-structured-data";
+import { DEFAULT_SOCIAL_IMAGE, defaultSocialImage } from "@/lib/social-image";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { JsonLd } from "@/components/json-ld";
 import { readLangServer } from "@/lib/lang-cookie.server";
@@ -66,7 +67,7 @@ const tajawal = Tajawal({
 
 // Resolve `metadataBase` once for the whole app so any nested page that
 // uses relative URLs in `openGraph.images` / `twitter.images` (e.g.
-// '/images/login-bg.webp') gets them turned into absolute URLs that
+// '/images/og-default.jpg') gets them turned into absolute URLs that
 // social scrapers — WhatsApp, Twitter, Slack, iMessage — can actually
 // fetch. Falls back to 127.0.0.1:3000 (literal IPv4 to keep
 // `localhost` strings out of source per the security-grep CI rule)
@@ -131,20 +132,10 @@ export const metadata: Metadata = {
     locale: "en_US",
     alternateLocale: ["ar_QA"],
     url: siteUrl.toString(),
-    images: [
-      {
-        // Landscape 1.78:1 photo, NOT the square app icon. WhatsApp, Slack, X
-        // and iMessage render link previews in a ~1.91:1 landscape frame; a
-        // 512x512 icon gets centre-cropped to a sliver of the logo. The home
-        // page is the most-shared url on the site, so it was the worst place
-        // to have a square. A purpose-built 1200x630 brand asset is still the
-        // ideal — this is the best real photo already in the repo.
-        url: "/images/login-bg.webp",
-        width: 1920,
-        height: 1080,
-        alt: "AL Jadwal — book experiences across Qatar",
-      },
-    ],
+    // A real 1200x630 activity photo (lib/social-image.ts), not the square app
+    // icon (WhatsApp, Slack, X and iMessage crop to a ~1.91:1 frame) and not
+    // the login background.
+    images: [defaultSocialImage("en")],
   },
   twitter: {
     // summary_large_image now that the image is landscape — 'summary' renders
@@ -152,7 +143,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "AL Jadwal — Discover and book experiences in Qatar",
     description: "Discover and book experiences in your city.",
-    images: ["/images/login-bg.webp"],
+    images: [DEFAULT_SOCIAL_IMAGE.url],
   },
 };
 
