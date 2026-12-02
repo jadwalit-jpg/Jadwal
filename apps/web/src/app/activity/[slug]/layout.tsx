@@ -27,23 +27,14 @@ import { JsonLd } from '@/components/json-ld';
 import { fetchActivityDetail } from '@/lib/activity-detail-fetch';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localeAlternates } from '@/lib/locale-path';
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+  categoryCrumb,
+  type PublicActivity,
+} from '@/lib/activity-structured-data';
 
 const DESCRIPTION_MAX = 160;
-
-interface PublicActivity {
-  slug?: string;
-  titleEn?: string;
-  titleAr?: string;
-  descriptionEn?: string | null;
-  descriptionAr?: string | null;
-  coverImage?: string | null;
-  pricePerPerson?: number | string | null;
-  avgRating?: number | null;
-  reviewCount?: number | null;
-  category?: { nameEn?: string | null; nameAr?: string | null; slug?: string | null } | null;
-  country?: { nameEn?: string | null; currencyCode?: string | null } | null;
-  vendor?: { businessNameEn?: string | null; businessNameAr?: string | null } | null;
-}
 
 /** Strip stray HTML brackets and clamp to a social-card-friendly length. */
 function safeDescription(raw: string | null | undefined): string {
@@ -214,63 +205,17 @@ export default async function ActivityLayout({
     lang === 'ar' ? activity.descriptionAr : activity.descriptionEn,
   );
   const image = absoluteImageUrl(activity.coverImage);
-  const price = activity.pricePerPerson != null ? Number(activity.pricePerPerson) : null;
-  const currency = activity.country?.currencyCode || 'QAR';
-  const brand = lang === 'ar'
-    ? activity.vendor?.businessNameAr || activity.vendor?.businessNameEn
-    : activity.vendor?.businessNameEn;
-  const categoryName = lang === 'ar' ? activity.category?.nameAr : activity.category?.nameEn;
-  const categorySlug = activity.category?.slug;
-  const reviewCount = activity.reviewCount ?? 0;
-  const avgRating = activity.avgRating ?? 0;
 
   // ── Product (+ Offer + AggregateRating) ──
-  const product: Record<string, unknown> = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: title,
-    url: activityUrl,
-  };
-  if (description) product.description = description;
-  if (image) product.image = [image];
-  if (brand) product.brand = { '@type': 'Brand', name: brand };
-  if (price != null && Number.isFinite(price) && price >= 0) {
-    product.offers = {
-      '@type': 'Offer',
-      price: price.toFixed(2),
-      priceCurrency: currency,
-      availability: 'https://schema.org/InStock',
-      url: activityUrl,
-    };
-  }
-  if (reviewCount > 0 && avgRating > 0) {
-    product.aggregateRating = {
-      '@type': 'AggregateRating',
-      ratingValue: avgRating.toFixed(1),
-      reviewCount: String(reviewCount),
-      bestRating: '5',
-      worstRating: '1',
-    };
-  }
+  const product = buildProductJsonLd(activity, { lang, url: activityUrl, title, description, image });
 
   // ── BreadcrumbList: Home → [Category] → Activity ──
-  const crumbs: Array<Record<string, unknown>> = [
-    { '@type': 'ListItem', position: 1, name: lang === 'ar' ? 'الرئيسية' : 'Home', item: origin },
-  ];
-  if (categoryName && categorySlug) {
-    crumbs.push({
-      '@type': 'ListItem',
-      position: 2,
-      name: categoryName,
-      item: `${origin}/explore?category=${encodeURIComponent(categorySlug)}`,
-    });
-  }
-  crumbs.push({ '@type': 'ListItem', position: crumbs.length + 1, name: title, item: activityUrl });
-  const breadcrumb = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: crumbs,
-  };
+  const category = categoryCrumb(activity, lang, origin);
+  const breadcrumb = buildBreadcrumbJsonLd([
+    { name: lang === 'ar' ? 'الرئيسية' : 'Home', item: origin },
+    ...(category ? [category] : []),
+    { name: title, item: activityUrl },
+  ]);
 
   return (
     <>
