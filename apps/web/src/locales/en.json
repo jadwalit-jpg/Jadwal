@@ -93,6 +93,7 @@
     "getStarted": "Get Started"
   },
   "activity": {
+    "galleryPhotoAlt": "{{title}} – photo {{n}}",
     "bookNow": "Book Now",
     "reviews": "Reviews",
     "noReviews": "No reviews yet",

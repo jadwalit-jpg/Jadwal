@@ -621,7 +621,7 @@ export default function ActivityDetailClient({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={thumbs[i]}
-                        alt=""
+                        alt={t('activity.galleryPhotoAlt', { title, n: i + 1, defaultValue: '{{title}} – photo {{n}}' })}
                         width={380}
                         height={230}
                         loading="lazy"

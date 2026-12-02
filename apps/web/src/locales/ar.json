@@ -93,6 +93,7 @@
     "viewAllResults": "عرض كل النتائج"
   },
   "activity": {
+    "galleryPhotoAlt": "{{title}} – صورة {{n}}",
     "bookNow": "احجز الآن",
     "reviews": "التقييمات",
     "noReviews": "لا توجد تقييمات بعد",
