@@ -112,8 +112,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص، من الساعة 2 ظهراً حتى 9 مساءً، وهو أفضل نشاط منفرد من حيث القيمة في الكتالوج كله. وللتوصيل من موقعك في الدوحة والتطعيس، تشملهما رحلة السفاري الخاصة، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب.',
           },
           {
-            en: 'Staying the night is a different experience altogether. An Overnight Desert Safari at the Sealine Camp is QAR 250 per person, and Al Rehlah Camp QAR 1,500. The reason to do it is the sky: Sealine is far enough from Doha that the light pollution drops away, which you will not get on a day trip.',
-            ar: 'المبيت تجربة مختلفة تماماً. سفاري صحراوي مع مبيت في مخيم سيلين بـ250 ر.ق للشخص، ومخيم الرحلة بـ1,500 ر.ق. والسبب الحقيقي للمبيت هو السماء: سيلين بعيدة بما يكفي عن الدوحة ليختفي التلوّث الضوئي، وهو ما لن تحصل عليه في رحلة نهارية.',
+            en: 'Staying the night is a different experience altogether. An Overnight Desert Safari at the Sealine Camp is QAR 250 per person, and Al Maha Camp QAR 1,500. The reason to do it is the sky: Sealine is far enough from Doha that the light pollution drops away, which you will not get on a day trip.',
+            ar: 'المبيت تجربة مختلفة تماماً. سفاري صحراوي مع مبيت في مخيم سيلين بـ250 ر.ق للشخص، ومخيم المها بـ1,500 ر.ق. والسبب الحقيقي للمبيت هو السماء: سيلين بعيدة بما يكفي عن الدوحة ليختفي التلوّث الضوئي، وهو ما لن تحصل عليه في رحلة نهارية.',
           },
         ],
       },
@@ -357,8 +357,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'هما تجربتان مختلفتان فعلاً، وفارق السعر أصغر مما يظن الناس. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص ويغطي الكثبان والبحر الداخلي. أما سفاري المبيت في مخيم سيلين فبـ250 ر.ق للشخص — وتضيف مقابله الأمسية، والأهم: سماء الليل.',
           },
           {
-            en: 'If the stars are the reason you are going, the overnight is the only version that delivers, because Doha\'s light pollution reaches further than you would think. Other options exist too: our private Safari Trip, with pickup from your location and dune bashing, priced by group size and pickup location and booked on WhatsApp, and Al Rehlah Camp at QAR 1,500.',
-            ar: 'إن كانت النجوم هي سبب ذهابك، فالمبيت هو النسخة الوحيدة التي تحقّق ذلك، لأن التلوّث الضوئي للدوحة يمتد أبعد مما تتصوّر. وتوجد خيارات أخرى أيضاً: رحلة السفاري الخاصة مع التوصيل من موقعك والتطعيس، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب، ومخيم الرحلة بـ1,500 ر.ق.',
+            en: 'If the stars are the reason you are going, the overnight is the only version that delivers, because Doha\'s light pollution reaches further than you would think. Other options exist too: our private Safari Trip, with pickup from your location and dune bashing, priced by group size and pickup location and booked on WhatsApp, and Al Maha Camp at QAR 1,500.',
+            ar: 'إن كانت النجوم هي سبب ذهابك، فالمبيت هو النسخة الوحيدة التي تحقّق ذلك، لأن التلوّث الضوئي للدوحة يمتد أبعد مما تتصوّر. وتوجد خيارات أخرى أيضاً: رحلة السفاري الخاصة مع التوصيل من موقعك والتطعيس، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب، ومخيم المها بـ1,500 ر.ق.',
           },
         ],
       },
@@ -396,8 +396,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'وللتوصيل من موقعك في الدوحة والتطعيس، هناك رحلة السفاري الخاصة، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب.',
           },
           {
-            en: 'For the night, the Overnight Desert Safari at the Sealine Camp is QAR 250 per person and takes up to 60. Al Rehlah Camp at QAR 1,500 is a different proposition again — it sits at Al Shahaniya rather than Sealine and caps at 30, so it is the quieter, more private end of the range.',
-            ar: 'وللمبيت، سفاري الصحراء الليلي في مخيم سيلين بـ250 ر.ق للشخص ويتّسع حتى ستين. أما مخيم الرحلة بـ1,500 ر.ق فهو خيار مختلف تماماً — يقع في الشحانية لا في سيلين ويتّسع لثلاثين فقط، وهو بذلك الطرف الأهدأ والأكثر خصوصية.',
+            en: 'For the night, the Overnight Desert Safari at the Sealine Camp is QAR 250 per person and takes up to 60. Al Maha Camp at QAR 1,500 is a different proposition again — it sits at Al Shahaniya rather than Sealine and caps at 20, so it is the quieter, more private end of the range.',
+            ar: 'وللمبيت، سفاري الصحراء الليلي في مخيم سيلين بـ250 ر.ق للشخص ويتّسع حتى ستين. أما مخيم المها بـ1,500 ر.ق فهو خيار مختلف تماماً — يقع في الشحانية لا في سيلين ويتّسع لعشرين فقط، وهو بذلك الطرف الأهدأ والأكثر خصوصية.',
           },
         ],
       },

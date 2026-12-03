@@ -34,7 +34,11 @@ import { getLanding, landingCopy, type LandingLang } from '@/lib/seo-landings';
 // keeps its own `next: { revalidate: 3600 }`, so the data is still cached hourly.
 export const dynamic = 'force-dynamic';
 
-const GRID_LIMIT = 12;
+// Every matching listing, not just the newest 12 (Dec 2026, SEO batch 2): with
+// 12, the water page dropped 15 of its 27 listings (all three kayaks but one,
+// the dhow) and the boat page 2 of 14. The catalog API pages at 20, so
+// fetchActivitiesForLanding fetches up to 3 pages.
+const GRID_LIMIT = 60;
 
 /**
  * How many leading cards get their image preloaded as the LCP candidate.

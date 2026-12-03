@@ -140,6 +140,31 @@ export async function fetchCategorySlugIds(): Promise<Map<string, string>> {
   return map;
 }
 
+/** The catalog API returns at most this many activities per request. */
+export const CATALOG_PAGE_SIZE = 20;
+
+/**
+ * Fetch up to `limit` activities for one query, following the catalog's
+ * pages when `limit` is above its 20-per-request cap. Stops at the first
+ * empty or failed page, so a partial result is still returned.
+ */
+async function fetchActivitiesUpTo(
+  query: Record<string, string | number | undefined>,
+  limit: number,
+): Promise<ActivityListResult> {
+  if (limit <= CATALOG_PAGE_SIZE) return fetchActivities({ ...query, limit });
+  const first = await fetchActivities({ ...query, limit: CATALOG_PAGE_SIZE, page: 1 });
+  const data = [...first.data];
+  const wanted = Math.min(limit, first.total);
+  const maxPages = Math.ceil(limit / CATALOG_PAGE_SIZE);
+  for (let page = 2; page <= maxPages && data.length < wanted; page += 1) {
+    const next = await fetchActivities({ ...query, limit: CATALOG_PAGE_SIZE, page });
+    if (next.data.length === 0) break;
+    data.push(...next.data);
+  }
+  return { data: data.slice(0, limit), total: first.total };
+}
+
 /**
  * Activities for a landing-page filter. `subCategories` (slugs) is resolved to
  * ids and queried per sub-category; otherwise the filter is passed straight to
@@ -151,7 +176,7 @@ export async function fetchActivitiesForLanding(
   limit: number,
 ): Promise<ActivityListResult> {
   if (!filter.subCategories?.length) {
-    return fetchActivities({ category: filter.category, search: filter.search, limit });
+    return fetchActivitiesUpTo({ category: filter.category, search: filter.search }, limit);
   }
   const ids = await fetchCategorySlugIds();
   const categoryIds = filter.subCategories
@@ -159,7 +184,7 @@ export async function fetchActivitiesForLanding(
     .filter((id): id is string => !!id);
   if (categoryIds.length === 0) return { data: [], total: 0 };
 
-  const pages = await Promise.all(categoryIds.map((categoryId) => fetchActivities({ categoryId, limit })));
+  const pages = await Promise.all(categoryIds.map((categoryId) => fetchActivitiesUpTo({ categoryId }, limit)));
   const seen = new Set<string>();
   const data: PublicActivityCard[] = [];
   for (const page of pages) {
