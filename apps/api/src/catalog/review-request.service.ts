@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisLockService } from '../redis/redis-lock.service';
 import { NotificationService } from '../common/services/notification.service';
+import { GOOGLE_REVIEW_URL } from '../common/google-review';
 
 /** Asks go out at 09:00 in this zone, every day. */
 export const REVIEW_ASK_TIMEZONE = 'Asia/Qatar';
@@ -308,7 +309,10 @@ export class ReviewRequestService {
    * booking by reference, whether or not it was asked yet (the WhatsApp agent
    * may send the link first). 404 for another customer's reference.
    */
-  async promptByRef(customerId: string, ref: string): Promise<{ prompt: ReviewPrompt; alreadyReviewed: boolean; canReview: boolean }> {
+  async promptByRef(
+    customerId: string,
+    ref: string,
+  ): Promise<{ prompt: ReviewPrompt; alreadyReviewed: boolean; canReview: boolean; googleReviewUrl: string }> {
     const db = this.prisma.client;
     const booking = await db.booking.findFirst({
       where: { ref: { equals: ref, mode: 'insensitive' }, customerId },
@@ -322,7 +326,8 @@ export class ReviewRequestService {
     const { status, deletedAt, ...activity } = booking.activity;
     const canReview =
       !reviewed && status === 'ACTIVE' && !deletedAt && (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED');
-    return { prompt: this.toPrompt({ ...booking, activity }), alreadyReviewed: !!reviewed, canReview };
+    // The page shows the Google review link after the stars, whatever the rating.
+    return { prompt: this.toPrompt({ ...booking, activity }), alreadyReviewed: !!reviewed, canReview, googleReviewUrl: GOOGLE_REVIEW_URL };
   }
 
   /** "Later" (snooze until the next ask) or "Don't ask again for this booking". */

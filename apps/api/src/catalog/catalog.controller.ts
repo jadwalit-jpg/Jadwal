@@ -582,32 +582,43 @@ export class CatalogController {
     // §B9 — soft-deleted activities have slugs rewritten to
     // `deleted-<id>`, so the original public slug returns 404 here.
     // findFirst lets us re-assert the deletedAt filter as belt-and-braces.
-    const activity = await this.prisma.client.activity.findFirst({
-      where: { slug, deletedAt: null },
-      include: {
-        category: { select: { nameEn: true, nameAr: true } },
-        city: { select: { nameEn: true, nameAr: true } },
-        country: { select: { nameEn: true, nameAr: true, currencyCode: true, defaultTimezone: true, serviceFeeFixed: true } },
-        vendor: { select: { businessNameEn: true, businessNameAr: true, slug: true, status: true } },
-        reviews: {
-          // customerId pulled so we can derive a per-(customer,activity) HMAC
-          // pseudonym. fullName intentionally NOT selected — the pseudonym
-          // replaces it entirely so the customer's real name never leaves
-          // the API server.
-          select: {
-            id: true,
-            rating: true,
-            text: true,
-            vendorReply: true,
-            createdAt: true,
-            customerId: true,
+    // Rating aggregate over ALL reviews (the `reviews` include below is only
+    // the latest 10), run alongside the main query. Same rounding as the list
+    // endpoint, so the card, the page and the Product structured data agree.
+    const [activity, ratingAgg] = await Promise.all([
+      this.prisma.client.activity.findFirst({
+        where: { slug, deletedAt: null },
+        include: {
+          // slug: the category crumb in the BreadcrumbList structured data.
+          category: { select: { nameEn: true, nameAr: true, slug: true } },
+          city: { select: { nameEn: true, nameAr: true } },
+          country: { select: { nameEn: true, nameAr: true, currencyCode: true, defaultTimezone: true, serviceFeeFixed: true } },
+          vendor: { select: { businessNameEn: true, businessNameAr: true, slug: true, status: true } },
+          reviews: {
+            // customerId pulled so we can derive a per-(customer,activity) HMAC
+            // pseudonym. fullName intentionally NOT selected — the pseudonym
+            // replaces it entirely so the customer's real name never leaves
+            // the API server.
+            select: {
+              id: true,
+              rating: true,
+              text: true,
+              vendorReply: true,
+              createdAt: true,
+              customerId: true,
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
           },
-          orderBy: { createdAt: 'desc' },
-          take: 10,
+          _count: { select: { reviews: true, bookings: true, likes: true } },
         },
-        _count: { select: { reviews: true, bookings: true, likes: true } },
-      },
-    });
+      }),
+      this.prisma.client.review.aggregate({
+        where: { activity: { slug, deletedAt: null } },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+    ]);
 
     if (!activity || activity.status !== 'ACTIVE' || activity.vendor.status !== 'ACTIVE') {
       throw new NotFoundException('Activity not found');
@@ -630,7 +641,11 @@ export class CatalogController {
       };
     });
 
-    return { ...rest, reviews: safeReviews, vendor: vendorPublic };
+    const reviewCount = ratingAgg._count._all;
+    const avgRating =
+      reviewCount > 0 && ratingAgg._avg.rating != null ? Math.round(ratingAgg._avg.rating * 10) / 10 : null;
+
+    return { ...rest, reviews: safeReviews, vendor: vendorPublic, avgRating, reviewCount };
   }
 
   // ─── Platform Info (public) ────────────────────────────────

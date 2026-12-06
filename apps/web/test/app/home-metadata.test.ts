@@ -101,8 +101,9 @@ describe('social cards follow the language too', () => {
     // Next REPLACES openGraph rather than deep-merging, so a careless edit here
     // silently reverts link previews to the square icon.
     for (const lang of ['en', 'ar'] as const) {
-      const imgs = (await meta(lang)).openGraph?.images as Array<{ url: string; width: number }>;
-      expect(imgs?.[0]).toMatchObject({ url: '/images/login-bg.webp', width: 1920 });
+      const imgs = (await meta(lang)).openGraph?.images as Array<{ url: string; width: number; height: number }>;
+      // A real 1200x630 activity photo (lib/social-image.ts), not the login background.
+      expect(imgs?.[0]).toMatchObject({ url: '/images/og-default.jpg', width: 1200, height: 630 });
     }
   });
 });

@@ -27,6 +27,8 @@ interface ByRefResponse {
   prompt: ReviewPromptData;
   alreadyReviewed: boolean;
   canReview: boolean;
+  /** AL Jadwal's Google review link (one constant, in the API). */
+  googleReviewUrl?: string;
 }
 
 export default function ReviewByRefPage() {
@@ -110,6 +112,21 @@ export default function ReviewByRefPage() {
                         ? t('reviewAsk.thanksBody', { defaultValue: 'Your rating helps other customers and the organiser.' })
                         : t('reviewAsk.alreadyReviewed', { defaultValue: 'You already rated this activity. Thank you!' })}
                     </p>
+                    {/* Google review: shown to everyone after they rate, whatever the
+                        stars — Google forbids asking only happy customers. */}
+                    {data.googleReviewUrl ? (
+                      <p className="mt-3 text-sm text-jadwal-text-muted" data-testid="google-review">
+                        {t('reviewAsk.googleLine', { defaultValue: 'Enjoyed it? A Google review helps other families find us.' })}{' '}
+                        <a
+                          href={data.googleReviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-jadwal-accent underline underline-offset-2"
+                        >
+                          {t('reviewAsk.googleLink', { defaultValue: 'Review us on Google' })}
+                        </a>
+                      </p>
+                    ) : null}
                     <Button className="mt-4" onClick={() => router.push(listingHref)}>{t('reviewAsk.viewListing', { defaultValue: 'View the activity' })}</Button>
                   </div>
                 </div>

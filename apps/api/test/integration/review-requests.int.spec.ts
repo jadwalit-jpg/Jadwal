@@ -14,6 +14,7 @@ import { getTestContext, seedReference } from './_setup';
 import {
   ReviewRequestService, REVIEW_ASK_BACKLOG_DAYS, SECOND_ASK_AFTER_DAYS, todayStartTagged, localDateIn,
 } from '../../src/catalog/review-request.service';
+import { GOOGLE_REVIEW_URL } from '../../src/common/google-review';
 
 const ctx = getTestContext();
 beforeAll(async () => { await ctx.start(); }, 30_000);
@@ -247,11 +248,14 @@ describe('the pop-up and the review page', () => {
     expect(res.prompt.bookingId).toBe(b.id);
     expect(res.canReview).toBe(true);
     expect(res.alreadyReviewed).toBe(false);
+    // The page shows the Google review link after any rating; it comes from the one constant.
+    expect(res.googleReviewUrl).toBe(GOOGLE_REVIEW_URL);
     await expect(svc.promptByRef(seed.vendorUser.id, b.ref)).rejects.toBeInstanceOf(NotFoundException);
     await expect(svc.dismiss(seed.vendorUser.id, b.id, 'later')).rejects.toBeInstanceOf(NotFoundException);
     await ctx.prisma.review.create({ data: { activityId: seed.activity.id, customerId: seed.customer.id, rating: 3 } });
     const after = await svc.promptByRef(seed.customer.id, b.ref);
     expect(after.alreadyReviewed).toBe(true);
     expect(after.canReview).toBe(false);
+    expect(after.googleReviewUrl).toBe(GOOGLE_REVIEW_URL);
   });
 });

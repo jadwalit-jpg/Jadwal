@@ -12,6 +12,7 @@
     "country": "الدولة",
     "home": "الرئيسية",
     "explore": "استكشف",
+    "activities": "الأنشطة",
     "guides": "الأدلة",
     "redSea": "البحر الأحمر",
     "offers": "العروض والكوبونات",
@@ -92,6 +93,7 @@
     "viewAllResults": "عرض كل النتائج"
   },
   "activity": {
+    "galleryPhotoAlt": "{{title}} – صورة {{n}}",
     "bookNow": "احجز الآن",
     "reviews": "التقييمات",
     "noReviews": "لا توجد تقييمات بعد",
@@ -343,6 +345,8 @@
     "notAvailable": "لا يمكن تقييم هذا الحجز.",
     "notFound": "لم نجد هذا الحجز في حسابك.",
     "customersOnly": "التقييم متاح للعملاء فقط.",
+    "googleLine": "استمتعت بالتجربة؟ تقييمك على Google يساعد العائلات الأخرى في العثور علينا.",
+    "googleLink": "قيّمنا على Google",
     "viewListing": "عرض النشاط"
   },
   "likes": {
