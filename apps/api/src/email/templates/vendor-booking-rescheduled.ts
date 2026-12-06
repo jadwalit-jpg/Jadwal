@@ -1,5 +1,6 @@
 import { baseTemplate, escapeHtml, ctaButton, type RenderedEmail } from './base';
 import type { EmailLanguage } from '../../common/utils/locale';
+import { formatGuestLines, readGuestLines } from '../../bookings/guest-types';
 
 /**
  * Vendor email when AL Jadwal support moves one of their bookings. Same PII
@@ -16,6 +17,8 @@ export interface VendorBookingRescheduledData {
   customerName: string;
   customerPhone: string;
   guests: number;
+  /** Guest lines (kids prices), shown instead of the plain count when present. */
+  guestBreakdown?: unknown;
   fromText: string;
   toText: string;
   fromTextAr?: string;
@@ -86,7 +89,7 @@ export function vendorBookingRescheduledTemplate(data: VendorBookingRescheduledD
       ${row(t.labels.activity, escapeHtml(title), endAlign)}
       ${row(t.labels.customer, escapeHtml(data.customerName), endAlign)}
       ${row(t.labels.phone, escapeHtml(data.customerPhone), endAlign)}
-      ${row(t.labels.guests, String(data.guests), endAlign)}
+      ${row(t.labels.guests, formatGuestLines(data.guestBreakdown, locale) ?? String(data.guests), endAlign)}
       ${row(t.labels.was, `<span style="color:#9ca3af; text-decoration: line-through;">${escapeHtml(fromText)}</span>`, endAlign)}
       ${row(t.labels.now, `<span style="color:#047857;">${escapeHtml(toText)}</span>`, endAlign, true)}
     </table>
@@ -106,7 +109,7 @@ export function vendorBookingRescheduledTemplate(data: VendorBookingRescheduledD
     `${t.labels.activity}: ${title}`,
     `${t.labels.customer}: ${data.customerName}`,
     `${t.labels.phone}: ${data.customerPhone}`,
-    `${t.labels.guests}: ${data.guests}`,
+    `${t.labels.guests}: ${formatGuestLines(data.guestBreakdown, locale) ?? data.guests}`,
     `${t.labels.was}: ${fromText}`,
     `${t.labels.now}: ${toText}`,
     '',

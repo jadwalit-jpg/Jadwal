@@ -31,7 +31,8 @@ import {
   assertExternalRefundAllowed, externalRefundAuditDetails, externalRefundDecisionMessage, externalRefundNote,
   refundMethodLabel, refundedOnAsDate,
 } from '../common/refunds/external-refund';
-import { dailyBaseCents, hourlyBaseCents } from './pricing';
+import { dailyBaseCents, hourlyBaseCents, dailyGuestTypesBaseCents, hourlyGuestTypesBaseCents, guestRatesFor } from './pricing';
+import { activeGuestTypes, resolveGuests } from './guest-types';
 
 // ─── Slot helpers ────────────────────────────────────────────────────────────
 
@@ -901,10 +902,19 @@ export class BookingsService {
     // Per-date special prices for the month → override the day's displayed price.
     const monthSpecials = await this.prisma.client.activitySpecialPrice.findMany({
       where: { activityId, deletedAt: null, date: { gte: monthStart, lte: monthEnd } },
-      select: { date: true, price: true },
+      select: { date: true, price: true, guestTypePrices: true },
     });
     const specialPriceByDate = new Map<string, number>();
     for (const sp of monthSpecials) specialPriceByDate.set(sp.date.toISOString().slice(0, 10), Number(sp.price));
+    // Per guest type special prices (kids prices) on special days, so the
+    // booking page can show the same total the server will charge.
+    const typePricesByDate = new Map<string, Record<string, number>>();
+    for (const sp of monthSpecials) {
+      const tp = sp.guestTypePrices;
+      if (tp && typeof tp === 'object' && !Array.isArray(tp) && Object.keys(tp).length > 0) {
+        typePricesByDate.set(sp.date.toISOString().slice(0, 10), tp as Record<string, number>);
+      }
+    }
 
     // FIX #4 & #20: Use activity's country timezone for "today" calculation
     const tz = activity.country?.defaultTimezone ?? 'UTC';
@@ -912,6 +922,8 @@ export class BookingsService {
 
     const days: {
       date: string; dayOfWeek: string; price: number; isSpecialPrice: boolean; isActiveDay: boolean;
+      /** Special-day price per guest type id (only on special days that set one). */
+      guestTypePrices?: Record<string, number>;
       isPast: boolean; capacity: number | null; booked: number;
       available: number | null; isFullyBooked: boolean; isBlocked: boolean;
       isFullyBlocked: boolean;
@@ -1099,7 +1111,7 @@ export class BookingsService {
       // server accepts it. The picker needs the distinction to avoid refusing a
       // stay the server would take, so surface the full-day case explicitly.
 
-      days.push({ date: dateStr, dayOfWeek: dow, price: specialPriceByDate.get(dateStr) ?? pricePerPerson, isSpecialPrice: specialPriceByDate.has(dateStr), isActiveDay, isPast, capacity, booked, available, isFullyBooked, isBlocked, isFullyBlocked: fullyBlocked });
+      days.push({ date: dateStr, dayOfWeek: dow, price: specialPriceByDate.get(dateStr) ?? pricePerPerson, isSpecialPrice: specialPriceByDate.has(dateStr), ...(typePricesByDate.has(dateStr) ? { guestTypePrices: typePricesByDate.get(dateStr) } : {}), isActiveDay, isPast, capacity, booked, available, isFullyBooked, isBlocked, isFullyBlocked: fullyBlocked });
     }
 
     const response = {
@@ -1200,6 +1212,14 @@ export class BookingsService {
     if (!activity.hasUnits && activity.capacity !== null && activity.capacity <= 0) {
       throw new BadRequestException('This activity has no available capacity');
     }
+
+    // Guests: adults + guest types (kids prices). Checks the breakdown adds up,
+    // names only this listing's guest types, and has the minimum adults. A
+    // listing without guest types resolves to "every guest is an adult" — the
+    // same counts as before. `places` is what capacity sees (and what the
+    // booking's `guests` records); `addOnPayers` is who pays per-person add-ons.
+    const resolvedGuests = resolveGuests(activity, dto.guests, dto.guestBreakdown);
+    const guestTypes = activeGuestTypes(activity);
 
     // 3. Determine capacity target
     let capacityLimit: number;
@@ -1488,7 +1508,7 @@ export class BookingsService {
               const peak = maxConcurrentInWindow(
                 [...unitBookings, ...orphans], startDatetime, endDatetime,
               );
-              if (activity.unitCapacity - peak >= dto.guests) freeUnits.push(unitNum);
+              if (activity.unitCapacity - peak >= resolvedGuests.places) freeUnits.push(unitNum);
             }
           }
 
@@ -1505,7 +1525,7 @@ export class BookingsService {
             throw new BusinessConflictException(
               'BOOKING.CAPACITY_FULL',
               'All units are fully booked for this time',
-              { available: 0, requested: dto.guests },
+              { available: 0, requested: resolvedGuests.places },
             );
           }
         }
@@ -1518,25 +1538,16 @@ export class BookingsService {
         const peakConcurrent = maxConcurrentInWindow(finalBookings, startDatetime, endDatetime);
         const available = capacityLimit === Infinity ? Infinity : capacityLimit - peakConcurrent;
 
-        if (dto.guests > available) {
+        if (resolvedGuests.places > available) {
           throw new ConflictException({
             message: available <= 0
               ? 'This slot is fully booked'
               : `Only ${available} seat${available === 1 ? '' : 's'} available`,
             available,
-            requested: dto.guests,
+            requested: resolvedGuests.places,
           });
         }
-
-        // FIX #24: Validate guestBreakdown sum matches guests
-        if (dto.guestBreakdown) {
-          const breakdownSum = Object.values(dto.guestBreakdown).reduce((a, b) => a + b, 0);
-          if (breakdownSum !== dto.guests) {
-            throw new BadRequestException(
-              `Guest breakdown total (${breakdownSum}) must equal guests (${dto.guests})`,
-            );
-          }
-        }
+        // (FIX #24, the guestBreakdown total check, now runs in resolveGuests above.)
 
         // 6. Calculate price
         // Use integer-cents arithmetic to avoid JS floating-point drift.
@@ -1558,16 +1569,27 @@ export class BookingsService {
           const nightDates = Array.from({ length: nights }, (_, i) => new Date(checkInD.getTime() + i * DAY_MS));
           const specials = await tx.activitySpecialPrice.findMany({
             where: { activityId: activity.id, deletedAt: null, date: { in: nightDates } },
-            select: { date: true, price: true },
+            select: { date: true, price: true, guestTypePrices: true },
           });
-          const centsByDate = new Map<string, number>();
-          for (const s of specials) centsByDate.set(s.date.toISOString().slice(0, 10), Math.round(Number(s.price) * 100));
-          totalPriceCents = dailyBaseCents(
-            nightDates.map((d) => centsByDate.get(d.toISOString().slice(0, 10)) ?? priceCents),
-            activity.pricingModel,
-            dto.guests,
-            activity.minGuests,
-          );
+          if (resolvedGuests.lines) {
+            // Guest types: each night priced with that night's adult and
+            // guest type prices (special date or normal), summed.
+            const specialByDate = new Map(specials.map((sp) => [sp.date.toISOString().slice(0, 10), sp]));
+            totalPriceCents = dailyGuestTypesBaseCents(
+              nightDates.map((d) => guestRatesFor(priceCents, guestTypes, specialByDate.get(d.toISOString().slice(0, 10)))),
+              resolvedGuests.adults,
+              resolvedGuests.typeCounts,
+            );
+          } else {
+            const centsByDate = new Map<string, number>();
+            for (const s of specials) centsByDate.set(s.date.toISOString().slice(0, 10), Math.round(Number(s.price) * 100));
+            totalPriceCents = dailyBaseCents(
+              nightDates.map((d) => centsByDate.get(d.toISOString().slice(0, 10)) ?? priceCents),
+              activity.pricingModel,
+              dto.guests,
+              activity.minGuests,
+            );
+          }
         } else {
           // Hourly: the stored `pricePerPerson` is the price for a baseline
           // of `durationValue` hours. Bookings longer than that are priced
@@ -1584,7 +1606,7 @@ export class BookingsService {
           // the base, then scales pro-rata by hours. Frozen on the booking.
           const special = await tx.activitySpecialPrice.findFirst({
             where: { activityId: activity.id, deletedAt: null, date: new Date(`${dto.checkInDate}T00:00:00.000Z`) },
-            select: { price: true },
+            select: { price: true, guestTypePrices: true },
           });
           const effectiveCents = special ? Math.round(Number(special.price) * 100) : priceCents;
           const bookedMs = endDatetime.getTime() - startDatetime.getTime();
@@ -1593,14 +1615,22 @@ export class BookingsService {
             Math.round(bookedMs / (60 * 60 * 1000)),
           );
           const durHours = activity.durationValue!;
-          totalPriceCents = hourlyBaseCents(
-            effectiveCents,
-            hoursBooked,
-            durHours,
-            activity.pricingModel,
-            dto.guests,
-            activity.minGuests,
-          );
+          totalPriceCents = resolvedGuests.lines
+            ? hourlyGuestTypesBaseCents(
+                guestRatesFor(priceCents, guestTypes, special),
+                hoursBooked,
+                durHours,
+                resolvedGuests.adults,
+                resolvedGuests.typeCounts,
+              )
+            : hourlyBaseCents(
+                effectiveCents,
+                hoursBooked,
+                durHours,
+                activity.pricingModel,
+                dto.guests,
+                activity.minGuests,
+              );
         }
 
         // 6b. Calculate selected extras cost
@@ -1633,10 +1663,12 @@ export class BookingsService {
               // Whole group: every guest in the booking, whatever the browser
               // sent. The REAL guest count, not the minimum charged for the base
               // price (a solo guest on a min-2 listing pays the add-on once).
-              qty = dto.guests;
+              // With guest types: adults + the types that pay per-person
+              // add-ons (Under 3 does not). Without: every guest, as before.
+              qty = resolvedGuests.addOnPayers;
             } else if (svc.perPerson) {
-              // Per-person: customer picks 1..guests, default to guests if not specified
-              qty = qty != null ? Math.min(Math.max(1, Math.floor(qty)), dto.guests) : dto.guests;
+              // Per-person: customer picks 1..payers, default to all payers if not specified
+              qty = qty != null ? Math.min(Math.max(1, Math.floor(qty)), resolvedGuests.addOnPayers) : resolvedGuests.addOnPayers;
             } else {
               // Per-booking: always 1
               qty = 1;
@@ -1982,9 +2014,9 @@ export class BookingsService {
               unitNumber: resolvedUnitNumber,
               startDatetime,
               endDatetime,
-              guests: dto.guests,
+              guests: resolvedGuests.places,
               bookingPhone: dto.bookingPhone,
-              guestBreakdown: dto.guestBreakdown ?? undefined,
+              guestBreakdown: (resolvedGuests.lines as unknown as Prisma.InputJsonValue) ?? dto.guestBreakdown ?? undefined,
               selectedExtras: selectedExtras.length > 0 ? selectedExtras : undefined,
               totalPrice: finalTotalPrice,
               // Wanasa-funded bookings land here — fee was waived above, so
@@ -2049,9 +2081,9 @@ export class BookingsService {
             unitNumber: resolvedUnitNumber,
             startDatetime,
             endDatetime,
-            guests: dto.guests,
+            guests: resolvedGuests.places,
             bookingPhone: dto.bookingPhone,
-            guestBreakdown: dto.guestBreakdown ?? undefined,
+            guestBreakdown: (resolvedGuests.lines as unknown as Prisma.InputJsonValue) ?? dto.guestBreakdown ?? undefined,
             selectedExtras: selectedExtras.length > 0 ? selectedExtras : undefined,
             totalPrice: finalTotalPrice,
             // Cash bookings land here — fee stays at country-fixed amount.
@@ -2286,6 +2318,8 @@ export class BookingsService {
                   date: dateStr,
                   ...(timeStr ? { time: timeStr } : {}),
                   guests: dto.guests,
+                  // "2 Adults, 2 Kids (3-10), 1 Under 3" when the listing has guest types.
+                  ...(resolvedGuests.lines ? { guestBreakdown: resolvedGuests.lines as unknown as Prisma.InputJsonValue } : {}),
                   totalAmount: totalForEmail.toFixed(2),
                   currency: booking.currencyCode,
                   customerName: auditUser?.fullName ?? 'Customer',

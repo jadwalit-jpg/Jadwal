@@ -1,4 +1,5 @@
-import { IsString, IsOptional, IsArray, ArrayMaxSize, Matches, IsNumber, IsPositive, Max } from 'class-validator';
+import { IsString, IsOptional, IsArray, ArrayMaxSize, Matches, IsNumber, IsPositive, Max, Validate } from 'class-validator';
+import { IsValidGuestTypePrices } from './create-special-price.dto';
 
 // YYYY-MM-DD — same shape as the single-date DTO. Calendar validity + horizon
 // are re-checked per date in the shared core.
@@ -36,4 +37,9 @@ export class BulkSpecialPriceDto {
   @IsPositive({ message: 'price must be greater than 0' })
   @Max(1_000_000, { message: 'price is unreasonably high' })
   price!: number;
+
+  /** Same per guest type prices applied to every date (see CreateSpecialPriceDto). */
+  @IsOptional()
+  @Validate(IsValidGuestTypePrices)
+  guestTypePrices?: Record<string, number>;
 }

@@ -31,6 +31,7 @@ import {
   externalRefundNote, refundedOnAsDate,
 } from '../common/refunds/external-refund';
 import { assertMinGuestsConsistent } from '../common/validators/min-guests';
+import { guestTypeFields } from '../bookings/guest-types';
 import { HOMEPAGE_FEATURED_LIMIT } from './dto/featured-order.dto';
 import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage, addMonthsClamped } from '../bookings/bookings.service';
@@ -1018,7 +1019,7 @@ export class AdminService {
     return db.activitySpecialPrice.findMany({
       where: { activityId, deletedAt: null, date: { gte: todayUtc } },
       orderBy: { date: 'asc' },
-      select: { id: true, date: true, price: true, createdAt: true },
+      select: { id: true, date: true, price: true, guestTypePrices: true, createdAt: true },
     });
   }
 
@@ -1026,7 +1027,7 @@ export class AdminService {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
       where: { id: activityId },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
     const result = await createSpecialPriceCore(db, activity, dto);
@@ -1038,7 +1039,7 @@ export class AdminService {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
       where: { id: activityId },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
     const result = await db.$transaction(
@@ -2649,8 +2650,8 @@ export class AdminService {
       throw new BadRequestException('Capacity is required when units are not enabled');
     }
 
-    const { categoryId, subCategoryId, cityId, ...rest } = dto;
-    const data: any = { ...rest };
+    const { categoryId, subCategoryId, cityId, guestTypes: _gt, adultLabel: _al, adultLabelAr: _alAr, ...rest } = dto;
+    const data: any = { ...rest, ...guestTypeFields(dto) };
 
     // Derive capacity from the units, exactly as the vendor path does. Admin
     // previously spread the DTO straight through, so a PATCH setting unitCount
