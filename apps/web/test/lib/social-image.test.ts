@@ -109,7 +109,7 @@ describe('landing pages: the first listing in the grid', () => {
   it('uses the first listing\'s cover and title, from the page\'s own query', async () => {
     fetchActivitiesForLanding.mockResolvedValue({ data: [card(1, COVER), card(2, 'https://cdn.jadwal.qa/b.webp')], total: 2 });
     const meta = await landingMetadata(params('desert-safari-qatar'));
-    expect(fetchActivitiesForLanding).toHaveBeenCalledWith({ subCategories: ['desert-camp', 'camping'] }, 12);
+    expect(fetchActivitiesForLanding).toHaveBeenCalledWith({ subCategories: ['desert-camp', 'camping'] }, 60);
     expect(meta.openGraph?.images).toEqual([{ url: COVER, alt: 'Listing 1' }]);
     expect(meta.twitter?.images).toEqual([COVER]);
   });

@@ -109,3 +109,75 @@ describe('fetchActivitiesForLanding — plain landings are unchanged', () => {
     expect(calls[0]).toContain('limit=12');
   });
 });
+
+describe('fetchActivitiesForLanding — pages through the 20-per-request API', () => {
+  // A paged catalog like the real one: `limit` capped at 20, `page` 1-based.
+  function pagedApi(totals: Record<string, number>, failPage?: number) {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/catalog/categories')) {
+        return { ok: true, json: async () => CATEGORIES } as Response;
+      }
+      const u = new URL(url);
+      const key = u.searchParams.get('categoryId') ?? u.searchParams.get('search') ?? u.searchParams.get('category') ?? '';
+      const total = totals[key] ?? 0;
+      const take = Math.min(Number(u.searchParams.get('limit')) || 20, 20);
+      const page = Number(u.searchParams.get('page')) || 1;
+      if (page === failPage) return { ok: false, json: async () => ({}) } as Response;
+      const ids = Array.from({ length: total }, (_, i) => `${key}-${i + 1}`);
+      const data = ids.slice((page - 1) * take, page * take).map(row);
+      return { ok: true, json: async () => ({ data, total }) } as Response;
+    }) as unknown as typeof fetch;
+  }
+  const listCalls = () => calls.filter((c) => c.includes('/catalog/activities'));
+
+  it('returns all 28 listings of a 28-listing page in two requests', async () => {
+    pagedApi({ 'water-activities': 28 });
+    const { data, total } = await fetchActivitiesForLanding({ category: 'water-activities' }, 60);
+    expect(data).toHaveLength(28);
+    expect(total).toBe(28);
+    expect(data[0].id).toBe('water-activities-1');
+    expect(data[27].id).toBe('water-activities-28');
+    expect(listCalls()).toHaveLength(2);
+    expect(listCalls().every((c) => c.includes('limit=20'))).toBe(true);
+    expect(listCalls().some((c) => c.includes('page=2'))).toBe(true);
+  });
+
+  it('stops at the limit: 60 of 75 listings, three requests', async () => {
+    pagedApi({ boat: 75 });
+    const { data } = await fetchActivitiesForLanding({ search: 'boat' }, 60);
+    expect(data).toHaveLength(60);
+    expect(new Set(data.map((a) => a.id)).size).toBe(60);
+    expect(listCalls()).toHaveLength(3);
+  });
+
+  it('makes one request when everything fits on the first page', async () => {
+    pagedApi({ yacht: 5 });
+    const { data } = await fetchActivitiesForLanding({ search: 'yacht' }, 60);
+    expect(data).toHaveLength(5);
+    expect(listCalls()).toHaveLength(1);
+  });
+
+  it('keeps the listings before a failed page', async () => {
+    pagedApi({ boat: 45 }, 2);
+    const { data } = await fetchActivitiesForLanding({ search: 'boat' }, 60);
+    expect(data.map((a) => a.id)).toEqual(Array.from({ length: 20 }, (_, i) => `boat-${i + 1}`));
+  });
+
+  it('pages each sub-category too, then de-dupes and caps the merged list', async () => {
+    pagedApi({ 'sub-desert': 25, 'sub-camping': 3 });
+    const { data } = await fetchActivitiesForLanding({ subCategories: ['desert-camp', 'camping'] }, 60);
+    expect(data).toHaveLength(28);
+    expect(listCalls()).toHaveLength(3); // desert: 2 pages, camping: 1
+  });
+
+  it('a limit of 20 or less stays a single request with that limit (other callers unchanged)', async () => {
+    pagedApi({ yacht: 30 });
+    const { data } = await fetchActivitiesForLanding({ search: 'yacht' }, 5);
+    expect(data).toHaveLength(5);
+    expect(listCalls()).toHaveLength(1);
+    expect(listCalls()[0]).toContain('limit=5');
+    expect(listCalls()[0]).not.toContain('page=');
+  });
+});

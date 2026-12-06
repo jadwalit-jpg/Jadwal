@@ -35,7 +35,10 @@ import { defaultSocialImage, listingSocialImage, socialImageMetadata } from '@/l
 // keeps its own `next: { revalidate: 3600 }`, so the data is still cached hourly.
 export const dynamic = 'force-dynamic';
 
-const GRID_LIMIT = 12;
+// Every matching listing, not just the newest 12 (the water and boat pages had
+// more than 12). The catalog API returns 20 per request, so
+// fetchActivitiesForLanding pages through it.
+const GRID_LIMIT = 60;
 
 /**
  * How many leading cards get their image preloaded as the LCP candidate.
