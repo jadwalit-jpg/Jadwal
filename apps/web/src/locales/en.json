@@ -310,7 +310,8 @@
     "addonPerPerson": "per person",
     "addonPerBooking": "per booking",
     "addonLess": "Fewer {{name}}",
-    "addonMore": "More {{name}}"
+    "addonMore": "More {{name}}",
+    "guestTypeFree": "free"
   },
   "reviewAsk": {
     "pageTitle": "Rate your experience",
@@ -917,7 +918,8 @@
       "CHECKOUT_BEFORE_CHECKIN": "Check-out must be after check-in",
       "CANCEL_DEADLINE_PASSED": "The cancellation deadline has passed for this booking",
       "ALREADY_CANCELLED": "This booking has already been cancelled",
-      "UNIT_UNAVAILABLE": "The selected unit is no longer available"
+      "UNIT_UNAVAILABLE": "The selected unit is no longer available",
+      "MIN_ADULTS": "This booking needs at least {{count}} adults; children are added on top. For a different group, message us on WhatsApp and we will help you book."
     },
     "COUPON": {
       "INVALID": "Invalid coupon code",

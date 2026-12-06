@@ -1,5 +1,6 @@
 import { baseTemplate, escapeHtml, ctaButton, type RenderedEmail } from './base';
 import type { EmailLanguage } from '../../common/utils/locale';
+import { formatGuestLines } from '../../bookings/guest-types';
 
 export interface BookingConfirmationData {
   customerName: string;
@@ -7,6 +8,8 @@ export interface BookingConfirmationData {
   date: string;
   time?: string;
   guests: number;
+  /** Guest lines (kids prices), shown instead of the plain count when present. */
+  guestBreakdown?: unknown;
   totalAmount: string;
   currency: string;
   bookingId: string;
@@ -83,7 +86,9 @@ export function bookingConfirmationTemplate(
   const activity = escapeHtml(data.activityTitle);
   const date = escapeHtml(data.date);
   const time = data.time ? escapeHtml(data.time) : null;
-  const guests = escapeHtml(String(data.guests));
+  // "2 Adults, 2 Kids (3-10), 1 Under 3" for a booking with kids prices.
+  const guestsText = formatGuestLines(data.guestBreakdown, locale) ?? String(data.guests);
+  const guests = escapeHtml(guestsText);
   const total = escapeHtml(data.totalAmount);
   const currency = escapeHtml(data.currency);
   const bookingId = escapeHtml(data.bookingId);
@@ -215,7 +220,7 @@ export function bookingConfirmationTemplate(
     `${L.activity}: ${data.activityTitle}`,
     `${L.date}: ${data.date}`,
     ...(data.time ? [`${L.time}: ${data.time}`] : []),
-    `${L.guests}: ${data.guests}`,
+    `${L.guests}: ${guestsText}`,
     ...(addonsText.length ? [`${L.addons}: ${addonsText.join('; ')}`] : []),
     `${L.total}: ${data.currency} ${data.totalAmount}`,
     ...(data.pointsToEarn && data.pointsToEarn > 0

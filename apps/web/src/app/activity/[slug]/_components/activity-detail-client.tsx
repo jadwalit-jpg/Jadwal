@@ -40,6 +40,7 @@ import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import TermsAcceptModal from '@/components/terms-accept-modal';
 import { chargedGuests } from '@/lib/booking-pricing';
+import { activeGuestTypes, guestTypesPriceLine } from '@/lib/guest-types';
 import { normalizeSelection, saveBookingPrefill } from '@/lib/booking-extras';
 import { AddonsPicker } from '@/components/addons-picker';
 import { ActivityDetailPageSkeleton } from '@/components/ui/skeletons';
@@ -84,6 +85,8 @@ export interface ActivityDetail {
   checkOutTime: string | null;
   activeDays: string[];
   extraServices: { name: string; nameAr?: string; price: number; perPerson?: boolean; wholeGroup?: boolean }[] | null;
+  /** Kids prices: guest types priced apart from adults (PER_PERSON only). */
+  guestTypes?: unknown;
   cancellationPolicy: string | null;
   createdAt: string;
   category: { nameEn: string; nameAr: string } | null;
@@ -329,6 +332,15 @@ export default function ActivityDetailClient({
     : t('activity.perPersonNight', { defaultValue: '/ person · night' });
 
   const totalPrice = isDaily || isPerUnit ? price : price * pricedGuests;
+
+  // Kids prices: "Kids (3-10) QAR 150 · Under 3 free" next to the price, only
+  // when the listing has guest types.
+  const guestTypesLine = guestTypesPriceLine(
+    activeGuestTypes(activity),
+    currency,
+    i18n.language,
+    t('booking.guestTypeFree', { defaultValue: 'free' }),
+  );
 
   if (isLoading) {
     // Shape skeleton composed with Navbar — exactly the same skeleton
@@ -1202,6 +1214,11 @@ export default function ActivityDetailClient({
                     })}
                   </div>
                 ) : null}
+                {guestTypesLine ? (
+                  <div data-testid="guest-types-price-line" className="text-xs text-jadwal-text-muted mt-1">
+                    {guestTypesLine}
+                  </div>
+                ) : null}
                 {showMinGuests ? (
                   <div className="text-xs font-medium text-jadwal-text mt-1">
                     {t('activity.minGuestsNote', { count: minGuests, defaultValue: 'Minimum {{count}} guests' })}
@@ -1340,6 +1357,9 @@ export default function ActivityDetailClient({
                     : t('activity.perPerson', { defaultValue: '/ person' })}
               </span>
             </div>
+            {guestTypesLine ? (
+              <div className="text-[11px] text-jadwal-text-muted">{guestTypesLine}</div>
+            ) : null}
             {showMinGuests ? (
               <div className="text-[11px] text-jadwal-text-muted">
                 {t('activity.minGuestsNote', { count: minGuests, defaultValue: 'Minimum {{count}} guests' })}

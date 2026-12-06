@@ -10,6 +10,7 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import CustomSelect from '@/components/custom-select';
 import { Search, ChevronLeft, ChevronRight, CheckCircle, Download, CreditCard, Sparkles, Wallet, Clock, Info, Undo2, AlertTriangle, X } from 'lucide-react';
 import { getApiError } from '@/lib/api-error';
+import { formatGuestLines } from '@/lib/guest-types';
 
 interface Payment {
   id: string;
@@ -87,6 +88,8 @@ function toCsv(data: any[]): string {
       'Vendor': p.booking?.vendor?.businessNameEn ?? '',
       'Activity': p.booking?.activity?.titleEn ?? '',
       'Customer': p.booking?.customer?.fullName ?? '',
+      // Kids prices: "2 Adults, 2 Kids (3-10)" when the booking has guest types.
+      'Guests': formatGuestLines(p.booking?.guestBreakdown, 'en') ?? p.booking?.guests ?? '',
       'Vendor Share': p.booking ? (Number(p.booking.totalPrice) - Number(p.booking.commissionAmount ?? 0)).toFixed(2) : '',
       'Platform Fee': p.booking ? (Number(p.booking.serviceFee) + Number(p.booking.commissionAmount ?? 0)).toFixed(2) : '',
       'Commission': p.booking?.commissionAmount ?? '0',

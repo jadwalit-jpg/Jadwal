@@ -318,7 +318,8 @@
     "addonPerPerson": "للشخص",
     "addonPerBooking": "لكل حجز",
     "addonLess": "أقل من {{name}}",
-    "addonMore": "المزيد من {{name}}"
+    "addonMore": "المزيد من {{name}}",
+    "guestTypeFree": "مجاناً"
   },
   "reviewAsk": {
     "pageTitle": "قيّم تجربتك",
@@ -929,7 +930,8 @@
       "CHECKOUT_BEFORE_CHECKIN": "تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول",
       "CANCEL_DEADLINE_PASSED": "انتهت مهلة الإلغاء لهذا الحجز",
       "ALREADY_CANCELLED": "تم إلغاء هذا الحجز سابقًا",
-      "UNIT_UNAVAILABLE": "الوحدة المختارة لم تعد متاحة"
+      "UNIT_UNAVAILABLE": "الوحدة المختارة لم تعد متاحة",
+      "MIN_ADULTS": "يحتاج هذا الحجز إلى {{count}} بالغين على الأقل، ويُضاف الأطفال فوق ذلك. لمجموعة مختلفة، راسلنا على واتساب وسنساعدك في الحجز."
     },
     "COUPON": {
       "INVALID": "رمز الخصم غير صحيح",
