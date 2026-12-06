@@ -231,6 +231,28 @@ describe('services (createBooking)', () => {
     expect(Number(payment.amount)).toBe(480 + SERVICE_FEE);
   });
 
+  test('any hourly per-person listing (not a camp), 2-hour slot: 2 adults × 120 + 1 kid × 70 = 310', async () => {
+    const seed = await seedReference(ctx.prisma); // HOURLY, PER_PERSON
+    const { admin, bookings } = makeServices();
+    await ctx.prisma.activity.update({
+      where: { id: seed.activity.id },
+      data: { pricePerPerson: 120, durationValue: 2, checkInTime: '09:00', checkOutTime: '17:00', minGuests: 1, capacity: 20 },
+    });
+    await admin.updateActivity(seed.activity.id, { guestTypes: [{ name: 'Child (4-12)', nameAr: 'طفل (4-12)', price: 70 }] } as any);
+    const a = await ctx.prisma.activity.findUniqueOrThrow({ where: { id: seed.activity.id }, select: { guestTypes: true } });
+    const childId = (a.guestTypes as Array<{ id: string }>)[0].id;
+    const { booking, payment } = await book(bookings, seed.customer.id, {
+      activityId: seed.activity.id, checkInDate: futureDate(9), slotTime: '10:00', guests: 3, guestBreakdown: { adults: 2, [childId]: 1 },
+    });
+    expect(Number(booking.totalPrice)).toBe(310);
+    expect(Number(payment.amount)).toBe(310 + SERVICE_FEE);
+    expect(booking.guests).toBe(3);
+    expect(booking.guestBreakdown).toEqual([
+      { key: 'adults', name: 'Adults', nameAr: 'بالغين', count: 2 },
+      { key: childId, name: 'Child (4-12)', nameAr: 'طفل (4-12)', count: 1 },
+    ]);
+  });
+
   describe('per-person add-on VipCabin (QAR 100 per person)', () => {
     test('quantity picker: 2 adults + 2 kids + 1 under 3 pay for 4 → 400 on top of 800', async () => {
       const seed = await seedReference(ctx.prisma);

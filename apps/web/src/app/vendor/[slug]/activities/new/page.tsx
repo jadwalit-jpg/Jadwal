@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ACTIVITY_WIZARD_ERR, wizardSteps, daysOfWeek } from '../../../_lib/vendor-activity-wizard-copy';
 import ActivitySpecialPricesManager from '@/components/activity-special-prices-manager';
+import GuestTypesEditor, { type GuestTypeRow } from '@/components/guest-types-editor';
 import ActivityBlocksManager from '@/components/activity-blocks-manager';
 import { getApiError } from '@/lib/api-error';
 import { sanitize, sanitizeObject } from '@/lib/validation';
@@ -286,6 +287,10 @@ export default function CreateActivityPage() {
   const [extraPrice, setExtraPrice] = useState('');
   const [extraPerPerson, setExtraPerPerson] = useState(false);
   const [extraWholeGroup, setExtraWholeGroup] = useState(false); // per-person add-on charged for every guest
+  // Kids prices: guest types + adult label (per-person listings only).
+  const [guestTypeRows, setGuestTypeRows] = useState<GuestTypeRow[]>([]);
+  const [adultLabel, setAdultLabel] = useState('');
+  const [adultLabelAr, setAdultLabelAr] = useState('');
   const [activeDays, setActiveDays] = useState<string[]>([]);
 
   // Units
@@ -489,6 +494,9 @@ export default function CreateActivityPage() {
       gallery,
       extraServices: extraServices.length > 0 ? extraServices : undefined,
       activeDays,
+      ...(form.pricingModel === 'PER_PERSON' && guestTypeRows.length > 0 ? { guestTypes: guestTypeRows } : {}),
+      ...(adultLabel.trim() ? { adultLabel } : {}),
+      ...(adultLabelAr.trim() ? { adultLabelAr } : {}),
     });
     // Nested sub-resources — added AFTER sanitizeObject so the date/price values
     // pass through untouched. The create endpoint saves them atomically.
@@ -1022,6 +1030,18 @@ export default function CreateActivityPage() {
                   </div>
                 </div>
               </div>
+{/* Kids prices — per-person listings only; a per-unit price has no per-guest price. */}
+              {form.pricingModel === 'PER_PERSON' && (
+                <GuestTypesEditor
+                  rows={guestTypeRows}
+                  onRowsChange={setGuestTypeRows}
+                  adultLabel={adultLabel}
+                  adultLabelAr={adultLabelAr}
+                  onAdultLabelChange={(en, ar) => { setAdultLabel(en); setAdultLabelAr(ar); }}
+                  currency={'QAR'}
+                  inputClassName={inputCls(false)}
+                />
+              )}
               {/* Per-date special prices — set DURING create (draft mode), saved
                   with the activity. Same UI + logic as the edit page. */}
               <ActivitySpecialPricesManager

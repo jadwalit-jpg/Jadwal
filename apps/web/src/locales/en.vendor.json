@@ -634,7 +634,9 @@
         "priceForN": "Special price for {{count}} selected dates",
         "saveN": "Save {{count}} dates",
         "savedN": "Saved {{count}} special price(s)",
-        "maxDates": "You can price up to {{max}} dates at once."
+        "maxDates": "You can price up to {{max}} dates at once.",
+        "guestTypesHint": "The price above is for adults. Leave a guest type empty to keep its normal price.",
+        "normalPrice": "normal {{price}}"
       },
       "steps": {
         "basicInfo": "Basic Info",
@@ -848,7 +850,22 @@
         "pmPerPersonExampleDaily": "Desert camp 250 QAR/person × 3 guests × 1 night = 750 QAR",
         "pmPerUnitExampleDaily": "Chalet 1,200 QAR/night (same price for any group size)",
         "wholeGroupCheckbox": "Charge for every guest in the booking",
-        "tagWholeGroup": "Per person · whole group"
+        "tagWholeGroup": "Per person · whole group",
+        "guestTypes": {
+          "title": "Guest types",
+          "help": "Guests who pay a different price from adults, e.g. Kids (3-10) or Under 3. Price 0 = free. Adults pay the price above. With guest types, the minimum guests counts adults only. Leave empty if every guest pays the same.",
+          "adultLabel": "Adult label",
+          "adultLabelAr": "Adult label (Arabic)",
+          "name": "Name",
+          "nameAr": "Name (Arabic)",
+          "price": "Price per person",
+          "add": "Add",
+          "empty": "No guest types: every guest pays the adult price",
+          "free": "Free",
+          "remove": "Remove",
+          "countsTowardCapacity": "Counts toward capacity",
+          "paysPerPersonExtras": "Pays per-person add-ons"
+        }
       }
     }
   }

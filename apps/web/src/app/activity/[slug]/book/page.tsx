@@ -34,7 +34,16 @@ import { BookActivityPageSkeleton } from '@/components/ui/skeletons';
 import BookingCalendar, { type CalendarDay } from '@/components/booking-calendar';
 import { HourRangePicker } from '@/components/hour-range-picker';
 import { Button, Stepper } from '@/components/ui';
-import { chargedGuests, dailyBaseCents, hourlyBaseCents } from '@/lib/booking-pricing';
+import {
+  chargedGuests,
+  dailyBaseCents,
+  dailyGuestTypesBaseCents,
+  guestGroupCents,
+  guestRatesFor,
+  hourlyBaseCents,
+  hourlyGuestTypesBaseCents,
+} from '@/lib/booking-pricing';
+import { activeGuestTypes, adultLabel, breakdownPayload, guestGroup, guestTypeName } from '@/lib/guest-types';
 import { existingBookingHref, findExistingBookingForSlot, isExistingBookingConflict } from '@/lib/booking-conflict';
 import { extrasBreakdown, normalizeSelection, selectionToPayload } from '@/lib/booking-extras';
 import { AddonsPicker } from '@/components/addons-picker';
@@ -67,6 +76,10 @@ interface ActivityBookingData {
   checkOutTime: string | null;
   activeDays: string[];
   extraServices: { name: string; nameAr?: string; price: number; perPerson?: boolean; wholeGroup?: boolean }[] | null;
+  /** Kids prices: guest types priced apart from adults (PER_PERSON only). */
+  guestTypes?: unknown;
+  adultLabel?: string | null;
+  adultLabelAr?: string | null;
   cancellationPolicy: string | null;
   category: { nameEn: string } | null;
   country: { nameEn: string; currencyCode: string; serviceFeeFixed?: number } | null;
@@ -189,7 +202,10 @@ export default function BookActivityPage() {
   // Shared state
   const [calendarMonth, setCalendarMonth] = useState(getCurrentMonth());
   const initialGuests = Math.max(1, parseInt(searchParams.get('guests') || '1', 10) || 1);
+  // With guest types (kids prices) `guests` is the number of ADULTS and
+  // `typeCounts` holds the other guests by guest type id.
   const [guests, setGuests] = useState(initialGuests);
+  const [typeCounts, setTypeCounts] = useState<Record<string, number>>({});
 
   // Daily state
   const [checkIn, setCheckIn] = useState<string | null>(null);
@@ -242,8 +258,10 @@ export default function BookActivityPage() {
         selectedSlotEnd?: string | null;
         selectedExtras?: [string, number][];
         couponInput?: string;
+        typeCounts?: Record<string, number>;
       };
       if (typeof s.guests === 'number' && s.guests > 0) setGuests(s.guests);
+      if (s.typeCounts && typeof s.typeCounts === 'object') setTypeCounts(s.typeCounts);
       if (typeof s.checkIn !== 'undefined') setCheckIn(s.checkIn ?? null);
       if (typeof s.checkOut !== 'undefined') setCheckOut(s.checkOut ?? null);
       if (typeof s.selectedDate !== 'undefined') setSelectedDate(s.selectedDate ?? null);
@@ -429,6 +447,26 @@ export default function BookActivityPage() {
   // total sums each night below). Keying off the wrong one made HOURLY
   // special-price dates fall back to the base price in the preview.
   const priceLookupDate = isHourly ? selectedDate : checkIn;
+
+  // Kids prices: guest types and each special date's per-type prices.
+  const guestTypes = useMemo(() => activeGuestTypes(activity), [activity]);
+  const hasGuestTypes = guestTypes.length > 0;
+  const group = useMemo(() => guestGroup(guestTypes, guests, typeCounts), [guestTypes, guests, typeCounts]);
+  const typePricesByDate = useMemo(() => {
+    const m = new Map<string, Record<string, number>>();
+    for (const cal of [calLeft, calRight, hourlyCalLeft, hourlyCalRight]) {
+      for (const d of cal?.days ?? []) {
+        if (d.guestTypePrices) m.set(d.date, d.guestTypePrices);
+      }
+    }
+    return m;
+  }, [calLeft, calRight, hourlyCalLeft, hourlyCalRight]);
+  // One date's adult + guest type prices, the way the server prices that date.
+  const ratesFor = useCallback((ds: string | null) => {
+    const dayPrice = ds ? priceByDate.get(ds) : undefined;
+    const special = dayPrice !== undefined ? { price: dayPrice, guestTypePrices: typePricesByDate.get(ds!) } : null;
+    return guestRatesFor(Math.round(price * 100), guestTypes, special);
+  }, [priceByDate, typePricesByDate, price, guestTypes]);
   const effectivePrice = (priceLookupDate ? priceByDate.get(priceLookupDate) : undefined) ?? price;
 
   const nights = checkIn && checkOut ? countNights(checkIn, checkOut) : 0;
@@ -439,7 +477,13 @@ export default function BookActivityPage() {
   const pricingModel = activity?.pricingModel ?? 'PER_PERSON';
   const minGuests = activity?.minGuests ?? 1;
   const pricedGuests = chargedGuests(pricingModel, guests, minGuests);
-  const minGuestsApplied = !isPerUnit && pricedGuests > guests;
+  // With guest types the minimum counts adults and is a rule, not a charge:
+  // the server refuses fewer adults with a readable sentence.
+  const minGuestsApplied = !isPerUnit && !hasGuestTypes && pricedGuests > guests;
+  const minAdults = hasGuestTypes && Number.isInteger(minGuests) && minGuests > 1 ? minGuests : 1;
+  const adultsBelowMin = hasGuestTypes && guests < minAdults;
+  // Guests charged for per-person add-ons (adults + guest types that pay them).
+  const addOnPayers = group.addOnPayers;
 
   const paidExtras = useMemo(() =>
     activity?.extraServices?.filter(s => s.price > 0) ?? [],
@@ -449,7 +493,7 @@ export default function BookActivityPage() {
   // One line per chosen add-on and their sum. A whole-group add-on follows the
   // REAL guest count (not the minimum charged for the base price); the server
   // prices it the same way and ignores any other quantity.
-  const extras = useMemo(() => extrasBreakdown(paidExtras, selectedExtras, guests), [paidExtras, selectedExtras, guests]);
+  const extras = useMemo(() => extrasBreakdown(paidExtras, selectedExtras, addOnPayers), [paidExtras, selectedExtras, addOnPayers]);
   const extrasTotal = extras.total;
 
   // Total hours the customer is booking. Defaults to the activity's baseline
@@ -474,6 +518,25 @@ export default function BookActivityPage() {
 
   const bookingCost = useMemo(() => {
     let base: number;
+    if (hasGuestTypes) {
+      // Kids prices: adults × adult price + each guest type × its price, per
+      // night (or for the slot's date) — the server's guest type pricing.
+      if (isHourly) {
+        const durHours = activity?.durationValue ?? 1;
+        const rates = ratesFor(selectedDate);
+        base = durHours > 0
+          ? hourlyGuestTypesBaseCents(rates, Math.max(durHours, slotHours), durHours, guests, group.typeCounts) / 100
+          : guestGroupCents(rates, guests, group.typeCounts) / 100;
+      } else if (checkIn && checkOut && nights > 0) {
+        const start = new Date(`${checkIn}T00:00:00Z`).getTime();
+        const nightRates = Array.from({ length: nights }, (_, i) =>
+          ratesFor(new Date(start + i * 86400000).toISOString().slice(0, 10)));
+        base = dailyGuestTypesBaseCents(nightRates, guests, group.typeCounts) / 100;
+      } else {
+        base = (guestGroupCents(ratesFor(checkIn), guests, group.typeCounts) / 100) * Math.max(1, nights);
+      }
+      return base + extrasTotal;
+    }
     if (isHourly) {
       // Pro-rata hourly pricing — the backend computes the authoritative
       // total as `priceCents × hoursBooked / durationValue` (× guests for
@@ -502,7 +565,7 @@ export default function BookActivityPage() {
       }
     }
     return base + extrasTotal;
-  }, [isHourly, effectivePrice, guests, nights, slotHours, extrasTotal, activity?.durationValue, checkIn, checkOut, price, priceByDate, pricingModel, minGuests]);
+  }, [isHourly, effectivePrice, guests, nights, slotHours, extrasTotal, activity?.durationValue, checkIn, checkOut, price, priceByDate, pricingModel, minGuests, hasGuestTypes, ratesFor, selectedDate, group.typeCounts]);
 
   // DAILY booking with no check-in/check-out yet. Display-only flag: the price
   // box shows "Select your dates to see the total" instead of the 1-night
@@ -521,6 +584,42 @@ export default function BookActivityPage() {
     });
   }, [isHourly, checkIn, checkOut, nights, priceByDate, price]);
   const dailyMixedNightly = useMemo(() => new Set(dailyNightPrices).size > 1, [dailyNightPrices]);
+
+  // Kids prices: "2 Adults, 2 Kids (3-10)" for the summary, and one price line
+  // per group ("Kids (3-10) · 2 × QAR 150 × 2 nights"; mixed nights show each
+  // night's price; free types say "free").
+  const guestSummary = useMemo(() => {
+    if (!hasGuestTypes) return '';
+    const parts = [`${guests} ${adultLabel(activity, i18n.language)}`];
+    for (const gt of guestTypes) {
+      const c = group.typeCounts[gt.id];
+      if (c) parts.push(`${c} ${guestTypeName(gt, i18n.language)}`);
+    }
+    return parts.join(i18n.language?.startsWith('ar') ? '، ' : ', ');
+  }, [hasGuestTypes, guests, activity, i18n.language, guestTypes, group.typeCounts]);
+  const guestPriceLines = useMemo(() => {
+    if (!hasGuestTypes || needsDates) return [] as { key: string; text: string }[];
+    const dates: (string | null)[] = isHourly
+      ? [selectedDate]
+      : Array.from({ length: Math.max(1, nights) }, (_, i) =>
+          checkIn ? new Date(new Date(`${checkIn}T00:00:00Z`).getTime() + i * 86400000).toISOString().slice(0, 10) : null);
+    const rates = dates.map((d) => ratesFor(d));
+    const nightsLabel = !isHourly && nights > 0 ? `${nights} ${nights > 1 ? t('activity.nights') : t('activity.night')}` : null;
+    const rows: { key: string; name: string; count: number; cents: number[] }[] = [
+      { key: 'adults', name: adultLabel(activity, i18n.language), count: guests, cents: rates.map((r) => r.adultCents) },
+      ...guestTypes
+        .filter((gt) => (group.typeCounts[gt.id] ?? 0) > 0)
+        .map((gt) => ({ key: gt.id, name: guestTypeName(gt, i18n.language), count: group.typeCounts[gt.id], cents: rates.map((r) => r.typeCents[gt.id] ?? 0) })),
+    ];
+    return rows.map((row) => {
+      const mixed = new Set(row.cents).size > 1;
+      const unit = mixed
+        ? `(${row.cents.length <= 6 ? row.cents.map((c) => (c / 100).toFixed(0)).join(' + ') : nightsLabel})`
+        : row.cents[0] > 0 ? `${currency} ${(row.cents[0] / 100).toFixed(0)}` : t('booking.guestTypeFree');
+      const parts = [`${row.count}`, unit, ...(!mixed && nightsLabel && nights > 1 ? [nightsLabel] : [])];
+      return { key: row.key, text: `${row.name} · ${parts.map(bidiIsolate).join(' × ')}` };
+    });
+  }, [hasGuestTypes, needsDates, isHourly, selectedDate, nights, checkIn, ratesFor, t, activity, i18n.language, guests, guestTypes, group.typeCounts, currency]);
 
   // ─── Loyalty points calculations ────────────────────────
   // Service fee is platform revenue, normally added on top of bookingCost.
@@ -663,6 +762,29 @@ export default function BookActivityPage() {
     setGuests(g => Math.min(g, maxGuests) || 1);
   }, [maxGuests]);
 
+  // Kids prices: capacity counts adults + guest types that count toward it.
+  // Drop counting guests that no longer fit when the capacity shrinks.
+  useEffect(() => {
+    if (!hasGuestTypes || group.places <= maxGuests) return;
+    let room = Math.max(0, maxGuests - Math.min(guests, maxGuests));
+    const next: Record<string, number> = { ...typeCounts };
+    for (const t of guestTypes) {
+      if (!t.countsTowardCapacity) continue;
+      const keep = Math.min(next[t.id] ?? 0, room);
+      next[t.id] = keep;
+      room -= keep;
+    }
+    setTypeCounts(next);
+  }, [hasGuestTypes, group.places, maxGuests, guests, typeCounts, guestTypes]);
+
+  // Start a kids-prices listing at its minimum adults (the minimum is a rule there).
+  const adultsStarted = useRef(false);
+  useEffect(() => {
+    if (!activity || adultsStarted.current) return;
+    adultsStarted.current = true;
+    if (hasGuestTypes) setGuests(g => Math.max(g, minAdults));
+  }, [activity, hasGuestTypes, minAdults]);
+
   // Keep the add-ons in step with the guest count: a whole-group add-on is
   // always `guests`, a per-person one never exceeds it. normalizeSelection
   // returns the same map when nothing changes, so this does not loop.
@@ -671,15 +793,15 @@ export default function BookActivityPage() {
     // restored choice (from the listing page or a login round-trip) would be
     // dropped as "unknown".
     if (!activity) return;
-    setSelectedExtras(prev => normalizeSelection(paidExtras, prev, guests));
-  }, [activity, guests, paidExtras]);
+    setSelectedExtras(prev => normalizeSelection(paidExtras, prev, addOnPayers));
+  }, [activity, addOnPayers, paidExtras]);
 
   // ─── Can submit ──────────────────────────────────────────
   const canSubmit = useMemo(() => {
-    if (!activity || guests < 1) return false;
+    if (!activity || guests < 1 || adultsBelowMin) return false;
     if (isHourly) return !!selectedDate && !!selectedSlot;
     return !!checkIn && !!checkOut;
-  }, [activity, guests, isHourly, selectedDate, selectedSlot, checkIn, checkOut]);
+  }, [activity, guests, adultsBelowMin, isHourly, selectedDate, selectedSlot, checkIn, checkOut]);
 
   // Points can only apply to a SUBMITTABLE booking. The price card shows a
   // total before any date/slot is picked (the pre-selection estimate), so
@@ -847,6 +969,7 @@ export default function BookActivityPage() {
             selectedSlotEnd,
             selectedExtras: Array.from(selectedExtras.entries()),
             couponInput,
+            typeCounts,
           }),
         );
       } catch {
@@ -877,7 +1000,12 @@ export default function BookActivityPage() {
     // Add-ons as names + quantities, normalised to the rules (whole group =
     // every guest). The server re-derives the quantities itself.
     const { selectedExtras: extrasPayload, selectedExtrasQty: extrasQtyPayload } =
-      selectionToPayload(normalizeSelection(paidExtras, selectedExtras, guests));
+      selectionToPayload(normalizeSelection(paidExtras, selectedExtras, addOnPayers));
+    // Kids prices: `guests` is everyone; the breakdown says who is who, keyed
+    // by "adults" and guest type ids. The server prices it and checks it adds up.
+    const guestFields = hasGuestTypes
+      ? { guests: group.totalPeople, guestBreakdown: breakdownPayload(guests, group.typeCounts) }
+      : { guests };
 
     if (isHourly) {
       bookMutation.mutate(sanitizeObject({
@@ -890,7 +1018,7 @@ export default function BookActivityPage() {
         ...(selectedSlotEnd && slotHours > (activity.durationValue ?? 0)
           ? { slotEndTime: selectedSlotEnd }
           : {}),
-        guests,
+        ...guestFields,
         bookingPhone: phone,
         selectedExtras: extrasPayload,
         selectedExtrasQty: extrasQtyPayload,
@@ -904,7 +1032,7 @@ export default function BookActivityPage() {
         activityId: activity.id,
         checkInDate: checkIn,
         checkOutDate: checkOut,
-        guests,
+        ...guestFields,
         bookingPhone: phone,
         selectedExtras: extrasPayload,
         selectedExtrasQty: extrasQtyPayload,
@@ -1209,6 +1337,54 @@ export default function BookActivityPage() {
                 ) : null}
                 <span>{t('activity.guests')}</span>
               </h2>
+              {hasGuestTypes ? (
+                // Kids prices: one picker for adults (the listing's adult label)
+                // and one per guest type, in the listing's order.
+                <div data-testid="guest-type-pickers" className="rounded-xl border border-jadwal-border-subtle bg-jadwal-surface divide-y divide-jadwal-border-subtle">
+                  <div className="p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <User className="h-4 w-4 text-jadwal-primary shrink-0" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-jadwal-text">{adultLabel(activity, i18n.language)}</p>
+                        <p className="text-xs text-jadwal-text-muted">{bidiIsolate(`${currency} ${price.toFixed(0)}`)}</p>
+                      </div>
+                    </div>
+                    <Stepper
+                      value={guests}
+                      min={1}
+                      max={Math.max(1, maxGuests - (group.places - guests))}
+                      onChange={setGuests}
+                      ariaLabel={adultLabel(activity, i18n.language)}
+                      editable
+                    />
+                  </div>
+                  {guestTypes.map((gt) => {
+                    const count = group.typeCounts[gt.id] ?? 0;
+                    const name = guestTypeName(gt, i18n.language);
+                    return (
+                      <div key={gt.id} data-testid="guest-type-picker" className="p-4 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <User className="h-4 w-4 text-jadwal-text-muted shrink-0" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-jadwal-text">{name}</p>
+                            <p className="text-xs text-jadwal-text-muted">
+                              {gt.price > 0 ? bidiIsolate(`${currency} ${gt.price.toFixed(0)}`) : t('booking.guestTypeFree')}
+                            </p>
+                          </div>
+                        </div>
+                        <Stepper
+                          value={count}
+                          min={0}
+                          max={gt.countsTowardCapacity ? Math.max(0, maxGuests - (group.places - count)) : 20}
+                          onChange={(n) => setTypeCounts((prev) => ({ ...prev, [gt.id]: n }))}
+                          ariaLabel={name}
+                          editable
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
               <div className="rounded-xl border border-jadwal-border-subtle bg-jadwal-surface p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <User
@@ -1232,7 +1408,13 @@ export default function BookActivityPage() {
                   editable
                 />
               </div>
-              {guests >= maxGuests && maxGuests < 99 ? (
+              )}
+              {adultsBelowMin ? (
+                <p data-testid="min-adults-note" role="alert" className="mt-2 text-xs text-jadwal-warning leading-relaxed">
+                  {t('errors.BOOKING.MIN_ADULTS', { count: minAdults })}
+                </p>
+              ) : null}
+              {group.places >= maxGuests && maxGuests < 99 ? (
                 <p className="mt-2 text-xs text-jadwal-warning leading-relaxed">
                   {t('activity.guests')}: {maxGuests} max.
                 </p>
@@ -1246,7 +1428,7 @@ export default function BookActivityPage() {
                 <AddonsPicker
                   extras={paidExtras}
                   selected={selectedExtras}
-                  guests={guests}
+                  guests={addOnPayers}
                   currency={currency}
                   onChange={setSelectedExtras}
                 />
@@ -1347,7 +1529,7 @@ export default function BookActivityPage() {
                     )}
                     <div className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-slate-400">{t('booking.guests')}</span>
-                      <span className="text-gray-900 dark:text-white font-medium">{guests}</span>
+                      <span className="text-gray-900 dark:text-white font-medium text-end">{hasGuestTypes ? guestSummary : guests}</span>
                     </div>
                   </div>
                 )}
@@ -1372,7 +1554,15 @@ export default function BookActivityPage() {
                       {currency} {(bookingCost - extrasTotal) > 0 ? (bookingCost - extrasTotal).toFixed(0) : '—'}
                     </span>
                   </div>
-                  {(bookingCost - extrasTotal) > 0 && (
+                  {hasGuestTypes && guestPriceLines.length > 0 && (
+                    // Kids prices: one line per guest group, e.g. "Kids (3-10) · 2 × QAR 150 × 2 nights".
+                    <div className="-mt-1 space-y-0.5" data-testid="breakdown-guest-lines">
+                      {guestPriceLines.map((line) => (
+                        <p key={line.key} className="text-xs text-gray-400 dark:text-slate-500">{line.text}</p>
+                      ))}
+                    </div>
+                  )}
+                  {!hasGuestTypes && (bookingCost - extrasTotal) > 0 && (
                     <p className="text-xs text-gray-400 dark:text-slate-500 -mt-1 ps-0">
                       {isHourly
                         ? isPerUnit

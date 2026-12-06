@@ -8,6 +8,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
 import { validateMinGuests, minGuestsPayload } from '@/lib/min-guests';
+import GuestTypesEditor, { guestTypeRowsFrom, type GuestTypeRow } from '@/components/guest-types-editor';
+import { activeGuestTypes } from '@/lib/guest-types';
 import { sanitize, sanitizeObject } from '@/lib/validation';
 import AdminLayout from '../../_components/admin-layout';
 import { Check, Loader2, X, BookmarkIcon, AlertTriangle, ImagePlus } from 'lucide-react';
@@ -190,6 +192,10 @@ export default function AdminEditActivityPage() {
   const [extraPrice, setExtraPrice] = useState('');
   const [extraPerPerson, setExtraPerPerson] = useState(false);
   const [extraWholeGroup, setExtraWholeGroup] = useState(false); // per-person add-on charged for every guest
+  // Kids prices: guest types + adult label (per-person listings only).
+  const [guestTypeRows, setGuestTypeRows] = useState<GuestTypeRow[]>([]);
+  const [adultLabel, setAdultLabel] = useState('');
+  const [adultLabelAr, setAdultLabelAr] = useState('');
   const [activeDays, setActiveDays] = useState<string[]>([]);
   const [hasUnits, setHasUnits] = useState(false);
   const [unitCount, setUnitCount] = useState('');
@@ -239,6 +245,8 @@ export default function AdminEditActivityPage() {
       setGallery(Array.isArray(activity.gallery) ? activity.gallery : []);
       setExtraServices(Array.isArray(activity.extraServices) ? activity.extraServices.map((s: any) => ({ name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}), price: s.price ?? 0, perPerson: !!s.perPerson, ...(s.perPerson && s.wholeGroup ? { wholeGroup: true } : {}) })) : []);
       setActiveDays(Array.isArray(activity.activeDays) ? activity.activeDays : []);
+      setGuestTypeRows(guestTypeRowsFrom(activity.guestTypes));
+      setAdultLabel(activity.adultLabel ?? ''); setAdultLabelAr(activity.adultLabelAr ?? '');
       if (activity.hasUnits) { setHasUnits(true); setUnitCount(activity.unitCount != null ? String(activity.unitCount) : ''); setUnitCapacity(activity.unitCapacity != null ? String(activity.unitCapacity) : ''); }
       setInitialized(true);
     }
@@ -352,6 +360,7 @@ export default function AdminEditActivityPage() {
       hasUnits, unitCount: hasUnits ? Number(unitCount) || 0 : 0, unitCapacity: hasUnits ? Number(unitCapacity) || 1 : 1,
       coverImage: coverImage || undefined, gallery,
       extraServices: extraServices.length > 0 ? extraServices : undefined, activeDays,
+      guestTypes: guestTypeRows, adultLabel, adultLabelAr,
     });
     updateMutation.mutate(payload);
   };
@@ -636,12 +645,26 @@ export default function AdminEditActivityPage() {
               </div>
             </div>
 
+            {/* Kids prices — per-person listings only; a per-unit price has no per-guest price. */}
+            {form.pricingModel === 'PER_PERSON' && (
+              <GuestTypesEditor
+                rows={guestTypeRows}
+                onRowsChange={setGuestTypeRows}
+                adultLabel={adultLabel}
+                adultLabelAr={adultLabelAr}
+                onAdultLabelChange={(en, ar) => { setAdultLabel(en); setAdultLabelAr(ar); }}
+                currency={activity.country?.currencyCode || 'QAR'}
+                inputClassName={inputCls(false)}
+              />
+            )}
+
             {activity?.id && (
               <ActivitySpecialPricesManager
                 activityId={activity.id}
                 currency={activity.country?.currencyCode || 'QAR'}
                 apiBase="/admin"
                 collapsible
+                guestTypes={activeGuestTypes(activity)}
               />
             )}
           </div>
