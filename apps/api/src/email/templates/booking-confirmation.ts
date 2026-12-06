@@ -1,6 +1,6 @@
 import { baseTemplate, escapeHtml, ctaButton, type RenderedEmail } from './base';
 import type { EmailLanguage } from '../../common/utils/locale';
-import { formatGuestLines, readGuestLines } from '../../bookings/guest-types';
+import { formatGuestLines } from '../../bookings/guest-types';
 
 export interface BookingConfirmationData {
   customerName: string;
