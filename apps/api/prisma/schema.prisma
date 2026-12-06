@@ -345,6 +345,15 @@ model Activity {
   /// the numbered ones, newest first. Cleared when the listing is unfeatured.
   featuredOrder     Int?
   extraServices     Json?
+  /// Guest types priced apart from adults on a PER_PERSON listing, e.g. Kids
+  /// (3-10) at 150 and Under 3 free: [{ id, name, nameAr?, price,
+  /// countsTowardCapacity, paysPerPersonExtras }] (see bookings/guest-types.ts).
+  /// Null / empty = every guest is an adult and pays the listing price, as before.
+  guestTypes        Json?
+  /// Label of the adults picker when the listing has guest types, e.g.
+  /// "Adults (11+)". Null = the site's default "Adults" / "بالغين".
+  adultLabel        String?
+  adultLabelAr      String?
   // For DAILY: activeDays = valid check-in days only
   // For HOURLY: activeDays = days the activity runs
   activeDays        String[]           @default([])
@@ -433,6 +442,9 @@ model ActivitySpecialPrice {
   vendor       Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   date         DateTime  @db.Date
   price        Decimal   @db.Decimal(10, 2)
+  /// Per guest type special price on this date: { [guestTypeId]: price }.
+  /// A guest type missing here pays its normal price. Null = none set.
+  guestTypePrices Json?
   createdAt    DateTime  @default(now())
   deletedAt    DateTime?
 

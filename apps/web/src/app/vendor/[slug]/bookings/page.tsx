@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import CustomSelect from '@/components/custom-select';
 import DatePicker from '@/components/date-picker';
+import { formatGuestLines } from '@/lib/guest-types';
 
 // Visual config only — labels come from t('status.booking.*') via
 // bookingStatusLabel() so they flip with the language toggle.
@@ -63,7 +64,7 @@ function computeNominalTotal(b: any): number {
 export default function VendorBookingsPage() {
   const { user } = useAuth();
   const { slug: _slug } = useParams() as { slug: string };
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -293,7 +294,7 @@ export default function VendorBookingsPage() {
                           </p>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-slate-300">{b.guests}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-slate-300">{formatGuestLines(b.guestBreakdown, i18n.language) ?? b.guests}</td>
                       <td className="px-6 py-4">
                         {(() => {
                           const currency = b.currencyCode || b.activity?.country?.currencyCode || 'QAR';
@@ -530,7 +531,7 @@ export default function VendorBookingsPage() {
               {/* Guests */}
               <div className="flex items-center justify-between py-2 border-b border-gray-50 dark:border-slate-800/50">
                 <span className="text-sm text-gray-500 dark:text-slate-400">{t('vendor.bookings.details.guests')}</span>
-                <span className="text-sm font-medium text-gray-900 dark:text-white">{viewBooking.guests}</span>
+                <span className="text-sm font-medium text-gray-900 dark:text-white text-end">{formatGuestLines(viewBooking.guestBreakdown, i18n.language) ?? viewBooking.guests}</span>
               </div>
               {/* Paid add-ons the customer chose (name, quantity, cost) */}
               {Array.isArray(viewBooking.selectedExtras) && viewBooking.selectedExtras.length > 0 && (

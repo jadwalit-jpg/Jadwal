@@ -19,6 +19,8 @@ import { useToast } from '@/components/toast';
 import CustomSelect from '@/components/custom-select';
 import ActivityBlocksManager from '@/components/activity-blocks-manager';
 import ActivitySpecialPricesManager from '@/components/activity-special-prices-manager';
+import GuestTypesEditor, { guestTypeRowsFrom, type GuestTypeRow } from '@/components/guest-types-editor';
+import { activeGuestTypes } from '@/lib/guest-types';
 import { ACCEPTED_IMAGE_TYPES, MAX_COVER_SIZE, MAX_IMAGE_DIM } from '@/lib/image-constants';
 
 // Heavy widgets — leaflet, canvas, custom time UI — only mount when their
@@ -292,6 +294,10 @@ export default function EditActivityPage() {
   const [extraPrice, setExtraPrice] = useState('');
   const [extraPerPerson, setExtraPerPerson] = useState(false);
   const [extraWholeGroup, setExtraWholeGroup] = useState(false); // per-person add-on charged for every guest
+  // Kids prices: guest types + adult label (per-person listings only).
+  const [guestTypeRows, setGuestTypeRows] = useState<GuestTypeRow[]>([]);
+  const [adultLabel, setAdultLabel] = useState('');
+  const [adultLabelAr, setAdultLabelAr] = useState('');
   const [activeDays, setActiveDays] = useState<string[]>([]);
 
   // Units
@@ -357,6 +363,8 @@ export default function EditActivityPage() {
           }))
         : []);
       setActiveDays(Array.isArray(activity.activeDays) ? activity.activeDays : []);
+      setGuestTypeRows(guestTypeRowsFrom(activity.guestTypes));
+      setAdultLabel(activity.adultLabel ?? ''); setAdultLabelAr(activity.adultLabelAr ?? '');
 
       // Units
       if (activity.hasUnits) {
@@ -536,6 +544,9 @@ export default function EditActivityPage() {
       gallery,
       extraServices: extraServices.length > 0 ? extraServices : undefined,
       activeDays,
+      guestTypes: guestTypeRows,
+      adultLabel,
+      adultLabelAr,
     });
     updateMutation.mutate(payload);
   };
@@ -1088,6 +1099,18 @@ export default function EditActivityPage() {
                 </div>
               </div>
 
+{/* Kids prices — per-person listings only; a per-unit price has no per-guest price. */}
+              {form.pricingModel === 'PER_PERSON' && (
+                <GuestTypesEditor
+                  rows={guestTypeRows}
+                  onRowsChange={setGuestTypeRows}
+                  adultLabel={adultLabel}
+                  adultLabelAr={adultLabelAr}
+                  onAdultLabelChange={(en, ar) => { setAdultLabel(en); setAdultLabelAr(ar); }}
+                  currency={activity.country?.currencyCode || 'QAR'}
+                  inputClassName={inputCls(false)}
+                />
+              )}
               {/* Special prices by date — per-date price overrides (edit-only) */}
               {activity?.id && (
                 <ActivitySpecialPricesManager
@@ -1095,6 +1118,7 @@ export default function EditActivityPage() {
                   currency={activity.country?.currencyCode || 'QAR'}
                   apiBase="/vendor"
                   collapsible
+                  guestTypes={activeGuestTypes(activity)}
                 />
               )}
             </div>

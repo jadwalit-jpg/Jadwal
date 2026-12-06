@@ -1,7 +1,16 @@
-import { chargedGuests, dailyBaseCents, hourlyBaseCents } from '../../src/bookings/pricing';
+import {
+  chargedGuests, dailyBaseCents, hourlyBaseCents,
+  dailyGuestTypesBaseCents, hourlyGuestTypesBaseCents, guestRatesFor, type GuestRates,
+} from '../../src/bookings/pricing';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+type GuestTypeCases = {
+  daily: { name: string; nights: GuestRates[]; adults: number; typeCounts: Record<string, number>; expectedCents: number }[];
+  hourly: { name: string; rates: GuestRates; hoursBooked: number; durationHours: number; adults: number; typeCounts: Record<string, number>; expectedCents: number }[];
+  rates: { name: string; adultBaseCents: number; special: { price: number; guestTypePrices?: Record<string, number> } | null; expected: GuestRates }[];
+  types: { id: string; price: number }[];
+};
 type PricingCase = {
   name: string; pricingModel: string; guests: number; minGuests: number;
   chargedGuests: number; expectedCents: number;
@@ -9,7 +18,7 @@ type PricingCase = {
 };
 const cases = JSON.parse(
   readFileSync(join(__dirname, '../fixtures/booking-pricing-cases.json'), 'utf8'),
-) as { daily: PricingCase[]; hourly: PricingCase[] };
+) as { daily: PricingCase[]; hourly: PricingCase[]; guestTypes: GuestTypeCases };
 
 // The same table runs against the web booking preview
 // (apps/web/test/lib/booking-pricing.test.ts), so the preview and the charge
@@ -66,5 +75,25 @@ describe('booking pricing (server)', () => {
     expect(chargedGuests('PER_PERSON', 1, undefined)).toBe(1);
     expect(chargedGuests('PER_PERSON', 1, 0)).toBe(1);
     expect(chargedGuests('PER_PERSON', 1, 2.5)).toBe(1);
+  });
+});
+
+describe('kids prices / guest types (server)', () => {
+  describe.each(cases.guestTypes.daily)('DAILY: $name', (c) => {
+    it('totals each night with its own adult and guest type prices', () => {
+      expect(dailyGuestTypesBaseCents(c.nights, c.adults, c.typeCounts)).toBe(c.expectedCents);
+    });
+  });
+
+  describe.each(cases.guestTypes.hourly)('HOURLY: $name', (c) => {
+    it('pro-rates the group price by hours', () => {
+      expect(hourlyGuestTypesBaseCents(c.rates, c.hoursBooked, c.durationHours, c.adults, c.typeCounts)).toBe(c.expectedCents);
+    });
+  });
+
+  describe.each(cases.guestTypes.rates)('rates: $name', (c) => {
+    it('uses the special price when set, else the normal one, per guest type', () => {
+      expect(guestRatesFor(c.adultBaseCents, cases.guestTypes.types, c.special)).toEqual(c.expected);
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { baseTemplate, escapeHtml, ctaButton, type RenderedEmail } from './base';
 import type { EmailLanguage } from '../../common/utils/locale';
+import { formatGuestLines, readGuestLines } from '../../bookings/guest-types';
 
 /**
  * Vendor booking-notification email — sent to the owning vendor when one of
@@ -24,6 +25,8 @@ export interface VendorBookingNotificationData {
   date: string;
   time?: string;
   guests: number;
+  /** Guest lines (kids prices), shown instead of the plain count when present. */
+  guestBreakdown?: unknown;
   totalAmount: string;
   currency: string;
   customerName: string;
@@ -108,7 +111,11 @@ export function vendorBookingNotificationTemplate(
   const activity = escapeHtml(data.activityTitle);
   const date = escapeHtml(data.date);
   const time = data.time ? escapeHtml(data.time) : null;
-  const guests = escapeHtml(String(data.guests));
+  const guestsText = formatGuestLines(data.guestBreakdown, locale) ?? String(data.guests);
+  const guests = escapeHtml(guestsText);
+  // Everyone in the booking (under-3s included) when it has guest lines.
+  const lines = readGuestLines(data.guestBreakdown);
+  const headcount = lines ? lines.reduce((n, l) => n + l.count, 0) : data.guests;
   const total = escapeHtml(data.totalAmount);
   const currency = escapeHtml(data.currency);
   const customerName = escapeHtml(data.customerName);
@@ -210,7 +217,7 @@ export function vendorBookingNotificationTemplate(
     `${L.activity}: ${data.activityTitle}`,
     `${L.date}: ${data.date}`,
     ...(data.time ? [`${L.time}: ${data.time}`] : []),
-    `${L.guests}: ${data.guests}`,
+    `${L.guests}: ${guestsText}`,
     `${L.total}: ${data.currency} ${data.totalAmount}`,
     ...(data.locationAddress ? [`${L.location}: ${data.locationAddress}`] : []),
     '',
@@ -224,7 +231,7 @@ export function vendorBookingNotificationTemplate(
   ].join('\n');
 
   return {
-    subject: t.subject(data.bookingRef, data.guests),
+    subject: t.subject(data.bookingRef, headcount),
     html: baseTemplate(content, { locale, previewText: t.preview(data.activityTitle) }),
     text,
   };

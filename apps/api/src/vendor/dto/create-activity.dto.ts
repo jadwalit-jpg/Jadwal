@@ -31,6 +31,46 @@ enum PricingModel {
   PER_UNIT   = 'PER_UNIT',
 }
 
+/**
+ * A guest type priced apart from adults (kids prices), e.g. "Kids (3-10)" at
+ * 150 or "Under 3" at 0 (free). Adults are not a row: they pay the listing
+ * price. Names are free text (spaces, brackets, hyphens, Arabic): bookings
+ * refer to the row by `id`, never by name. See bookings/guest-types.ts.
+ */
+export class GuestTypeItem {
+  /** Stable id (gt_…). Kept when well-formed, minted by the server otherwise. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(40)
+  id?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  name!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  nameAr?: string;
+
+  /** Price per person (per night for DAILY). 0 = free. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  price!: number;
+
+  /** Uses a place against capacity. Missing = true. */
+  @IsBoolean()
+  @IsOptional()
+  countsTowardCapacity?: boolean;
+
+  /** Pays per-person add-ons. Missing = true. */
+  @IsBoolean()
+  @IsOptional()
+  paysPerPersonExtras?: boolean;
+}
+
 export class ExtraServiceItem {
   /**
    * English name — the stable identifier. Booking-time matching of
@@ -195,6 +235,25 @@ export class CreateActivityDto {
   @Type(() => ExtraServiceItem)
   @ArrayMaxSize(50)
   extraServices?: ExtraServiceItem[];
+
+  /** Guest types priced apart from adults (kids prices). Empty list = none. */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GuestTypeItem)
+  @ArrayMaxSize(10)
+  guestTypes?: GuestTypeItem[];
+
+  /** Label of the adults picker when the listing has guest types, e.g. "Adults (11+)". */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  adultLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  adultLabelAr?: string;
 
   @IsArray()
   @IsString({ each: true })
