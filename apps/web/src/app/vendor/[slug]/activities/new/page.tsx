@@ -571,6 +571,9 @@ export default function CreateActivityPage() {
 
         <div className="px-4 py-6 sm:px-10 sm:py-8 w-full">
           {/* Step Indicator */}
+          {/* Phones: six step names don't fit on one line (Arabic least of all), so only the
+              current step shows its name; the others keep theirs for screen readers.
+              From 640 px up every name shows, as before. */}
           <div className="flex items-center max-sm:items-start mb-10">
             {STEPS.map((step, idx) => (
               <React.Fragment key={step.id}>
@@ -590,8 +593,8 @@ export default function CreateActivityPage() {
                   >
                     {currentStep > step.id ? <Check className="h-4 w-4" strokeWidth={2.5} /> : step.id}
                   </div>
-                  <span className={`text-[11px] font-medium max-sm:text-center max-sm:leading-tight sm:whitespace-nowrap ${
-                    currentStep === step.id ? 'text-[#1d4f35]' : 'text-gray-400 dark:text-slate-500'
+                  <span className={`text-[11px] font-medium max-sm:text-center max-sm:leading-tight max-sm:max-w-[4.5rem] sm:whitespace-nowrap ${
+                    currentStep === step.id ? 'text-[#1d4f35]' : 'max-sm:sr-only text-gray-400 dark:text-slate-500'
                   }`}>
                     {step.label}
                   </span>
