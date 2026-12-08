@@ -739,7 +739,7 @@ export default function CreateActivityPage() {
                       onChange={e => updateField('durationValue', e.target.value)}
                       className={inputCls(!!errors.durationValue)} placeholder={t('vendor.activities.wizard.ui.phDurationExample')} />
                   </FieldGroup>
-                  <div />
+                  <div className="max-sm:hidden" />
                   <FieldGroup label={t('vendor.activities.wizard.ui.fieldStartTime')} required error={errors.checkInTime}>
                     <TimePicker
                       value={form.checkInTime}

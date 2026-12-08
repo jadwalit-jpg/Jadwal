@@ -511,7 +511,7 @@ export default function AdminEditActivityPage() {
                 <FieldGroup label="Duration (Hours)" required error={errors.durationValue}>
                   <input type="number" min="1" max="24" value={form.durationValue} onChange={e => updateField('durationValue', e.target.value)} className={inputCls(!!errors.durationValue)} placeholder="e.g., 3" />
                 </FieldGroup>
-                <div />
+                <div className="max-sm:hidden" />
                 <FieldGroup label="Start Time" required error={errors.checkInTime}>
                   <TimePicker value={form.checkInTime} onChange={val => updateField('checkInTime', val)} hasError={!!errors.checkInTime} placeholder="Select start time" minuteStep={30} />
                 </FieldGroup>

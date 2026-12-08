@@ -633,7 +633,7 @@ export default function EditActivityPage() {
 
         {/* Active activity warning banner */}
         {activity?.status === 'ACTIVE' && (
-          <div className="mx-10 mt-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm text-amber-700 dark:text-amber-400 flex items-start gap-3">
+          <div className="mx-4 sm:mx-10 mt-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm text-amber-700 dark:text-amber-400 flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0" />
             <div>
               <p className="font-semibold">{t('vendor.activities.wizard.ui.activeBannerTitle')}</p>
@@ -810,7 +810,7 @@ export default function EditActivityPage() {
                       onChange={e => updateField('durationValue', e.target.value)}
                       className={inputCls(!!errors.durationValue)} placeholder={t('vendor.activities.wizard.ui.phDurationExample')} />
                   </FieldGroup>
-                  <div />
+                  <div className="max-sm:hidden" />
                   <FieldGroup label={t('vendor.activities.wizard.ui.fieldStartTime')} required error={errors.checkInTime}>
                     <TimePicker
                       value={form.checkInTime}
