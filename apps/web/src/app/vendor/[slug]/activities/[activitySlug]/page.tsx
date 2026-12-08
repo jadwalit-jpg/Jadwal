@@ -436,8 +436,14 @@ export default function EditActivityPage() {
     if (step === 3) {
       if (!form.pricePerPerson || Number(form.pricePerPerson) <= 0) errs.pricePerPerson = t(ACTIVITY_WIZARD_ERR.priceRequired);
       else if (Number(form.pricePerPerson) > 100000) errs.pricePerPerson = t(ACTIVITY_WIZARD_ERR.priceTooHigh);
-      if (!hasUnits && form.capacity && Number(form.capacity) > 10000) {
-        errs.capacity = t(ACTIVITY_WIZARD_ERR.capacityTooHigh);
+      if (!hasUnits) {
+        // Required, as on create: the server refuses a listing without units
+        // and without a capacity, and an empty box here only kept the old value.
+        if (!form.capacity || Number(form.capacity) <= 0) {
+          errs.capacity = t(ACTIVITY_WIZARD_ERR.capacityRequired);
+        } else if (Number(form.capacity) > 10000) {
+          errs.capacity = t(ACTIVITY_WIZARD_ERR.capacityTooHigh);
+        }
       }
       // Minimum guests (per-person pricing only): 1–500 and no more than one
       // booking can hold. Same rule the API enforces (lib/min-guests.ts).
@@ -590,11 +596,11 @@ export default function EditActivityPage() {
       <div className="min-h-screen bg-stone-50 dark:bg-slate-950 font-outfit">
         <VendorSidebar />
         <main className="md:ms-64 max-md:pt-16 min-h-screen overflow-x-hidden">
-          <div className="px-10 py-6 border-b border-stone-200 dark:border-slate-800">
+          <div className="px-4 py-4 sm:px-10 sm:py-6 border-b border-stone-200 dark:border-slate-800">
             <div className="h-8 w-56 bg-gray-200 dark:bg-slate-800 rounded-lg animate-pulse" />
             <div className="h-4 w-72 bg-gray-100 dark:bg-slate-800/60 rounded-lg animate-pulse mt-2" />
           </div>
-          <div className="px-10 py-8 space-y-6 max-w-4xl">
+          <div className="px-4 py-6 sm:px-10 sm:py-8 space-y-6 max-w-4xl">
             {[1, 2, 3].map(i => (
               <div key={i} className="h-48 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl animate-pulse" />
             ))}
@@ -610,7 +616,7 @@ export default function EditActivityPage() {
 
       <main className="md:ms-64 max-md:pt-16 min-h-screen overflow-x-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-10 py-6 border-b border-stone-200 dark:border-slate-800 bg-stone-50 dark:bg-slate-950">
+        <div className="flex items-center justify-between max-sm:gap-3 px-4 py-4 sm:px-10 sm:py-6 border-b border-stone-200 dark:border-slate-800 bg-stone-50 dark:bg-slate-950">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('vendor.activities.wizard.ui.editTitle')}</h1>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">{t('vendor.activities.wizard.ui.editSubtitle')}</p>
@@ -636,9 +642,9 @@ export default function EditActivityPage() {
           </div>
         )}
 
-        <div className="px-10 py-8 w-full">
+        <div className="px-4 py-6 sm:px-10 sm:py-8 w-full">
           {/* Step Indicator */}
-          <div className="flex items-center mb-10">
+          <div className="flex items-center max-sm:items-start mb-10">
             {STEPS.map((step, idx) => (
               <React.Fragment key={step.id}>
                 <button
@@ -657,14 +663,14 @@ export default function EditActivityPage() {
                   >
                     {currentStep > step.id ? <Check className="h-4 w-4" strokeWidth={2.5} /> : step.id}
                   </div>
-                  <span className={`text-[11px] font-medium whitespace-nowrap ${
+                  <span className={`text-[11px] font-medium max-sm:text-center max-sm:leading-tight sm:whitespace-nowrap ${
                     currentStep === step.id ? 'text-[#1d4f35]' : 'text-gray-400 dark:text-slate-500'
                   }`}>
                     {step.label}
                   </span>
                 </button>
                 {idx < STEPS.length - 1 && (
-                  <div className={`flex-1 h-0.5 mx-1 mb-5 transition-colors ${
+                  <div className={`flex-1 h-0.5 mx-1 mb-5 max-sm:mb-0 max-sm:mt-[17px] transition-colors ${
                     currentStep > step.id ? 'bg-[#1d4f35]' : 'bg-gray-200 dark:bg-slate-700'
                   }`} />
                 )}
@@ -674,9 +680,9 @@ export default function EditActivityPage() {
 
           {/* Step 1 — Basic Info */}
           {currentStep === 1 && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">{t('vendor.activities.wizard.ui.sectionBasicInfo')}</h2>
-              <div className="grid grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <FieldGroup label={t('vendor.activities.wizard.ui.fieldTitleEn')} required error={errors.titleEn}>
                   <input
                     value={form.titleEn}
@@ -711,7 +717,7 @@ export default function EditActivityPage() {
                     disabled={!form.categoryId || subCategories.length === 0}
                   />
                 </FieldGroup>
-                <FieldGroup label={t('vendor.activities.wizard.ui.fieldUrlSlug')} required error={errors.slug} className="col-span-2">
+                <FieldGroup label={t('vendor.activities.wizard.ui.fieldUrlSlug')} required error={errors.slug} className="sm:col-span-2">
                   <input
                     value={form.slug}
                     readOnly
@@ -721,7 +727,7 @@ export default function EditActivityPage() {
                   />
                 </FieldGroup>
               </div>
-              <div className="grid grid-cols-2 gap-5 mt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-5">
                 <FieldGroup label={t('vendor.activities.wizard.ui.fieldDescriptionEn')} required error={errors.descriptionEn}>
                   <textarea
                     value={form.descriptionEn}
@@ -753,7 +759,7 @@ export default function EditActivityPage() {
 
           {/* Step 2 — Details */}
           {currentStep === 2 && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">{t('vendor.activities.wizard.ui.sectionActivityDetails')}</h2>
 
               <div className="mb-6">
@@ -795,7 +801,7 @@ export default function EditActivityPage() {
 
               {/* Duration — context-aware */}
               {form.bookingType === 'HOURLY' ? (
-                <div className="grid grid-cols-2 gap-5 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
                   <FieldGroup label={t('vendor.activities.wizard.ui.fieldDurationHours')} required error={errors.durationValue}>
                     <input type="number" min="1" max="24" value={form.durationValue}
                       onChange={e => updateField('durationValue', e.target.value)}
@@ -828,7 +834,7 @@ export default function EditActivityPage() {
                     <p className="text-xs text-teal-600 dark:text-teal-400 mt-1">{t('vendor.activities.wizard.ui.hotelBookingDesc')}</p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <FieldGroup label={t('vendor.activities.wizard.ui.fieldCheckInTime')} required error={errors.checkInTime}
                       hint={t('vendor.activities.wizard.ui.hintCheckInTime')}>
                       <TimePicker
@@ -921,7 +927,7 @@ export default function EditActivityPage() {
                 </p>
 
                 {hasUnits && (
-                  <div className="grid grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <FieldGroup label={t('vendor.activities.wizard.ui.fieldNumberOfUnits')} required error={errors.unitCount} hint={t('vendor.activities.wizard.ui.hintNumberOfUnits')}>
                       <input
                         type="number"
@@ -944,7 +950,7 @@ export default function EditActivityPage() {
                       />
                     </FieldGroup>
                     {Number(unitCount) > 0 && Number(unitCapacity) > 0 && (
-                      <div className="col-span-2 p-3 bg-[#1d4f35]/5 dark:bg-[#1d4f35]/10 rounded-xl border border-[#1d4f35]/20">
+                      <div className="sm:col-span-2 p-3 bg-[#1d4f35]/5 dark:bg-[#1d4f35]/10 rounded-xl border border-[#1d4f35]/20">
                         <p className="text-sm text-[#1d4f35] dark:text-emerald-400 font-medium">
                           {t('vendor.activities.wizard.ui.totalCapacitySummary', {
                             total: Number(unitCount) * Number(unitCapacity),
@@ -961,11 +967,11 @@ export default function EditActivityPage() {
 
           {/* Step 3 — Pricing */}
           {currentStep === 3 && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">{t('vendor.activities.wizard.ui.sectionPricing')}</h2>
-              <div className="grid grid-cols-3 gap-8">
-                <div className="col-span-2 space-y-5">
-                  <div className="grid grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
+                <div className="sm:col-span-2 space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <FieldGroup
                       label={
                         form.bookingType === 'DAILY'
@@ -982,11 +988,14 @@ export default function EditActivityPage() {
                         onChange={e => updateField('pricePerPerson', e.target.value)}
                         className={inputCls(!!errors.pricePerPerson)} placeholder={t('vendor.activities.wizard.ui.phPriceExample')} />
                     </FieldGroup>
+                    {/* Same field as create: the total places per slot or date across
+                        all bookings (createBooking, the slot API and the calendar all
+                        read it that way). Required without units, as on the server. */}
                     {!hasUnits && (
-                      <FieldGroup label={t('vendor.activities.wizard.ui.fieldMaxGuestsPerBooking')} error={errors.capacity} hint={t('vendor.activities.wizard.ui.hintMaxGuestsUnlimited')}>
-                        <input type="number" min="1" value={form.capacity}
+                      <FieldGroup label={t('vendor.activities.wizard.ui.fieldTotalCapacityGuests')} required error={errors.capacity} hint={t('vendor.activities.wizard.ui.hintTotalCapacityGuests')}>
+                        <input type="number" min="1" data-testid="activity-field-capacity" value={form.capacity}
                           onChange={e => updateField('capacity', e.target.value)}
-                          className={inputCls(!!errors.capacity)} placeholder={t('vendor.activities.wizard.ui.phMaxGuestsExample')} />
+                          className={inputCls(!!errors.capacity)} placeholder={t('vendor.activities.wizard.ui.phCapacityGuests')} />
                       </FieldGroup>
                     )}
                   </div>
@@ -1053,7 +1062,7 @@ export default function EditActivityPage() {
                             : t('vendor.activities.wizard.ui.previewTagDaily')
                           : form.pricingModel === 'PER_UNIT' ? t('vendor.activities.wizard.ui.previewTagFlat') : t('vendor.activities.wizard.ui.previewTagPerson')}
                       </p>
-                      <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                      <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                         <span>
                           {form.bookingType === 'DAILY'
                             ? form.pricingModel === 'PER_PERSON'
@@ -1066,7 +1075,7 @@ export default function EditActivityPage() {
                         </span>
                       </div>
                       {form.pricingModel === 'PER_PERSON' && Number(form.minGuests) > 1 && (
-                        <div className="flex justify-between text-gray-600 dark:text-slate-400 mt-1">
+                        <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400 mt-1">
                           <span>{t('vendor.activities.wizard.ui.fieldMinGuests', 'Minimum guests')}</span>
                           <span className="font-medium text-gray-900 dark:text-white">
                             {form.minGuests}{form.pricePerPerson ? ` · QAR ${Number(form.pricePerPerson) * Number(form.minGuests)}` : ''}
@@ -1075,7 +1084,7 @@ export default function EditActivityPage() {
                       )}
                     </div>
                     <div className="border-t border-stone-200 dark:border-slate-700 pt-3 space-y-1">
-                      <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                      <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                         <span>{t('vendor.activities.wizard.ui.previewCapacity')}</span>
                         <span className="font-medium text-gray-900 dark:text-white">
                           {hasUnits && Number(unitCount) > 0
@@ -1087,7 +1096,7 @@ export default function EditActivityPage() {
                         </span>
                       </div>
                       {form.bookingType === 'DAILY' && (
-                        <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                        <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                           <span>{t('vendor.activities.wizard.ui.previewDuration')}</span>
                           <span className="font-medium text-gray-900 dark:text-white text-end">
                             {t('vendor.activities.wizard.ui.previewFlexible')}
@@ -1126,9 +1135,9 @@ export default function EditActivityPage() {
 
           {/* Step 4 — Location */}
           {currentStep === 4 && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">{t('vendor.activities.wizard.ui.sectionLocation')}</h2>
-              <div className="grid grid-cols-2 gap-5 mb-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
                 <FieldGroup label={t('vendor.activities.wizard.ui.fieldLocationName')} required error={errors.locationAddress}>
                   <input
                     value={form.locationAddress}
@@ -1168,7 +1177,7 @@ export default function EditActivityPage() {
           {currentStep === 5 && (
             <div className="space-y-6">
               {/* Cover Image */}
-              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('vendor.activities.wizard.ui.sectionCoverImage')}</h2>
                 <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
                   {t('vendor.activities.wizard.ui.coverImageHelp')}
@@ -1177,7 +1186,7 @@ export default function EditActivityPage() {
               </div>
 
               {/* Gallery */}
-              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('vendor.activities.wizard.ui.sectionGallery')}</h2>
                 <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
                   {t('vendor.activities.wizard.ui.galleryHelp')}
@@ -1200,7 +1209,7 @@ export default function EditActivityPage() {
           {currentStep === 6 && (
             <div className="space-y-5">
               {/* Inclusions & Add-ons */}
-              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">{t('vendor.activities.wizard.ui.sectionInclusions')}</h2>
                 <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
                   {t('vendor.activities.wizard.ui.inclusionsHelp')}
@@ -1245,7 +1254,7 @@ export default function EditActivityPage() {
                     />
                   </div>
                   {(Number(extraPrice) || 0) > 0 && (
-                    <div className="flex items-center gap-3 pb-0.5">
+                    <div className="flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-1 pb-0.5">
                       <label className="flex items-center gap-1.5 cursor-pointer">
                         <input type="radio" name="extraPricing" checked={!extraPerPerson} onChange={() => setExtraPerPerson(false)} className="w-3.5 h-3.5 text-blue-600 border-gray-300 dark:border-slate-600 focus:ring-blue-500" />
                         <span className="text-xs text-gray-600 dark:text-slate-400 whitespace-nowrap">{t('vendor.activities.wizard.ui.perBooking')}</span>
@@ -1277,13 +1286,13 @@ export default function EditActivityPage() {
                     {extraServices.map((svc, i) => (
                       <div
                         key={i}
-                        className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm ${
+                        className={`flex max-sm:flex-wrap items-center justify-between max-sm:gap-x-3 max-sm:gap-y-1.5 px-4 py-2.5 rounded-xl border text-sm ${
                           svc.price === 0
                             ? 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/30 text-emerald-700 dark:text-emerald-400'
                             : 'bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/30 text-blue-700 dark:text-blue-400'
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 min-w-0">
                           <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${svc.price === 0 ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-blue-500/20 text-blue-600 dark:text-blue-400'}`}>
                             {svc.price === 0 ? t('vendor.activities.wizard.ui.tagIncluded') : svc.perPerson ? (svc.wholeGroup ? t('vendor.activities.wizard.ui.tagWholeGroup') : t('vendor.activities.wizard.ui.tagAddonPerPerson')) : t('vendor.activities.wizard.ui.tagAddonPerBooking')}
                           </span>
@@ -1292,9 +1301,9 @@ export default function EditActivityPage() {
                             <span dir="rtl" className="text-xs opacity-70 truncate">· {svc.nameAr}</span>
                           ) : null}
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 max-sm:ms-auto">
                           {svc.price > 0 && (
-                            <span className="font-semibold">
+                            <span className="font-semibold max-sm:whitespace-nowrap">
                               {svc.perPerson
                                 ? t('vendor.activities.wizard.ui.pricePlusQarPerson', { price: svc.price })
                                 : t('vendor.activities.wizard.ui.pricePlusQar', { price: svc.price })}
@@ -1311,7 +1320,7 @@ export default function EditActivityPage() {
               </div>
 
               {/* Cancellation Policy */}
-              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">{t('vendor.activities.wizard.ui.sectionCancellation')} <span className="text-red-500">*</span></h2>
                 {errors.cancellationPolicy && (
                   <p className="text-xs text-red-500 mb-3">{errors.cancellationPolicy}</p>
@@ -1349,7 +1358,7 @@ export default function EditActivityPage() {
         </div>
 
         {/* Navigation — full-width bottom bar */}
-        <div className="px-10 py-5 border-t border-stone-200 dark:border-slate-800 bg-stone-50 dark:bg-slate-950 flex items-center justify-between w-full">
+        <div className="px-4 py-4 sm:px-10 sm:py-5 border-t border-stone-200 dark:border-slate-800 bg-stone-50 dark:bg-slate-950 flex items-center justify-between w-full">
           {currentStep > 1 ? (
             <button
               type="button"
