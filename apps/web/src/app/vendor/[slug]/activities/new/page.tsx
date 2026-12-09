@@ -562,7 +562,7 @@ export default function CreateActivityPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="flex items-center gap-2 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium text-gray-600 dark:text-slate-300 border border-gray-300 dark:border-slate-700 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+            className="flex items-center gap-2 max-sm:shrink-0 max-sm:whitespace-nowrap px-4 py-2 text-sm font-medium text-gray-600 dark:text-slate-300 border border-gray-300 dark:border-slate-700 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
           >
             <BookmarkIcon className="h-4 w-4" />
             {t('vendor.activities.wizard.ui.saveDraft')}

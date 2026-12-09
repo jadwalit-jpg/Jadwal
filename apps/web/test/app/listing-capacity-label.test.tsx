@@ -183,6 +183,9 @@ describe.each(['en', 'ar'] as const)('capacity label (%s)', (lang) => {
     expect(within(field).getByText('*')).toBeInTheDocument();
     expect(within(field).getByText(EXPECTED[lang].hint)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(OLD_WORDS);
+    // An empty capacity does not pass the Pricing step.
+    fireEvent.click(screen.getByRole('button', { name: ui('navNext') }));
+    expect(await screen.findByText(lookup('vendor.activities.wizard.errors.capacityRequired') as string)).toBeInTheDocument();
   });
 
   test('admin edit form', async () => {
@@ -195,6 +198,17 @@ describe.each(['en', 'ar'] as const)('capacity label (%s)', (lang) => {
     expect(within(field).getByText('*')).toBeInTheDocument();
     expect(within(field).getByText(EXPECTED[lang].hint)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(OLD_WORDS);
+  });
+
+  test('admin edit form: an empty capacity is refused, not saved as "unlimited"', async () => {
+    Object.assign(mockParams, { id: 'act1' });
+    renderPage(AdminEditActivityPage);
+    await waitFor(() => expect(screen.getAllByDisplayValue('Katara Fireworks by Dhow').length).toBeGreaterThan(0));
+    fireEvent.click(stepButton('Pricing'));
+    fireEvent.change(await screen.findByTestId('activity-field-capacity'), { target: { value: '' } });
+    fireEvent.click(stepButton('Location'));
+    // The admin form's own messages are English only.
+    expect(await screen.findByText('Total capacity is required')).toBeInTheDocument();
   });
 });
 
