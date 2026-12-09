@@ -20,6 +20,7 @@ import ActivitySpecialPricesManager from '@/components/activity-special-prices-m
 import { ACCEPTED_IMAGE_TYPES, MAX_COVER_SIZE, MAX_IMAGE_DIM } from '@/lib/image-constants';
 import { slugify } from '@/lib/slugify';
 import { slugPatch } from '@/lib/slug-patch';
+import { useTranslation } from 'react-i18next';
 
 // Heavy widgets — only mount when their respective wizard step opens.
 const LocationPicker = dynamic(
@@ -167,6 +168,7 @@ export default function AdminEditActivityPage() {
   const params = useParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const activityId = params.id as string;
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -296,6 +298,7 @@ export default function AdminEditActivityPage() {
     }
     if (step === 3) {
       if (!form.pricePerPerson || Number(form.pricePerPerson) <= 0) errs.pricePerPerson = 'Valid price is required';
+      if (!hasUnits && (!form.capacity || Number(form.capacity) <= 0)) errs.capacity = 'Total capacity is required';
       // Minimum guests (per-person only): same rule the API enforces.
       const mg = validateMinGuests(form.minGuests, {
         pricingModel: form.pricingModel, bookingType: form.bookingType, hasUnits,
@@ -412,7 +415,10 @@ export default function AdminEditActivityPage() {
       <div>
 
         {/* Step Indicator */}
-        <div className="flex items-center mb-10">
+        {/* Phones: six step names don't fit on one line (Arabic least of all), so only the
+            current step shows its name; the others keep theirs for screen readers.
+            From 640 px up every name shows, as before. */}
+        <div className="flex items-center max-sm:items-start mb-10">
           {STEPS.map((step, idx) => (
             <React.Fragment key={step.id}>
               <button type="button" onClick={() => handleStepClick(step.id)} className="flex flex-col items-center gap-1.5 cursor-pointer group">
@@ -425,12 +431,12 @@ export default function AdminEditActivityPage() {
                 }`}>
                   {currentStep > step.id ? <Check className="h-4 w-4" strokeWidth={2.5} /> : step.id}
                 </div>
-                <span className={`text-[11px] font-medium whitespace-nowrap ${
-                  currentStep === step.id ? 'text-blue-600' : 'text-gray-400 dark:text-slate-500'
+                <span className={`text-[11px] font-medium max-sm:text-center max-sm:leading-tight max-sm:max-w-[4.5rem] sm:whitespace-nowrap ${
+                  currentStep === step.id ? 'text-blue-600' : 'max-sm:sr-only text-gray-400 dark:text-slate-500'
                 }`}>{step.label}</span>
               </button>
               {idx < STEPS.length - 1 && (
-                <div className={`flex-1 h-0.5 mx-1 mb-5 transition-colors ${
+                <div className={`flex-1 h-0.5 mx-1 mb-5 max-sm:mb-0 max-sm:mt-[17px] transition-colors ${
                   currentStep > step.id ? 'bg-blue-600' : 'bg-gray-200 dark:bg-slate-700'
                 }`} />
               )}
@@ -440,10 +446,10 @@ export default function AdminEditActivityPage() {
 
         {/* Step 1 — Basic Info */}
         {currentStep === 1 && (
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Basic Information</h2>
 
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <FieldGroup label="Title (English)" required error={errors.titleEn}>
                 <input value={form.titleEn} onChange={e => handleTitleEnChange(e.target.value)} className={inputCls(!!errors.titleEn)} placeholder="e.g., Premium Desert Safari Experience" />
               </FieldGroup>
@@ -456,7 +462,7 @@ export default function AdminEditActivityPage() {
               <FieldGroup label="Sub Category" error={errors.subCategoryId}>
                 <CustomSelect options={subCategories.map((s: any) => ({ value: s.id, label: s.nameEn }))} value={form.subCategoryId} onChange={val => updateField('subCategoryId', val)} placeholder={form.categoryId ? 'Select sub-category (optional)' : 'Select category first'} disabled={!form.categoryId || subCategories.length === 0} />
               </FieldGroup>
-              <FieldGroup label="URL Slug" required error={errors.slug} className="col-span-2">
+              <FieldGroup label="URL Slug" required error={errors.slug} className="sm:col-span-2">
                 <input value={form.slug} onChange={e => updateField('slug', slugify(e.target.value))} className={inputCls(!!errors.slug)} placeholder="Auto-generated from the English title" />
                 <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
                   Changing this changes the public URL. Any existing link to the old address —
@@ -464,7 +470,7 @@ export default function AdminEditActivityPage() {
                 </p>
               </FieldGroup>
             </div>
-            <div className="grid grid-cols-2 gap-5 mt-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-5">
               <FieldGroup label="Description (English)" required error={errors.descriptionEn}>
                 <textarea value={form.descriptionEn} onChange={e => updateField('descriptionEn', e.target.value)} className={`${inputCls(!!errors.descriptionEn)} min-h-[120px] resize-none`} placeholder="Describe your activity in detail..." />
                 <p className={`text-xs mt-1 text-end ${form.descriptionEn.length < 50 ? 'text-amber-500' : 'text-gray-400'}`}>{form.descriptionEn.length}/2000</p>
@@ -479,7 +485,7 @@ export default function AdminEditActivityPage() {
 
         {/* Step 2 — Details */}
         {currentStep === 2 && (
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Activity Details</h2>
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-3">Booking Type <span className="text-red-500">*</span></label>
@@ -501,11 +507,11 @@ export default function AdminEditActivityPage() {
               </div>
             </div>
             {form.bookingType === 'HOURLY' ? (
-              <div className="grid grid-cols-2 gap-5 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
                 <FieldGroup label="Duration (Hours)" required error={errors.durationValue}>
                   <input type="number" min="1" max="24" value={form.durationValue} onChange={e => updateField('durationValue', e.target.value)} className={inputCls(!!errors.durationValue)} placeholder="e.g., 3" />
                 </FieldGroup>
-                <div />
+                <div className="max-sm:hidden" />
                 <FieldGroup label="Start Time" required error={errors.checkInTime}>
                   <TimePicker value={form.checkInTime} onChange={val => updateField('checkInTime', val)} hasError={!!errors.checkInTime} placeholder="Select start time" minuteStep={30} />
                 </FieldGroup>
@@ -519,7 +525,7 @@ export default function AdminEditActivityPage() {
                   <p className="text-sm text-blue-800 dark:text-blue-300 font-medium">Hotel-style booking</p>
                   <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">Customers pick check-in/check-out dates. Booked dates are auto-blocked.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldGroup label="Check-in Time" required error={errors.checkInTime}>
                     <TimePicker value={form.checkInTime} onChange={val => updateField('checkInTime', val)} hasError={!!errors.checkInTime} placeholder="Select check-in time" minuteStep={30} />
                   </FieldGroup>
@@ -553,11 +559,11 @@ export default function AdminEditActivityPage() {
               </div>
               <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">Enable for separate bookable units (tents, rooms, cabins).</p>
               {hasUnits && (
-                <div className="grid grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldGroup label="Number of Units" required error={errors.unitCount}><input type="number" min="1" max="500" value={unitCount} onChange={e => setUnitCount(e.target.value)} className={inputCls(!!errors.unitCount)} placeholder="e.g., 45" /></FieldGroup>
                   <FieldGroup label="Capacity per Unit" required error={errors.unitCapacity}><input type="number" min="1" value={unitCapacity} onChange={e => setUnitCapacity(e.target.value)} className={inputCls(!!errors.unitCapacity)} placeholder="e.g., 4" /></FieldGroup>
                   {Number(unitCount) > 0 && Number(unitCapacity) > 0 && (
-                    <div className="col-span-2 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-200 dark:border-blue-800">
+                    <div className="sm:col-span-2 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-200 dark:border-blue-800">
                       <p className="text-sm text-blue-700 dark:text-blue-400 font-medium">Total capacity: <span className="font-bold">{Number(unitCount) * Number(unitCapacity)}</span> guests across <span className="font-bold">{unitCount}</span> units</p>
                     </div>
                   )}
@@ -586,17 +592,20 @@ export default function AdminEditActivityPage() {
 
         {/* Step 3 — Pricing */}
         {currentStep === 3 && (
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Pricing</h2>
-            <div className="grid grid-cols-3 gap-8">
-              <div className="col-span-2 space-y-5">
-                <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
+              <div className="sm:col-span-2 space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldGroup label={form.bookingType === 'DAILY' ? (form.pricingModel === 'PER_PERSON' ? 'Price per Person / Night' : 'Price per Unit / Night') : form.pricingModel === 'PER_UNIT' ? 'Price per Unit' : 'Price per Person'} required error={errors.pricePerPerson}>
                     <input type="number" min="0" value={form.pricePerPerson} onChange={e => updateField('pricePerPerson', e.target.value)} className={inputCls(!!errors.pricePerPerson)} placeholder="e.g., 150" />
                   </FieldGroup>
                   {!hasUnits && (
-                    <FieldGroup label="Max Guests per Booking" error={errors.capacity} hint="Leave empty for unlimited">
-                      <input type="number" min="1" value={form.capacity} onChange={e => updateField('capacity', e.target.value)} className={inputCls(!!errors.capacity)} placeholder="e.g., 10" />
+                    // Same field and words as the vendor forms (vendor.* strings are loaded
+                    // for admin by VendorTranslationsGate): total places per slot or date,
+                    // across all bookings. Required without units, as on the server.
+                    <FieldGroup label={t('vendor.activities.wizard.ui.fieldTotalCapacityGuests')} required error={errors.capacity} hint={t('vendor.activities.wizard.ui.hintTotalCapacityGuests')}>
+                      <input type="number" min="1" data-testid="activity-field-capacity" value={form.capacity} onChange={e => updateField('capacity', e.target.value)} className={inputCls(!!errors.capacity)} placeholder={t('vendor.activities.wizard.ui.phCapacityGuests')} />
                     </FieldGroup>
                   )}
                 </div>
@@ -627,17 +636,17 @@ export default function AdminEditActivityPage() {
               <div className="bg-gray-50 dark:bg-slate-800/60 rounded-xl p-5 border border-gray-200 dark:border-slate-700">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4"><BookmarkIcon className="h-4 w-4" /> Pricing Preview</p>
                 <div className="space-y-3 text-xs">
-                  <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                  <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                     <span>{form.bookingType === 'DAILY' ? (form.pricingModel === 'PER_PERSON' ? 'Per person / night' : 'Per unit / night') : form.pricingModel === 'PER_UNIT' ? 'Per unit' : 'Per person'}</span>
                     <span className="font-medium text-gray-900 dark:text-white">{form.pricePerPerson ? `${activity.country?.currencyCode || 'QAR'} ${form.pricePerPerson}` : '\u2014'}</span>
                   </div>
                   {form.pricingModel === 'PER_PERSON' && Number(form.minGuests) > 1 && (
-                    <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                    <div className="flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                       <span>Minimum guests</span>
                       <span className="font-medium text-gray-900 dark:text-white">{form.minGuests}{form.pricePerPerson ? ` · ${activity.country?.currencyCode || 'QAR'} ${Number(form.pricePerPerson) * Number(form.minGuests)}` : ''}</span>
                     </div>
                   )}
-                  <div className="border-t border-gray-200 dark:border-slate-700 pt-3 flex justify-between text-gray-600 dark:text-slate-400">
+                  <div className="border-t border-gray-200 dark:border-slate-700 pt-3 flex justify-between max-sm:gap-3 text-gray-600 dark:text-slate-400">
                     <span>Capacity</span>
                     <span className="font-medium text-gray-900 dark:text-white">{hasUnits && Number(unitCount) > 0 ? `${Number(unitCount) * (Number(unitCapacity) || 1)} (${unitCount} units)` : form.capacity || '\u2014'}</span>
                   </div>
@@ -672,9 +681,9 @@ export default function AdminEditActivityPage() {
 
         {/* Step 4 — Location */}
         {currentStep === 4 && (
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Location</h2>
-            <div className="grid grid-cols-2 gap-5 mb-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
               <FieldGroup label="Location Name" required error={errors.locationAddress}>
                 <input value={form.locationAddress} onChange={e => updateField('locationAddress', e.target.value)} className={inputCls(!!errors.locationAddress)} placeholder="e.g., The Pearl, Doha" />
               </FieldGroup>
@@ -693,12 +702,12 @@ export default function AdminEditActivityPage() {
         {/* Step 5 — Media */}
         {currentStep === 5 && (
           <div className="space-y-6">
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Cover Image</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Main image customers will see on the activity card.</p>
               <CoverImageUploader value={coverImage} onChange={setCoverImage} error={errors.coverImage} />
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Gallery Images</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Additional photos. Minimum 2, maximum 10.</p>
               <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">{gallery.length} / 10 uploaded</p>
@@ -710,7 +719,7 @@ export default function AdminEditActivityPage() {
         {/* Step 6 — Policies */}
         {currentStep === 6 && (
           <div className="space-y-5">
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">Inclusions & Add-ons</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">Price <strong>0</strong> = free inclusion. Priced items = optional add-ons.</p>
               <div className="flex flex-wrap items-end gap-2 mb-3">
@@ -727,7 +736,7 @@ export default function AdminEditActivityPage() {
                   <input type="number" min="0" step="0.01" value={extraPrice} onChange={e => setExtraPrice(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExtraService(); } }} className={inputCls(false)} placeholder="0" />
                 </div>
                 {(Number(extraPrice) || 0) > 0 && (
-                  <div className="flex items-center gap-3 pb-0.5">
+                  <div className="flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-1 pb-0.5">
                     <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="extraPricing" checked={!extraPerPerson} onChange={() => setExtraPerPerson(false)} className="w-3.5 h-3.5" /><span className="text-xs text-gray-600 dark:text-slate-400">Per booking</span></label>
                     <label className="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="extraPricing" checked={extraPerPerson} onChange={() => setExtraPerPerson(true)} className="w-3.5 h-3.5" /><span className="text-xs text-gray-600 dark:text-slate-400">Per person</span></label>
                     {extraPerPerson && (
@@ -742,14 +751,14 @@ export default function AdminEditActivityPage() {
               ) : (
                 <div className="space-y-2">
                   {extraServices.map((svc, i) => (
-                    <div key={i} className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm ${svc.price === 0 ? 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/30 text-emerald-700 dark:text-emerald-400' : 'bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/30 text-blue-700 dark:text-blue-400'}`}>
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div key={i} className={`flex max-sm:flex-wrap items-center justify-between max-sm:gap-x-3 max-sm:gap-y-1.5 px-4 py-2.5 rounded-xl border text-sm ${svc.price === 0 ? 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/30 text-emerald-700 dark:text-emerald-400' : 'bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/30 text-blue-700 dark:text-blue-400'}`}>
+                      <div className="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 min-w-0">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${svc.price === 0 ? 'bg-emerald-500/20 text-emerald-600' : 'bg-blue-500/20 text-blue-600'}`}>{svc.price === 0 ? 'Included' : svc.perPerson ? 'Per person' : 'Per booking'}</span>
                         <span className="font-medium truncate">{svc.name}</span>
                         {svc.nameAr ? <span dir="rtl" className="text-xs opacity-70 truncate">· {svc.nameAr}</span> : null}
                       </div>
-                      <div className="flex items-center gap-3">
-                        {svc.price > 0 && <span className="font-semibold">+{svc.price} {activity.country?.currencyCode || 'QAR'}{svc.perPerson ? (svc.wholeGroup ? ' /person · whole group' : ' /person') : ''}</span>}
+                      <div className="flex items-center gap-3 max-sm:ms-auto">
+                        {svc.price > 0 && <span className="font-semibold max-sm:whitespace-nowrap">+{svc.price} {activity.country?.currencyCode || 'QAR'}{svc.perPerson ? (svc.wholeGroup ? ' /person · whole group' : ' /person') : ''}</span>}
                         <button type="button" onClick={() => removeExtraService(i)} className="text-gray-400 hover:text-red-500 transition-colors cursor-pointer"><X className="h-4 w-4" /></button>
                       </div>
                     </div>
@@ -757,7 +766,7 @@ export default function AdminEditActivityPage() {
                 </div>
               )}
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8">
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">Cancellation Policy <span className="text-red-500">*</span></h2>
               {errors.cancellationPolicy && <p className="text-xs text-red-500 mb-3">{errors.cancellationPolicy}</p>}
               <div className="space-y-3 mt-4">

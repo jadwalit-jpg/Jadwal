@@ -974,7 +974,15 @@ export class BookingsService {
       const dayCheckIn = buildDatetime(dateStr, checkInTime);
       const nextDay = new Date(Date.UTC(year, mon - 1, d + 1));
       const nextDateStr = `${nextDay.getUTCFullYear()}-${String(nextDay.getUTCMonth() + 1).padStart(2, '0')}-${String(nextDay.getUTCDate()).padStart(2, '0')}`;
-      const dayCheckOut = buildDatetime(nextDateStr, checkOutTime);
+      // A DAILY night runs from this day's check-in to the NEXT day's check-out.
+      // An HOURLY listing runs inside one day (its slots end by check-out the
+      // same day, see computeSlots), so its day is check-in to check-out of
+      // THIS date — the same window getHourlyAvailability uses. Using the
+      // night window for HOURLY pulled the next day's bookings into this day:
+      // an 18:30-20:30 dhow showed the 14th's 39 guests on the 13th.
+      const sameDayHourly = activity.bookingType === 'HOURLY'
+        && toMinutes(checkOutTime) > toMinutes(checkInTime);
+      const dayCheckOut = buildDatetime(sameDayHourly ? dateStr : nextDateStr, checkOutTime);
 
       // Whole-unit rentals (rooms / per-unit) → a day's availability is counted
       // in UNITS: a unit with ANY overlapping booking is fully taken (no seat-

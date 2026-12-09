@@ -107,12 +107,12 @@ export default function GuestTypesEditor({ rows, onRowsChange, adultLabel, adult
         <div className="space-y-2">
           {rows.map((row, i) => (
             <div key={row.id ?? `new-${i}`} data-testid="guest-type-row" className="px-4 py-2.5 rounded-xl border text-sm bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/30 text-blue-700 dark:text-blue-400">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex max-sm:flex-wrap items-center justify-between gap-3 max-sm:gap-y-1.5">
+                <div className="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 min-w-0">
                   <span className="font-medium truncate">{row.name}</span>
                   {row.nameAr ? <span dir="rtl" className="text-xs opacity-70 truncate">· {row.nameAr}</span> : null}
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-3 shrink-0 max-sm:ms-auto">
                   <span className="font-semibold">{row.price > 0 ? `${row.price} ${currency} /person` : k('free', 'Free')}</span>
                   <button type="button" onClick={() => remove(i)} aria-label={k('remove', 'Remove')} className="text-gray-400 hover:text-red-500 transition-colors cursor-pointer"><X className="h-4 w-4" /></button>
                 </div>
