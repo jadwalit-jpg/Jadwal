@@ -1,18 +1,27 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { Prisma } from '@prisma/client';
+import { PaymentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisLockService } from '../redis/redis-lock.service';
 import { NotificationService } from '../common/services/notification.service';
 import { GOOGLE_REVIEW_URL } from '../common/google-review';
+import { REVIEW_LINK_VALID_DAYS, ReviewLinkTokenService, reviewLinkExpiry } from './review-link-token.service';
 
-/** Asks go out at 09:00 in this zone, every day. */
+/** Ask times are counted in this zone. */
 export const REVIEW_ASK_TIMEZONE = 'Asia/Qatar';
+/** The first ask goes out this many hours after the activity ends. */
+export const FIRST_ASK_AFTER_HOURS = 3;
+/** Asks are sent only between these local hours (09:00 to 22:00, both included). */
+export const ASK_FROM_MINUTE = 9 * 60;
+export const ASK_UNTIL_MINUTE = 22 * 60;
 /** Launch backlog: bookings that ended up to this many days before the FIRST run are asked too. */
 export const REVIEW_ASK_BACKLOG_DAYS = 30;
 /** The second (and last) ask follows the first after this many days. */
 export const SECOND_ASK_AFTER_DAYS = 3;
+/** How many pages of completed bookings one run reads while looking for first asks. */
+const FIRST_ASK_MAX_PAGES = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** Calendar date (YYYY-MM-DD) of `now` in `tz`. */
 export function localDateIn(now: Date, tz: string): string {
@@ -20,12 +29,53 @@ export function localDateIn(now: Date, tz: string): string {
 }
 
 /**
- * Start of today's local day, expressed the way the schema stores booking
- * times (local wall-clock tagged as UTC). A booking "ended before today" iff
- * its endDatetime is below this.
+ * `now` the way the schema stores booking times: the local wall-clock time in
+ * `tz`, tagged as UTC. The only correct thing to compare an endDatetime with.
  */
-export function todayStartTagged(now: Date, tz: string = REVIEW_ASK_TIMEZONE): Date {
-  return new Date(`${localDateIn(now, tz)}T00:00:00.000Z`);
+export function taggedNow(now: Date, tz: string = REVIEW_ASK_TIMEZONE): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
+  return new Date(`${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}.000Z`);
+}
+
+/** `taggedNow` for a listing's own zone; the ask zone when the country has none that can be read. */
+function taggedNowOrDefault(now: Date, tz: string | null | undefined): Date {
+  if (!tz) return taggedNow(now);
+  try {
+    return taggedNow(now, tz);
+  } catch {
+    return taggedNow(now);
+  }
+}
+
+/** Minutes since local midnight of a wall-clock (tagged) time. */
+function minuteOfDay(tagged: Date): number {
+  return tagged.getUTCHours() * 60 + tagged.getUTCMinutes();
+}
+
+/** Asks are sent only between 09:00 and 22:00 local time. */
+export function isAskHour(now: Date, tz: string = REVIEW_ASK_TIMEZONE): boolean {
+  const m = minuteOfDay(taggedNow(now, tz));
+  return m >= ASK_FROM_MINUTE && m <= ASK_UNTIL_MINUTE;
+}
+
+/**
+ * When the first ask for an activity that ended at `endDatetime` is due, in
+ * the same wall-clock frame: three hours after the end, or 09:00 when that
+ * falls outside 09:00-22:00 (the same morning before 09:00, the next morning
+ * after 22:00).
+ */
+export function firstAskDueAt(endDatetime: Date): Date {
+  const due = new Date(endDatetime.getTime() + FIRST_ASK_AFTER_HOURS * HOUR_MS);
+  const m = minuteOfDay(due);
+  const afterTen = m > ASK_UNTIL_MINUTE || (m === ASK_UNTIL_MINUTE && (due.getUTCSeconds() > 0 || due.getUTCMilliseconds() > 0));
+  if (m >= ASK_FROM_MINUTE && !afterTen) return due;
+  const nineThatDay = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 9, 0, 0, 0));
+  return m < ASK_FROM_MINUTE ? nineThatDay : new Date(nineThatDay.getTime() + DAY_MS);
 }
 
 /** The one stable link that opens the review form for a booking (the WhatsApp agent sends it too). */
@@ -33,7 +83,11 @@ export function reviewPath(bookingRef: string, lang: 'EN' | 'AR' = 'EN'): string
   return `${lang === 'AR' ? '/ar' : ''}/review/${bookingRef}`;
 }
 
-export const BOOKING_REF_PATTERN = /^JDWL-[A-Za-z0-9-]{3,24}$/;
+/** A booking reference as it appears in a link, in any letter case. */
+export const BOOKING_REF_PATTERN = /^JDWL-[A-Za-z0-9-]{3,24}$/i;
+
+/** Payment states that mean the money went back: such a booking is never asked about or rated from a link. */
+export const REFUNDED_PAYMENT_STATES: PaymentStatus[] = ['REFUNDED', 'REFUND_PENDING'];
 
 type AskBooking = {
   id: string;
@@ -42,7 +96,7 @@ type AskBooking = {
   activityId: string;
   endDatetime: Date;
   customer: { email: string; fullName: string; preferredLanguage: string };
-  activity: { titleEn: string; titleAr: string };
+  activity: { titleEn: string; titleAr: string; country?: { defaultTimezone: string } | null };
 };
 
 export interface ReviewPrompt {
@@ -55,10 +109,11 @@ export interface ReviewPrompt {
 /**
  * Review asks. Customers who finished an activity are asked to rate it, at
  * most twice per booking:
- *   1. the morning after the activity ends (09:00 Asia/Qatar): email + in-app
- *      notification;
- *   2. three days later, if there is still no review: email only.
- * Then nothing more for that booking. One sequence per customer and activity:
+ *   1. about three hours after the activity ends: email + in-app notification;
+ *   2. three days after the first ask, if there is still no review: email only.
+ * Asks go out only between 09:00 and 22:00 Asia/Qatar; one that falls outside
+ * waits for 09:00. The job runs every 15 minutes, so "about three hours" is
+ * three hours to three hours and a quarter. Then nothing more for that booking. One sequence per customer and activity:
  * a second completed booking for an activity the customer was already asked
  * about is not asked again, and a review by the customer stops every open ask
  * for that activity.
@@ -67,6 +122,11 @@ export interface ReviewPrompt {
  * claims the booking, and each ask is claimed with a conditional update
  * before anything is sent. The email goes through the outbox (durable,
  * retried, suppression and quota in the shared send path).
+ *
+ * The link in the email and in the notification carries a signed token for
+ * that one booking, so the customer can rate it without signing in (see
+ * ReviewLinkTokenService). An activity that ended more than 30 days ago is
+ * not asked about: its link would already be expired.
  *
  * Launch backlog: the first run after deploy stores `now − 30 days` as
  * `platform_settings.reviewAskFloor`, once; bookings that ended before the
@@ -81,17 +141,26 @@ export class ReviewRequestService {
     private prisma: PrismaService,
     private lock: RedisLockService,
     private notifications: NotificationService,
+    private tokens: ReviewLinkTokenService,
   ) {}
 
-  @Cron('0 9 * * *', { timeZone: REVIEW_ASK_TIMEZONE })
-  async askDaily() {
-    await this.lock.withLeaderLock('cron:review-requests', 30 * 60_000, async () => {
+  /**
+   * Every 15 minutes. With several API instances only one runs each tick (the
+   * Redis leader lock); the lock outlives a crashed run by 10 minutes at most,
+   * so the next tick is never blocked. The ledger claims below are what make
+   * an ask go out once even if two runs do overlap.
+   */
+  @Cron('*/15 * * * *', { timeZone: REVIEW_ASK_TIMEZONE })
+  async askDue() {
+    await this.lock.withLeaderLock('cron:review-requests', 10 * 60_000, async () => {
       await this.run();
     });
   }
 
   async run(now: Date = new Date()): Promise<{ firstAsks: number; secondAsks: number; floor: Date }> {
     const floor = await this.ensureFloor(now);
+    // Outside 09:00-22:00 nothing is sent; whatever is due waits for 09:00.
+    if (!isAskHour(now)) return { firstAsks: 0, secondAsks: 0, floor };
     const firstAsks = await this.sendFirstAsks(now, floor);
     const secondAsks = await this.sendSecondAsks(now);
     this.logger.log({ event: 'REVIEW_ASKS_SENT', firstAsks, secondAsks, floor: floor.toISOString() });
@@ -114,42 +183,78 @@ export class ReviewRequestService {
   }
 
   /**
-   * Completed bookings that ended before today (local) and on/after the floor,
-   * not refunded, customer and listing still live, no review by this customer
-   * for this activity, and no ask yet for this customer and activity.
+   * Completed bookings that ended at least three hours ago, on/after the floor
+   * and within the last 30 days, not refunded, customer and listing still
+   * live, no review by this customer for this activity, and no ask yet for
+   * this customer and activity.
+   *
+   * "Three hours ago" is judged on the listing's own clock: a booking's end is
+   * the wall-clock time of its listing's country, so it is compared with the
+   * time in that country (the same for every listing in Qatar). The query
+   * takes a wide upper bound and each row is then checked in its own zone.
+   * These are hours on that clock: in a country that changes its clocks the
+   * ask is one hour early or late on the two nights of the change.
    */
   async findFirstAskCandidates(now: Date, floor: Date, take = 500): Promise<AskBooking[]> {
     const db = this.prisma.client;
-    const rows = await db.booking.findMany({
-      where: {
-        status: 'COMPLETED',
-        endDatetime: { gte: floor, lt: todayStartTagged(now) },
-        reviewRequest: null,
-        customer: { deletedAt: null, isDeactivated: false },
-        activity: { status: 'ACTIVE', deletedAt: null },
-        OR: [{ payment: null }, { payment: { status: { notIn: ['REFUNDED', 'REFUND_PENDING'] } } }],
-      },
-      select: {
-        id: true, ref: true, customerId: true, activityId: true, endDatetime: true,
-        customer: { select: { email: true, fullName: true, preferredLanguage: true } },
-        activity: { select: { titleEn: true, titleAr: true } },
-      },
-      orderBy: { endDatetime: 'asc' },
-      take,
-    });
-    if (rows.length === 0) return [];
-    const pairs = rows.map((r) => ({ activityId: r.activityId, customerId: r.customerId }));
-    const [reviews, asked] = await Promise.all([
-      db.review.findMany({ where: { OR: pairs }, select: { activityId: true, customerId: true } }),
-      db.reviewRequest.findMany({ where: { OR: pairs }, select: { activityId: true, customerId: true } }),
-    ]);
-    const skip = new Set([...reviews, ...asked].map((r) => `${r.activityId}:${r.customerId}`));
+    const nowTagged = taggedNow(now).getTime();
+    const oldest = new Date(Math.max(floor.getTime(), nowTagged - REVIEW_LINK_VALID_DAYS * DAY_MS));
     const out: AskBooking[] = [];
-    for (const r of rows) {
-      const key = `${r.activityId}:${r.customerId}`;
-      if (skip.has(key)) continue;
-      skip.add(key); // one sequence per customer and activity, even within one run
-      out.push(r);
+    // The latest end that could be three hours old somewhere: the furthest zone ahead is UTC+14.
+    const widestCutoff = new Date(now.getTime() + 14 * HOUR_MS - FIRST_ASK_AFTER_HOURS * HOUR_MS);
+    const zoneNow = new Map<string, number>();
+    const endedThreeHoursAgo = (r: AskBooking): boolean => {
+      const tz = r.activity.country?.defaultTimezone ?? REVIEW_ASK_TIMEZONE;
+      let local = zoneNow.get(tz);
+      if (local === undefined) {
+        local = taggedNowOrDefault(now, tz).getTime();
+        zoneNow.set(tz, local);
+      }
+      return r.endDatetime.getTime() + FIRST_ASK_AFTER_HOURS * HOUR_MS <= local;
+    };
+    // One sequence per customer and activity, even within one run.
+    const taken = new Set<string>();
+    let after: string | undefined;
+    // A booking skipped by the one-ask rule gets no ledger row, so it comes
+    // back on every run. A full page of such bookings must not hide the newer
+    // ones behind it: read on, page by page, until `take` real candidates are
+    // found or the rows run out.
+    for (let page = 0; page < FIRST_ASK_MAX_PAGES && out.length < take; page++) {
+      const rows = await db.booking.findMany({
+        where: {
+          status: 'COMPLETED',
+          endDatetime: { gte: oldest, lte: widestCutoff },
+          reviewRequest: null,
+          customer: { deletedAt: null, isDeactivated: false },
+          activity: { status: 'ACTIVE', deletedAt: null },
+          OR: [{ payment: null }, { payment: { status: { notIn: REFUNDED_PAYMENT_STATES } } }],
+        },
+        select: {
+          id: true, ref: true, customerId: true, activityId: true, endDatetime: true,
+          customer: { select: { email: true, fullName: true, preferredLanguage: true } },
+          activity: { select: { titleEn: true, titleAr: true, country: { select: { defaultTimezone: true } } } },
+        },
+        orderBy: [{ endDatetime: 'asc' }, { id: 'asc' }],
+        take,
+        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+      });
+      if (rows.length === 0) break;
+      const pairs = rows.map((r) => ({ activityId: r.activityId, customerId: r.customerId }));
+      const [reviews, asked] = await Promise.all([
+        db.review.findMany({ where: { OR: pairs }, select: { activityId: true, customerId: true } }),
+        db.reviewRequest.findMany({ where: { OR: pairs }, select: { activityId: true, customerId: true } }),
+      ]);
+      const skip = new Set([...reviews, ...asked].map((r) => `${r.activityId}:${r.customerId}`));
+      for (const r of rows) {
+        if (out.length >= take) break;
+        if (!endedThreeHoursAgo(r)) continue; // not due yet on its own clock
+        const key = `${r.activityId}:${r.customerId}`;
+        if (skip.has(key) || taken.has(key)) continue;
+        taken.add(key);
+        out.push(r);
+      }
+      if (rows.length < take) break;
+      after = rows[rows.length - 1].id;
     }
     return out;
   }
@@ -168,7 +273,7 @@ export class ReviewRequestService {
       }
       const claim = await db.reviewRequest.updateMany({ where: { bookingId: b.id, firstAskedAt: null }, data: { firstAskedAt: now } });
       if (claim.count === 0) continue;
-      await this.deliverAsk(b, 'first');
+      await this.deliverAsk(b, 'first', now);
       sent += 1;
     }
     return sent;
@@ -185,7 +290,8 @@ export class ReviewRequestService {
         id: true, bookingId: true, customerId: true, activityId: true,
         booking: {
           select: {
-            ref: true, endDatetime: true,
+            ref: true, endDatetime: true, status: true,
+            payment: { select: { status: true } },
             customer: { select: { email: true, fullName: true, preferredLanguage: true, deletedAt: true, isDeactivated: true } },
             activity: { select: { titleEn: true, titleAr: true, status: true, deletedAt: true } },
           },
@@ -202,25 +308,39 @@ export class ReviewRequestService {
         await db.reviewRequest.updateMany({ where: { id: r.id, reviewedAt: null }, data: { reviewedAt: now } });
         continue;
       }
-      const askable = b.activity.status === 'ACTIVE' && !b.activity.deletedAt && !b.customer.deletedAt && !b.customer.isDeactivated;
+      // Same rules as the first ask, checked again: the booking may have been
+      // cancelled or refunded, or the listing or the customer removed, since then.
+      const askable =
+        b.status === 'COMPLETED' && !(b.payment && REFUNDED_PAYMENT_STATES.includes(b.payment.status)) &&
+        b.activity.status === 'ACTIVE' && !b.activity.deletedAt && !b.customer.deletedAt && !b.customer.isDeactivated;
       const claim = await db.reviewRequest.updateMany({ where: { id: r.id, secondAskedAt: null }, data: { secondAskedAt: now } });
       if (claim.count === 0) continue;
       if (!askable) {
-        // Closed without a send: the listing or the customer is gone, so there is nothing to rate.
+        // Closed without a send: there is nothing to rate any more.
         this.logger.log({ event: 'REVIEW_ASK_CLOSED_UNASKABLE', bookingId: r.bookingId });
         continue;
       }
-      await this.deliverAsk({ id: r.bookingId, ref: b.ref, customerId: r.customerId, activityId: r.activityId, endDatetime: b.endDatetime, customer: b.customer, activity: b.activity }, 'second');
+      await this.deliverAsk({ id: r.bookingId, ref: b.ref, customerId: r.customerId, activityId: r.activityId, endDatetime: b.endDatetime, customer: b.customer, activity: b.activity }, 'second', now);
       sent += 1;
     }
     return sent;
   }
 
-  /** Email via the outbox (both asks) and the in-app notification (first ask only), in the customer's language. */
-  private async deliverAsk(b: AskBooking, stage: 'first' | 'second'): Promise<void> {
+  /**
+   * Email via the outbox (both asks) and the in-app notification (first ask
+   * only), in the customer's language. Both links carry the booking's signed
+   * token, so they open the stars straight away. The browser push that goes
+   * with the notification never carries it (NotificationService takes the
+   * token out of every push): it opens the same page with sign-in.
+   */
+  private async deliverAsk(b: AskBooking, stage: 'first' | 'second', now: Date): Promise<void> {
     const db = this.prisma.client;
     const lang: 'EN' | 'AR' = b.customer.preferredLanguage === 'AR' ? 'AR' : 'EN';
     const title = lang === 'AR' ? (b.activity.titleAr || b.activity.titleEn) : b.activity.titleEn;
+    // A reminder can fall after the link's 30 days (first ask near day 30):
+    // then the link goes out without a token and opens with sign-in.
+    const linkStillValid = reviewLinkExpiry(b.endDatetime).getTime() > taggedNow(now).getTime();
+    const token = linkStillValid ? this.tokens.issue(b.id, b.endDatetime) : null;
     if (!b.customer.email.endsWith('@deleted.local')) {
       try {
         await db.emailOutbox.create({
@@ -235,6 +355,7 @@ export class ReviewRequestService {
               endDate: b.endDatetime.toISOString(),
               bookingRef: b.ref,
               reminder: stage === 'second',
+              ...(token ? { reviewToken: token } : {}),
             },
           },
         });
@@ -251,7 +372,7 @@ export class ReviewRequestService {
         message: lang === 'AR'
           ? `قيّم ${title} (الحجز ${b.ref}) — يستغرق ذلك ثوانٍ قليلة.`
           : `Rate ${title} (booking ${b.ref}) — it takes a few seconds.`,
-        link: reviewPath(b.ref),
+        link: token ? `${reviewPath(b.ref)}?t=${token}` : reviewPath(b.ref),
       });
     }
   }
@@ -282,7 +403,8 @@ export class ReviewRequestService {
         id: true, firstAskedAt: true, secondAskedAt: true, snoozedAt: true, activityId: true,
         booking: {
           select: {
-            id: true, ref: true, endDatetime: true,
+            id: true, ref: true, endDatetime: true, status: true,
+            payment: { select: { status: true } },
             activity: { select: { id: true, titleEn: true, titleAr: true, slug: true, coverImage: true, status: true, deletedAt: true } },
           },
         },
@@ -292,6 +414,9 @@ export class ReviewRequestService {
       const latestAsk = r.secondAskedAt ?? r.firstAskedAt!;
       if (r.snoozedAt && r.snoozedAt.getTime() >= latestAsk.getTime()) continue;
       if (r.booking.activity.status !== 'ACTIVE' || r.booking.activity.deletedAt) continue;
+      // Cancelled or refunded after the ask went out: nothing to rate.
+      if (r.booking.status !== 'COMPLETED' && r.booking.status !== 'CONFIRMED') continue;
+      if (r.booking.payment && REFUNDED_PAYMENT_STATES.includes(r.booking.payment.status)) continue;
       const reviewed = await db.review.findFirst({ where: { activityId: r.activityId, customerId }, select: { id: true } });
       if (reviewed) {
         await db.reviewRequest.updateMany({ where: { id: r.id, reviewedAt: null }, data: { reviewedAt: new Date() } });
@@ -299,7 +424,7 @@ export class ReviewRequestService {
       }
       const { status: _s, deletedAt: _d, ...activity } = r.booking.activity;
       void _s; void _d;
-      return this.toPrompt({ ...r.booking, activity });
+      return this.toPrompt({ id: r.booking.id, ref: r.booking.ref, endDatetime: r.booking.endDatetime, activity });
     }
     return null;
   }

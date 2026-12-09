@@ -166,7 +166,9 @@
     },
     "minGuestsNote": "الحد الأدنى {{count}} ضيوف",
     "perPersonNight": "/ شخص · ليلة",
-    "minimumShort": "الحد الأدنى"
+    "minimumShort": "الحد الأدنى",
+    "reviewGuest": "ضيف",
+    "showMoreReviews": "عرض المزيد من التقييمات"
   },
   "booking": {
     "myBookings": "حجوزاتي",
@@ -347,7 +349,39 @@
     "customersOnly": "التقييم متاح للعملاء فقط.",
     "googleLine": "استمتعت بالتجربة؟ تقييمك على Google يساعد العائلات الأخرى في العثور علينا.",
     "googleLink": "قيّمنا على Google",
-    "viewListing": "عرض النشاط"
+    "viewListing": "عرض النشاط",
+    "commentLabel": "أضف تعليقًا (اختياري)",
+    "commentPlaceholder": "ما الذي أعجبك؟ وما الذي يمكن تحسينه؟",
+    "commentHint": "تُحتسب نجومك فورًا. يظهر تعليقك بعد أن يراجعه فريقنا.",
+    "commentCounter": "{{used}} / {{max}}",
+    "thanksCommentPending": "سيظهر تعليقك بعد أن يراجعه فريقنا.",
+    "linkInvalid": "رابط التقييم هذا غير صالح. سجّل الدخول لتقييم حجزك.",
+    "linkExpired": "انتهت صلاحية رابط التقييم هذا. سجّل الدخول لتقييم حجزك.",
+    "signIn": "تسجيل الدخول",
+    "rateYourTrip": "قيّم رحلتك",
+    "youRated_zero": "قيّمتها بـ {{count}} نجوم",
+    "youRated_one": "قيّمتها بنجمة واحدة",
+    "youRated_two": "قيّمتها بنجمتين",
+    "youRated_few": "قيّمتها بـ {{count}} نجوم",
+    "youRated_many": "قيّمتها بـ {{count}} نجمة",
+    "youRated_other": "قيّمتها بـ {{count}} نجمة"
+  },
+  "adminReviews": {
+    "filterAll": "كل التقييمات",
+    "filterPending": "تعليقات بانتظار المراجعة",
+    "approve": "موافقة",
+    "hide": "إخفاء",
+    "statusPending": "بانتظار المراجعة",
+    "statusApproved": "تمت الموافقة",
+    "statusHidden": "مخفي",
+    "flagLink": "رابط",
+    "flagEmail": "بريد إلكتروني",
+    "flagPhone": "رقم هاتف",
+    "flagged": "راجِع قبل الموافقة",
+    "noPending": "لا توجد تعليقات بانتظار المراجعة.",
+    "approved": "تمت الموافقة على التعليق. يظهر الآن في صفحة النشاط.",
+    "hidden": "تم إخفاء التعليق. النجوم ما زالت محتسبة.",
+    "actionFailed": "تعذّر تحديث التعليق"
   },
   "likes": {
     "title": "الأنشطة المفضلة",
@@ -962,6 +996,13 @@
     "COMMON": {
       "BAD_REQUEST": "الطلب غير صحيح",
       "SERVER_ERROR": "حدث خطأ غير متوقع، الرجاء المحاولة لاحقًا"
+    },
+    "REVIEW": {
+      "LINK_INVALID": "رابط التقييم هذا غير صالح. سجّل الدخول لتقييم حجزك.",
+      "LINK_EXPIRED": "انتهت صلاحية رابط التقييم هذا. سجّل الدخول لتقييم حجزك.",
+      "ALREADY_REVIEWED": "لقد قيّمت هذا النشاط من قبل.",
+      "NOT_RATEABLE": "لا يمكن تقييم هذا الحجز.",
+      "COMMENT_TOO_LONG": "الحد الأقصى للتعليق 500 حرف."
     }
   }
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
@@ -12,11 +12,14 @@ import {
   Inbox,
   MapPin,
   Sparkles,
+  Star,
   Users,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { localized } from '@/lib/localize';
+import { localePath } from '@/lib/locale-path';
+import { useAuth } from '@/context/auth-context';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import { Badge, Button, Chip, Skeleton } from '@/components/ui';
@@ -60,6 +63,19 @@ interface BookingsPage {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+/** One finished booking in GET /customer/review-status. */
+interface ReviewStatusItem {
+  bookingId: string;
+  /** No review yet and the listing is live. */
+  canRate: boolean;
+  /** The stars the customer gave this booking's activity, or null. */
+  rating: number | null;
+}
+
+interface ReviewStatusResponse {
+  items: ReviewStatusItem[];
 }
 
 const STATUS_VARIANT: Record<BookingStatus, 'warning' | 'success' | 'neutral' | 'danger'> = {
@@ -106,7 +122,14 @@ function BookingCardSkeleton() {
 
 // ─── Booking card ─────────────────────────────────────────────────────────────
 
-function BookingCard({ booking }: { booking: BookingSummary }) {
+function BookingCard({
+  booking,
+  review,
+}: {
+  booking: BookingSummary;
+  /** This booking's entry in the review status, when there is one. */
+  review?: ReviewStatusItem;
+}) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.language === 'ar';
   const locale = isRtl ? 'ar-EG' : 'en-GB';
@@ -165,12 +188,24 @@ function BookingCard({ booking }: { booking: BookingSummary }) {
     ? localized(booking.activity.city, 'name')
     : '';
 
+  // Only a finished booking gets a review line: the stars already given, or
+  // the button that opens the review page while it can still be rated.
+  const finished = booking.status === 'COMPLETED';
+  const rated =
+    finished && typeof review?.rating === 'number' ? review.rating : null;
+  const canRate = finished && rated === null && review?.canRate === true;
+
   return (
-    <Link href={`/bookings/${booking.id}`}>
-      <motion.article
-        whileHover={{ y: -1 }}
-        whileTap={{ scale: 0.995 }}
-        className="group rounded-2xl bg-jadwal-surface border border-jadwal-border-subtle shadow-jadwal p-4 md:p-[18px] flex flex-col md:flex-row gap-3 md:gap-[18px] hover:shadow-jadwal-lg hover:border-jadwal-border-strong transition-[box-shadow,border-color,transform] cursor-pointer"
+    <motion.article
+      whileHover={{ y: -1 }}
+      whileTap={{ scale: 0.995 }}
+      className="rounded-2xl bg-jadwal-surface border border-jadwal-border-subtle shadow-jadwal hover:shadow-jadwal-lg hover:border-jadwal-border-strong transition-[box-shadow,border-color,transform]"
+    >
+      {/* The card's own link. The review line further down is its sibling,
+          never its child: a link inside a link is invalid HTML. */}
+      <Link
+        href={`/bookings/${booking.id}`}
+        className="group flex flex-col md:flex-row gap-3 md:gap-[18px] p-4 md:p-[18px] rounded-2xl"
       >
         <div className="w-full md:w-[120px] h-[140px] md:h-[90px] rounded-xl overflow-hidden bg-jadwal-surface-muted shrink-0 relative">
           {booking.activity?.coverImage ? (
@@ -273,8 +308,42 @@ function BookingCard({ booking }: { booking: BookingSummary }) {
             aria-hidden="true"
           />
         </div>
-      </motion.article>
-    </Link>
+      </Link>
+
+      {rated !== null ? (
+        <p
+          data-testid="booking-rated"
+          className="m-0 flex items-center gap-1.5 border-t border-jadwal-border-subtle px-4 md:px-[18px] py-3 text-[13px] text-jadwal-text-muted"
+        >
+          <Star
+            className="w-3.5 h-3.5 shrink-0 fill-jadwal-accent text-jadwal-accent"
+            aria-hidden="true"
+          />
+          <span className="min-w-0">
+            {t('reviewAsk.youRated', { count: rated })}
+          </span>
+        </p>
+      ) : canRate ? (
+        <div className="flex sm:justify-end border-t border-jadwal-border-subtle px-4 md:px-[18px] py-3">
+          {/* /review is a public page with an Arabic twin, so the link goes
+              straight to the page in the customer's language. */}
+          <Link
+            href={localePath(
+              `/review/${encodeURIComponent(booking.ref)}`,
+              isRtl ? 'ar' : 'en',
+            )}
+            data-testid="booking-rate-button"
+            className="inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 rounded-[10px] border border-jadwal-border-strong px-[18px] text-sm font-medium tracking-[-0.1px] text-jadwal-text hover:bg-jadwal-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40"
+          >
+            <Star
+              className="w-4 h-4 shrink-0 fill-jadwal-accent text-jadwal-accent"
+              aria-hidden="true"
+            />
+            {t('reviewAsk.rateYourTrip')}
+          </Link>
+        </div>
+      ) : null}
+    </motion.article>
   );
 }
 
@@ -282,6 +351,7 @@ function BookingCard({ booking }: { booking: BookingSummary }) {
 
 export default function MyBookingsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const {
@@ -308,6 +378,37 @@ export default function MyBookingsPage() {
     initialPageParam: 1,
     staleTime: 30_000,
   });
+
+  // Which finished bookings can still be rated, and the stars already given.
+  // Asked again every time the page is opened (and when the customer comes
+  // back to the tab), so a review sent a moment ago shows here. Until that
+  // answer is in, and when it fails, the cards simply carry no review line.
+  const reviewStatus = useQuery({
+    queryKey: ['review-status'],
+    queryFn: () =>
+      api
+        .get('/customer/review-status')
+        .then((r) => r.data as ReviewStatusResponse),
+    enabled: user?.role === 'CUSTOMER',
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+  const reviewItems =
+    reviewStatus.isFetchedAfterMount && !reviewStatus.isError
+      ? reviewStatus.data?.items
+      : undefined;
+  const reviewByBooking = useMemo(() => {
+    const byBooking = new Map<string, ReviewStatusItem>();
+    if (Array.isArray(reviewItems)) {
+      for (const item of reviewItems) {
+        if (item && typeof item.bookingId === 'string') {
+          byBooking.set(item.bookingId, item);
+        }
+      }
+    }
+    return byBooking;
+  }, [reviewItems]);
 
   const allBookings = data?.pages.flatMap((p) => p.data) ?? [];
   const total = data?.pages[0]?.total ?? 0;
@@ -429,7 +530,10 @@ export default function MyBookingsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i * 0.04, 0.4) }}
                 >
-                  <BookingCard booking={booking} />
+                  <BookingCard
+                    booking={booking}
+                    review={reviewByBooking.get(booking.id)}
+                  />
                 </motion.div>
               ))}
             </motion.div>

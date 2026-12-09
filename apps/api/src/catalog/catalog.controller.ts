@@ -1,13 +1,13 @@
 import { Controller, Get, Header, Param, Query, NotFoundException, applyDecorators } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
-import * as crypto from 'crypto';
 import { Public } from '../auth/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReferenceDataCacheService } from '../redis/reference-data-cache.service';
 import { RATE_LIMIT_VENDOR } from '../common/throttle-config';
 import { nowInTimezone } from '../common/validators/timezone';
+import { publicReviewerName } from '../common/reviewer-name';
+import { COMMENT_APPROVED, publicComment } from './review-comment';
 import { qatarStartOfToday, trendingCurrentWhere } from '../common/utils/trending-ended';
 
 /**
@@ -39,6 +39,25 @@ import { qatarStartOfToday, trendingCurrentWhere } from '../common/utils/trendin
 const CACHE_STATIC_LONG = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const CACHE_LIVE_SHORT  = 'public, s-maxage=300,  stale-while-revalidate=3600';
 const CACHE_LISTING     = 'public, s-maxage=120,  stale-while-revalidate=600';
+
+/** How many reviews the listing page gets. */
+const PUBLIC_REVIEWS_SHOWN = 10;
+
+/**
+ * What is read for a public review. The full name is read only to build the
+ * public display name ("Sara M."); it is dropped before the response and
+ * never leaves the API server. commentStatus decides whether the comment may
+ * be shown.
+ */
+const PUBLIC_REVIEW_SELECT = {
+  id: true,
+  rating: true,
+  text: true,
+  commentStatus: true,
+  vendorReply: true,
+  createdAt: true,
+  customer: { select: { fullName: true } },
+} satisfies Prisma.ReviewSelect;
 
 /**
  * Cache headers for public catalog GETs: edge rules for Cloudflare, revalidation
@@ -82,51 +101,10 @@ export function catalogActivitiesOrderBy(featured: boolean): Prisma.ActivityOrde
 @Controller('catalog')
 @Public()
 export class CatalogController {
-  /**
-   * Secret used to HMAC-derive per-(customer, activity) reviewer pseudonyms.
-   * Required non-empty in production (see REQUIRED_IN_PRODUCTION in main.ts).
-   * In dev / test it defaults to empty — the HMAC still works (just with a
-   * zero-byte key), and the threat model only changes if the database is
-   * also compromised (in which case the secret is what stops the attacker
-   * from reconstructing pseudonyms from leaked customerId + activityId
-   * pairs). Empty key in dev keeps the local stack functional without
-   * forcing every contributor to mint a 32-byte secret.
-   */
-  private readonly reviewHashSecret: string;
-
   constructor(
     private prisma: PrismaService,
     private refCache: ReferenceDataCacheService,
-    config: ConfigService,
-  ) {
-    this.reviewHashSecret = (config.get<string>('REVIEW_HASH_SECRET', '') ?? '').trim();
-  }
-
-  /**
-   * Generate a stable, non-reversible reviewer pseudonym for a given
-   * (customerId, activityId) pair. Same customer reviewing two different
-   * activities gets two DIFFERENT pseudonyms — this is the privacy
-   * guarantee: an attacker can't link reviews back to a single customer
-   * across activities.
-   *
-   * Returns `Reviewer #abc123` (6 hex chars = 24 bits of entropy = ~16M
-   * possible values per activity — collision rate on a single activity's
-   * reviews is negligible, and any collision between activities is fine
-   * because it doesn't reveal identity).
-   *
-   * If REVIEW_HASH_SECRET is empty (dev only — main.ts requires it in prod),
-   * HMAC degrades to an unkeyed SHA-256 of the input. Even then the customer
-   * is identified only via the (private) customerId; the public API never
-   * exposes that ID, so the secret is defense-in-depth against DB compromise.
-   */
-  private reviewerPseudonym(customerId: string, activityId: string): string {
-    const code = crypto
-      .createHmac('sha256', this.reviewHashSecret)
-      .update(`${customerId}:${activityId}`)
-      .digest('hex')
-      .slice(0, 6);
-    return `Reviewer #${code}`;
-  }
+  ) {}
 
   // C1: origin-side cache for slow-changing reference data. CDN handles
   // edge caching; this prevents thundering-herd Postgres hits on every CDN
@@ -585,7 +563,7 @@ export class CatalogController {
     // Rating aggregate over ALL reviews (the `reviews` include below is only
     // the latest 10), run alongside the main query. Same rounding as the list
     // endpoint, so the card, the page and the Product structured data agree.
-    const [activity, ratingAgg] = await Promise.all([
+    const [activity, ratingAgg, commented, perStar] = await Promise.all([
       this.prisma.client.activity.findFirst({
         where: { slug, deletedAt: null },
         include: {
@@ -595,20 +573,9 @@ export class CatalogController {
           country: { select: { nameEn: true, nameAr: true, currencyCode: true, defaultTimezone: true, serviceFeeFixed: true } },
           vendor: { select: { businessNameEn: true, businessNameAr: true, slug: true, status: true } },
           reviews: {
-            // customerId pulled so we can derive a per-(customer,activity) HMAC
-            // pseudonym. fullName intentionally NOT selected — the pseudonym
-            // replaces it entirely so the customer's real name never leaves
-            // the API server.
-            select: {
-              id: true,
-              rating: true,
-              text: true,
-              vendorReply: true,
-              createdAt: true,
-              customerId: true,
-            },
+            select: PUBLIC_REVIEW_SELECT,
             orderBy: { createdAt: 'desc' },
-            take: 10,
+            take: PUBLIC_REVIEWS_SHOWN,
           },
           _count: { select: { reviews: true, bookings: true, likes: true } },
         },
@@ -616,6 +583,25 @@ export class CatalogController {
       this.prisma.client.review.aggregate({
         where: { activity: { slug, deletedAt: null } },
         _avg: { rating: true },
+        _count: { _all: true },
+      }),
+      // Reviews with an approved comment keep their place among the ones
+      // shown, however many star-only ratings came after them.
+      this.prisma.client.review.findMany({
+        where: {
+          activity: { slug, deletedAt: null },
+          commentStatus: COMMENT_APPROVED,
+          AND: [{ text: { not: null } }, { NOT: { text: '' } }],
+        },
+        select: PUBLIC_REVIEW_SELECT,
+        orderBy: { createdAt: 'desc' },
+        take: PUBLIC_REVIEWS_SHOWN,
+      }),
+      // How many reviews gave each number of stars, over ALL reviews: the
+      // page's rating bars must not be worked out from the few cards shown.
+      this.prisma.client.review.groupBy({
+        by: ['rating'],
+        where: { activity: { slug, deletedAt: null } },
         _count: { _all: true },
       }),
     ]);
@@ -627,25 +613,40 @@ export class CatalogController {
     const { status: _vs, ...vendorPublic } = activity.vendor;
     const { status: _as, ...rest } = activity;
 
-    // Privacy: replace each review's customer with a per-(customer, activity)
-    // HMAC pseudonym. Same customer reviewing two different activities
-    // produces two DIFFERENT pseudonyms — defeats the previous
-    // `"First L."` truncation pattern that let attackers link the same
-    // customer's reviews across activities. customerId never leaves
-    // this method.
-    const safeReviews = rest.reviews.map((r) => {
-      const { customerId, ...reviewFields } = r;
-      return {
-        ...reviewFields,
-        customer: { displayName: this.reviewerPseudonym(customerId, activity.id) },
-      };
-    });
+    // Privacy: the reviewer is shown as first name + last initial ("Sara M." /
+    // "سارة م."), or null when the account has no usable name (the web shows
+    // "Guest" / "ضيف"). Never the full name, the email or the phone number.
+    // A comment is included only once an admin approved it; the stars always
+    // count (the aggregate above covers every review).
+    // Which reviews are shown: those with an approved comment first, then the
+    // newest others up to the limit, all in newest-first order.
+    const shown = new Map(commented.map((r) => [r.id, r]));
+    for (const r of rest.reviews) {
+      if (shown.size >= PUBLIC_REVIEWS_SHOWN) break;
+      if (!shown.has(r.id)) shown.set(r.id, r);
+    }
+    const newestFirst = [...shown.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+    const safeReviews = newestFirst.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      text: publicComment(r),
+      vendorReply: r.vendorReply,
+      createdAt: r.createdAt,
+      customer: { displayName: publicReviewerName(r.customer?.fullName) },
+    }));
 
     const reviewCount = ratingAgg._count._all;
     const avgRating =
       reviewCount > 0 && ratingAgg._avg.rating != null ? Math.round(ratingAgg._avg.rating * 10) / 10 : null;
 
-    return { ...rest, reviews: safeReviews, vendor: vendorPublic, avgRating, reviewCount };
+    const ratingCounts: Record<'1' | '2' | '3' | '4' | '5', number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+    for (const g of perStar) {
+      const stars = String(Math.min(5, Math.max(1, Math.round(g.rating)))) as keyof typeof ratingCounts;
+      ratingCounts[stars] += g._count._all;
+    }
+
+    return { ...rest, reviews: safeReviews, vendor: vendorPublic, avgRating, reviewCount, ratingCounts };
   }
 
   // ─── Platform Info (public) ────────────────────────────────

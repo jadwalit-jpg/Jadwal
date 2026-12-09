@@ -48,6 +48,14 @@ function siteOrigin(): string {
   }
 }
 
+/**
+ * Customer comments are shown on this page as plain text. iPhone Safari turns
+ * any number that looks like a phone number into a tap-to-call link unless the
+ * page says not to, which would make a number typed in a comment clickable.
+ * Real links (WhatsApp, tel:) are not affected.
+ */
+const NO_PHONE_LINKS: NonNullable<Metadata['formatDetection']> = { telephone: false };
+
 export async function generateMetadata({
   params,
 }: {
@@ -58,6 +66,7 @@ export async function generateMetadata({
 
   const fallback: Metadata = {
     title: 'AL Jadwal',
+    formatDetection: NO_PHONE_LINKS,
     description:
       lang === 'ar'
         ? 'اكتشف واحجز أفضل الأنشطة والتجارب في الخليج'
@@ -101,6 +110,7 @@ export async function generateMetadata({
     title,
     description: description || undefined,
     alternates: localeAlternates(`/activity/${slug}`, lang),
+    formatDetection: NO_PHONE_LINKS,
     openGraph: og,
     twitter,
   };

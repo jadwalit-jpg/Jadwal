@@ -12,7 +12,6 @@ jest.mock('../../src/common/services/upload.service', () => ({
   ALLOWED_MIME: [], MIME_TO_EXT: {}, ALLOWED_EXT: [],
 }));
 
-import { ConfigService } from '@nestjs/config';
 import { CatalogController, catalogActivitiesOrderBy } from '../../src/catalog/catalog.controller';
 import { makePrismaMock } from '../mocks/prisma.mock';
 
@@ -32,8 +31,7 @@ describe('CatalogController.getActivities orderBy', () => {
   function make() {
     const prisma = makePrismaMock();
     const refCache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) } as any;
-    const config = { get: (_k: string, fb?: string) => fb } as unknown as ConfigService;
-    const controller = new CatalogController(prisma as any, refCache, config);
+    const controller = new CatalogController(prisma as any, refCache);
     return { prisma, controller };
   }
   const call = (controller: CatalogController, featured?: string, extra: Partial<{ countryId: string; cityId: string; search: string; bookingType: string }> = {}) =>

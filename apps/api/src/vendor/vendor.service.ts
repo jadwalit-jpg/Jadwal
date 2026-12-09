@@ -15,6 +15,7 @@ import { assertHourlyTimesConsistent } from '../common/validators/hourly-activit
 import { assertUnitConfigConsistent } from '../common/validators/unit-config';
 import { assertMinGuestsConsistent } from '../common/validators/min-guests';
 import { guestTypeFields } from '../bookings/guest-types';
+import { publicComment } from '../catalog/review-comment';
 import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage } from '../bookings/bookings.service';
 import { assignMissingUnits } from '../bookings/assign-missing-units';
@@ -898,7 +899,27 @@ export class VendorService {
       db.review.count({ where: { activity: { vendorId: vendor.id } } }),
     ]);
 
-    return { data: reviews, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const data = reviews.map((review) => VendorService.vendorReviewRow(review));
+
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
+  /**
+   * A review as the vendor may see it: the comment only once an admin approved
+   * it, like the public. The moderation fields (state, who decided)
+   * stay with admin.
+   */
+  private static vendorReviewRow<
+    T extends {
+      text: string | null;
+      commentStatus: string | null;
+      commentModeratedAt: Date | null;
+      commentModeratedById: string | null;
+    },
+  >(review: T) {
+    const { commentStatus, commentModeratedAt: _at, commentModeratedById: _by, ...row } = review;
+    void _at; void _by;
+    return { ...row, text: publicComment({ text: review.text, commentStatus }) };
   }
 
   async replyToReview(userId: string, reviewId: string, reply: string) {
@@ -913,7 +934,8 @@ export class VendorService {
     });
     if (!review) throw new NotFoundException('Review not found');
 
-    return db.review.update({ where: { id: reviewId }, data: { vendorReply: reply } });
+    const updated = await db.review.update({ where: { id: reviewId }, data: { vendorReply: reply } });
+    return VendorService.vendorReviewRow(updated);
   }
 
   // ─── Earnings ─────────────────────────────────────────────
