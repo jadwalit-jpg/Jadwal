@@ -26,6 +26,7 @@ describe('isClarityAllowedPath — routes Clarity must NEVER record', () => {
     ['account', '/account'],
     ['account nested', '/account/settings'],
     ['notifications', '/notifications'],
+    ['review page', '/review/JDWL-ABC123'],
     ['login', '/login'],
     ['register', '/register'],
     ['vendor register', '/register/vendor'],

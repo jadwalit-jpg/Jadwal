@@ -196,6 +196,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
       'DELETE:/admin/settings/trending/:id': 'DELETE_TRENDING',
       // Reviews
       'DELETE:/admin/reviews/:id': 'DELETE_REVIEW',
+      'PATCH:/admin/reviews/:id/comment': 'MODERATE_REVIEW_COMMENT',
       // Payouts
       'POST:/admin/payouts/mark-paid': 'MARK_PAYOUT_PAID',
       'POST:/admin/payouts/mark-unpaid': 'REVERT_PAYOUT_TO_UNPAID',

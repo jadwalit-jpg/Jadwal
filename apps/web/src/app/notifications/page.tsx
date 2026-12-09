@@ -21,6 +21,7 @@ import { useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/auth-context';
 import api from '@/lib/api';
 import { isSafeRelativePath } from '@/lib/utils';
+import { inAppReviewLink } from '@/lib/review-link';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import { Skeleton } from '@/components/ui';
@@ -230,7 +231,8 @@ export default function NotificationsPage() {
     // `data:`, absolute URLs, or backslash-escaped values. Mirrors the
     // sanitizeCallbackUrl() check the login redirect uses.
     if (notif.link && isSafeRelativePath(notif.link)) {
-      router.push(notif.link);
+      // A review link's token goes to the tab's storage, not into the address.
+      router.push(inAppReviewLink(notif.link));
     }
   }, [markReadMutation, router]);
 

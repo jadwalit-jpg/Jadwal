@@ -26,6 +26,7 @@ import { RequestUser } from '../auth/interfaces/request-user.interface';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PaginationDto } from './dto/query-params.dto';
+import { AdminReviewsQueryDto, ModerateReviewCommentDto } from './dto/review-moderation.dto';
 import { EmailSuppressionsQueryDto } from './dto/email-suppressions-query.dto';
 import { ExportPaginationDto } from '../common/dto/pagination.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
@@ -577,8 +578,19 @@ export class AdminController {
 
   // ─── Reviews Moderation ─────────────────────────────────────
   @Get('reviews')
-  getReviews(@Query() query: PaginationDto) {
+  getReviews(@Query() query: AdminReviewsQueryDto) {
     return this.adminService.getReviews(query);
+  }
+
+  /** Approve or hide a review's comment (the stars count either way). */
+  @Patch('reviews/:id/comment')
+  @Throttle(RATE_LIMIT_WRITE)
+  moderateReviewComment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModerateReviewCommentDto,
+    @CurrentUser() admin: RequestUser,
+  ) {
+    return this.adminService.moderateReviewComment(id, dto.action, admin.id);
   }
 
   @Delete('reviews/:id')

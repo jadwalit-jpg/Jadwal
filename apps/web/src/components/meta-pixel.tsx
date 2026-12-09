@@ -32,6 +32,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCookieConsent } from '@/context/cookie-consent';
 import { onIdle, type IdleDisposer } from '@/lib/defer-idle';
 import { FB_PIXEL_ID } from '@/lib/fb-pixel';
+import { addressHasReviewToken } from '@/lib/review-link';
 
 function loadPixel(id: string): IdleDisposer {
   if (window.fbq) return () => false;
@@ -101,6 +102,12 @@ export default function MetaPixel() {
   // Fire PageView on first load + every subsequent client-side navigation.
   useEffect(() => {
     if (!allowed || !FB_PIXEL_ID || !isTrackablePath(pathname)) return;
+    // Not while a review link still carries its signed token (see GoogleTag):
+    // the review page removes it at once and this runs again without it.
+    // Checked on the address AND on the router's copy of it: the page cleans
+    // the address first and the router follows a moment later, and a page
+    // view between the two would be counted again when the router catches up.
+    if (addressHasReviewToken(pathname, window.location.search) || addressHasReviewToken(pathname, searchParams?.toString())) return;
     window.fbq?.('track', 'PageView');
   }, [allowed, pathname, searchParams]);
 

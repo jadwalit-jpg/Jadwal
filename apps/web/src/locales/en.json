@@ -166,7 +166,9 @@
     },
     "minGuestsNote": "Minimum {{count}} guests",
     "perPersonNight": "/ person · night",
-    "minimumShort": "minimum"
+    "minimumShort": "minimum",
+    "reviewGuest": "Guest",
+    "showMoreReviews": "Show more reviews"
   },
   "booking": {
     "myBookings": "My Bookings",
@@ -335,7 +337,35 @@
     "customersOnly": "Only customers can rate an activity.",
     "googleLine": "Enjoyed it? A Google review helps other families find us.",
     "googleLink": "Review us on Google",
-    "viewListing": "View the activity"
+    "viewListing": "View the activity",
+    "commentLabel": "Add a comment (optional)",
+    "commentPlaceholder": "What did you like? What could be better?",
+    "commentHint": "Your stars count straight away. Your comment appears after our team has checked it.",
+    "commentCounter": "{{used}} / {{max}}",
+    "thanksCommentPending": "Your comment will appear after our team has checked it.",
+    "linkInvalid": "This review link is not valid. Sign in to rate your booking.",
+    "linkExpired": "This review link has expired. Sign in to rate your booking.",
+    "signIn": "Sign in",
+    "rateYourTrip": "Rate your trip",
+    "youRated_one": "You rated it {{count}} star",
+    "youRated_other": "You rated it {{count}} stars"
+  },
+  "adminReviews": {
+    "filterAll": "All reviews",
+    "filterPending": "Pending comments",
+    "approve": "Approve",
+    "hide": "Hide",
+    "statusPending": "Pending",
+    "statusApproved": "Approved",
+    "statusHidden": "Hidden",
+    "flagLink": "Link",
+    "flagEmail": "Email",
+    "flagPhone": "Phone number",
+    "flagged": "Check before approving",
+    "noPending": "No comments are waiting.",
+    "approved": "Comment approved. It now shows on the listing.",
+    "hidden": "Comment hidden. The stars still count.",
+    "actionFailed": "Could not update the comment"
   },
   "likes": {
     "title": "Liked Activities",
@@ -950,6 +980,13 @@
     "COMMON": {
       "BAD_REQUEST": "Invalid request",
       "SERVER_ERROR": "Something went wrong. Please try again."
+    },
+    "REVIEW": {
+      "LINK_INVALID": "This review link is not valid. Sign in to rate your booking.",
+      "LINK_EXPIRED": "This review link has expired. Sign in to rate your booking.",
+      "ALREADY_REVIEWED": "You have already rated this activity.",
+      "NOT_RATEABLE": "This booking cannot be rated.",
+      "COMMENT_TOO_LONG": "A comment can be up to 500 characters."
     }
   }
 }

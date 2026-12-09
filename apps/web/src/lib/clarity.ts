@@ -40,13 +40,14 @@ export const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID ?? 'y4xknit
  * - /payment             gateway return path, carries transaction identifiers
  * - /profile, /bookings, /account, /notifications, /likes
  *                        a signed-in customer's own personal data
+ * - /review              one customer's booking; its link can carry a signed token
  * - auth routes          credentials, reset tokens in the URL
  */
 const BLOCKED = [
   /^\/(admin|vendor)(\/|$)/,
   /^\/activity\/[^/]+\/book(\/|$)/,
   /^\/payment(\/|$)/,
-  /^\/(profile|bookings|likes|account|notifications)(\/|$)/,
+  /^\/(profile|bookings|likes|account|notifications|review)(\/|$)/,
   /^\/(login|register|forgot-password|reset-password|verify-email)(\/|$)/,
 ];
 

@@ -176,7 +176,7 @@ const titles = (res: { data: Array<{ titleEn: string }> }) => res.data.map((e) =
 const pad2 = (n: number) => String(n).padStart(2, '0');
 function makeCatalog() {
   const refCache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) };
-  return new CatalogController({ client: ctx.prisma } as any, refCache as any, { get: () => '' } as any);
+  return new CatalogController({ client: ctx.prisma } as any, refCache as any);
 }
 
 describe('AdminService trending events — paging, order, search, ended rule', () => {

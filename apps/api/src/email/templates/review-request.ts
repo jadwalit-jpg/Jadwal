@@ -3,9 +3,10 @@ import type { EmailLanguage } from '../../common/utils/locale';
 import { GOOGLE_REVIEW_URL } from '../../common/google-review';
 
 /**
- * Review ask: "How was <activity>? Rate your experience." Sent the morning
- * after the activity ends and, as a reminder, three days later. The button
- * opens the review form for that booking (/review/<ref>, Arabic under /ar).
+ * Review ask: "How was <activity>? Rate your experience." Sent about three
+ * hours after the activity ends and, as a reminder, three days later. The
+ * button opens the review form for that booking (/review/<ref>, Arabic under
+ * /ar); with the booking's signed token (?t=) it opens without sign-in.
  */
 export interface ReviewRequestData {
   customerName: string;
@@ -16,6 +17,8 @@ export interface ReviewRequestData {
   bookingRef: string;
   /** True for the second ask. */
   reminder?: boolean;
+  /** Signed token for this one booking: the link then needs no sign-in. */
+  reviewToken?: string;
 }
 
 const STRINGS: Record<
@@ -86,7 +89,8 @@ export function reviewRequestTemplate(data: ReviewRequestData, locale: EmailLang
   const activity = escapeHtml(rawTitle);
   const date = formatEndDate(data.endDate, locale);
   const ref = escapeHtml(data.bookingRef);
-  const reviewUrl = `{{APP_URL}}${locale === 'AR' ? '/ar' : ''}/review/${encodeURIComponent(data.bookingRef)}`;
+  const tokenQuery = data.reviewToken ? `?t=${encodeURIComponent(data.reviewToken)}` : '';
+  const reviewUrl = `{{APP_URL}}${locale === 'AR' ? '/ar' : ''}/review/${encodeURIComponent(data.bookingRef)}${tokenQuery}`;
   const heading = data.reminder ? t.reminderHeading : t.heading;
   const body = data.reminder ? t.reminderBody(activity) : t.body(activity, escapeHtml(date));
 
