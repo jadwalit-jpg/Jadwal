@@ -114,19 +114,31 @@ describe('seo-landings config integrity', () => {
       const ar = landingCopy(dhow, 'ar');
       // The H1 is the navbar / footer link label.
       expect(en.h1).toBe('Dhow Cruise in Doha');
-      expect(ar.h1).toBe('رحلات الداو في الدوحة');
+      expect(ar.h1).toBe('رحلات السنبوك في الدوحة');
       expect(en.metaTitle).toBe('Dhow Cruise Doha | Private Dhow from QAR 2,000');
       // The dormant template: "Explore <keyword> in Qatar…" / "Book <keyword> in Qatar…".
       expect(en.intro).not.toContain('Explore Dhow Cruise Doha');
       expect(en.metaDescription).not.toContain('Book Dhow Cruise Doha in Qatar');
-      expect(ar.intro).not.toContain('استكشف رحلة داو في الدوحة في قطر');
-      expect(ar.metaDescription).not.toContain('احجز رحلة داو في الدوحة في قطر');
+      expect(ar.intro).not.toContain('استكشف رحلة سنبوك في الدوحة في قطر');
+      expect(ar.metaDescription).not.toContain('احجز رحلة سنبوك في الدوحة في قطر');
       for (const c of [en, ar]) {
         expect(c.metaTitle.length).toBeLessThanOrEqual(60);
         expect(c.metaDescription.length).toBeGreaterThanOrEqual(80);
         expect(c.metaDescription.length).toBeLessThanOrEqual(160);
       }
       for (const text of [ar.intro, ar.metaTitle, ar.metaDescription]) expect(text).toMatch(ARABIC);
+    });
+
+    test('Arabic calls the boat السنبوك everywhere; English and the address stay as they were', () => {
+      const ar = landingCopy(dhow, 'ar');
+      const all = [ar.h1, ar.intro, ar.metaTitle, ar.metaDescription, ...(dhow.faq?.ar ?? []).flatMap((f) => [f.q, f.a])];
+      expect(all).toHaveLength(14);
+      for (const text of all) expect(text).not.toMatch(/داو|محمل|مركب/);
+      for (const text of [ar.h1, ar.intro, ar.metaTitle, ar.metaDescription]) expect(text).toContain('سنبوك');
+      expect(ar.metaTitle).toBe('رحلة سنبوك في الدوحة — سنبوك خاص من 2,000 ريال');
+      expect(dhow.keywordAr).toBe('رحلة سنبوك في الدوحة');
+      expect(landingCopy(dhow, 'en').h1).toBe('Dhow Cruise in Doha');
+      expect(dhow.slug).toBe('dhow-cruise-doha');
     });
 
     test('FAQ: five questions in each language, no [ ] placeholders', () => {

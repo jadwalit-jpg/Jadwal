@@ -319,6 +319,8 @@ export const SEO_LANDINGS: SeoLanding[] = [
     cluster: 'water',
     // Launched Dec 2026: "dhow cruise doha" gets about 590 searches a month.
     // The H1 is also the link label in the navbar menu and the footer.
+    // In Arabic the boat is called السنبوك (as the listing itself does), in the
+    // label and in every sentence; the English says dhow.
     // Every number is the private dhow listing's
     // (/activity/traditional-dhow-renting), checked against the live catalog on
     // 9 Dec 2026: QAR 2,000 per dhow for 4 hours, up to 35 guests per dhow, BBQ
@@ -332,7 +334,7 @@ export const SEO_LANDINGS: SeoLanding[] = [
     priority: 0.6,
     related: ['doha-boat-tour'],
     keyword: 'Dhow Cruise Doha',
-    keywordAr: 'رحلة داو في الدوحة',
+    keywordAr: 'رحلة سنبوك في الدوحة',
     copy: {
       en: {
         h1: 'Dhow Cruise in Doha',
@@ -343,12 +345,12 @@ export const SEO_LANDINGS: SeoLanding[] = [
           'Book a private dhow cruise in Doha: a traditional dhow from Old Doha Port for 4 hours, up to 35 guests, QAR 2,000 per boat. Add a BBQ for QAR 100 a person.',
       },
       ar: {
-        h1: 'رحلات الداو في الدوحة',
+        h1: 'رحلات السنبوك في الدوحة',
         intro:
-          'استأجر مركب داو تقليدياً كاملاً من ميناء الدوحة القديم لمدة 4 ساعات: 2,000 ريال لما يصل إلى 35 ضيفاً، مع إمكانية إضافة شواء بـ100 ريال للشخص. مناسب للجمعات العائلية وطلعات الشركات والمناسبات. احجز أونلاين عبر AL Jadwal.',
-        metaTitle: 'رحلة داو في الدوحة — داو خاص من 2,000 ريال',
+          'استأجر سنبوكاً تقليدياً كاملاً من ميناء الدوحة القديم لمدة 4 ساعات: 2,000 ريال لما يصل إلى 35 ضيفاً، مع إمكانية إضافة شواء بـ100 ريال للشخص. مناسب للجمعات العائلية وطلعات الشركات والمناسبات. احجز أونلاين عبر AL Jadwal.',
+        metaTitle: 'رحلة سنبوك في الدوحة — سنبوك خاص من 2,000 ريال',
         metaDescription:
-          'احجز رحلة داو خاصة في الدوحة: مركب داو تقليدي من ميناء الدوحة القديم لمدة 4 ساعات، حتى 35 ضيفاً، بـ2,000 ريال للمركب، مع إمكانية إضافة شواء بـ100 ريال للشخص.',
+          'احجز رحلة سنبوك خاصة في الدوحة: سنبوك تقليدي من ميناء الدوحة القديم لمدة 4 ساعات، حتى 35 ضيفاً، بـ2,000 ريال للسنبوك، مع إمكانية إضافة شواء بـ100 ريال للشخص.',
       },
     },
     // The answers name the private dhow where a fact is its own (whole boat,
@@ -378,12 +380,12 @@ export const SEO_LANDINGS: SeoLanding[] = [
       ],
       ar: [
         {
-          q: 'كم تكلفة رحلة الداو في الدوحة؟',
-          a: '2,000 ريال لمركب داو خاص لمدة 4 ساعات، حتى 35 ضيفاً.',
+          q: 'كم تكلفة رحلة السنبوك في الدوحة؟',
+          a: '2,000 ريال لسنبوك خاص لمدة 4 ساعات، حتى 35 ضيفاً.',
         },
         {
-          q: 'هل الداو خاص؟',
-          a: 'نعم. الداو الخاص تستأجره كاملاً، فلا يكون على متنه إلا مجموعتك.',
+          q: 'هل السنبوك خاص؟',
+          a: 'نعم. السنبوك الخاص تستأجره كاملاً، فلا يكون على متنه إلا مجموعتك.',
         },
         {
           q: 'من أين تنطلق الرحلة؟',
@@ -391,11 +393,11 @@ export const SEO_LANDINGS: SeoLanding[] = [
         },
         {
           q: 'هل يمكن إضافة أكل؟',
-          a: 'نعم. في الداو الخاص يمكن إضافة شواء بـ100 ريال للشخص عند الحجز.',
+          a: 'نعم. في السنبوك الخاص يمكن إضافة شواء بـ100 ريال للشخص عند الحجز.',
         },
         {
           q: 'هل يمكن إلغاء الحجز؟',
-          a: 'حجوزات الداو غير قابلة للاسترداد بعد الدفع، فتأكد من التاريخ قبل الحجز. ولأي استفسار آخر راسلنا على واتساب.',
+          a: 'حجوزات السنبوك غير قابلة للاسترداد بعد الدفع، فتأكد من التاريخ قبل الحجز. ولأي استفسار آخر راسلنا على واتساب.',
         },
       ],
     },

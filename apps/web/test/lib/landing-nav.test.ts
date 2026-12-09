@@ -31,7 +31,7 @@ describe('landingNavItems', () => {
     expect(items[boat].h1.en).toBe('Boat Tours in Doha');
     expect(items[boat + 1]).toEqual({
       slug: 'dhow-cruise-doha',
-      h1: { en: 'Dhow Cruise in Doha', ar: 'رحلات الداو في الدوحة' },
+      h1: { en: 'Dhow Cruise in Doha', ar: 'رحلات السنبوك في الدوحة' },
     });
   });
 

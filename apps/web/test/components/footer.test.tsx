@@ -111,15 +111,15 @@ describe('<Footer />', () => {
         expect(screen.getByRole('link', { name: 'Dhow Cruise in Doha' })).toHaveAttribute('href', '/dhow-cruise-doha');
       });
 
-      it('Arabic: links "رحلات الداو في الدوحة" to /ar/dhow-cruise-doha, right after the boat tours link', () => {
+      it('Arabic: links "رحلات السنبوك في الدوحة" to /ar/dhow-cruise-doha, right after the boat tours link', () => {
         mockLang = 'ar';
         navigation.pathname = '/ar/dhow-cruise-doha';
         render(wrap(<Footer />, landingNavItems()));
         const links = linksIn(explore());
         const boat = links.findIndex(([, href]) => href === '/ar/doha-boat-tour');
         expect(links[boat]).toEqual(['جولات القوارب في الدوحة', '/ar/doha-boat-tour']);
-        expect(links[boat + 1]).toEqual(['رحلات الداو في الدوحة', '/ar/dhow-cruise-doha']);
-        expect(screen.getByRole('link', { name: 'رحلات الداو في الدوحة' })).toHaveAttribute('href', '/ar/dhow-cruise-doha');
+        expect(links[boat + 1]).toEqual(['رحلات السنبوك في الدوحة', '/ar/dhow-cruise-doha']);
+        expect(screen.getByRole('link', { name: 'رحلات السنبوك في الدوحة' })).toHaveAttribute('href', '/ar/dhow-cruise-doha');
       });
     });
   });
