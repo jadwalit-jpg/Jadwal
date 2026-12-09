@@ -322,7 +322,8 @@ export const SEO_LANDINGS: SeoLanding[] = [
     // Every number is the private dhow listing's
     // (/activity/traditional-dhow-renting), checked against the live catalog on
     // 9 Dec 2026: QAR 2,000 per dhow for 4 hours, up to 35 guests per dhow, BBQ
-    // QAR 100 per person, Old Doha Port (Mina District), non-refundable.
+    // QAR 100 per person, Old Doha Port, non-refundable. The district is not
+    // named: the catalog has it only inside the private dhow's address.
     // Seasonal listings (the Katara fireworks cruise, 14 to 17 Dec) show in the
     // grid while they are live. The copy does not quote them, so the page still
     // reads right when only the private dhow is listed.
@@ -344,10 +345,10 @@ export const SEO_LANDINGS: SeoLanding[] = [
       ar: {
         h1: 'رحلات الداو في الدوحة',
         intro:
-          'استأجر مركب داو تقليدياً كاملاً من ميناء الدوحة القديم لمدة 4 ساعات: 2,000 ريال حتى 35 ضيفاً، مع إمكانية إضافة شواء بـ100 ريال للشخص. مناسب للجمعات العائلية وطلعات الشركات والمناسبات. احجز أونلاين عبر AL Jadwal.',
+          'استأجر مركب داو تقليدياً كاملاً من ميناء الدوحة القديم لمدة 4 ساعات: 2,000 ريال لما يصل إلى 35 ضيفاً، مع إمكانية إضافة شواء بـ100 ريال للشخص. مناسب للجمعات العائلية وطلعات الشركات والمناسبات. احجز أونلاين عبر AL Jadwal.',
         metaTitle: 'رحلة داو في الدوحة — داو خاص من 2,000 ريال',
         metaDescription:
-          'احجز رحلة داو خاصة في الدوحة: مركب داو تقليدي من ميناء الدوحة القديم لمدة 4 ساعات حتى 35 ضيفاً بـ2,000 ريال للمركب، مع إمكانية إضافة شواء بـ100 ريال للشخص.',
+          'احجز رحلة داو خاصة في الدوحة: مركب داو تقليدي من ميناء الدوحة القديم لمدة 4 ساعات، حتى 35 ضيفاً، بـ2,000 ريال للمركب، مع إمكانية إضافة شواء بـ100 ريال للشخص.',
       },
     },
     // The answers name the private dhow where a fact is its own (whole boat,
@@ -360,11 +361,11 @@ export const SEO_LANDINGS: SeoLanding[] = [
         },
         {
           q: 'Is the dhow private?',
-          a: 'Yes. With the private dhow rental you rent the whole dhow, so only your group is on board.',
+          a: 'Yes. The private dhow is rented as a whole boat, so only your group is on board.',
         },
         {
           q: 'Where does it leave from?',
-          a: 'Old Doha Port, in the Mina District.',
+          a: 'Old Doha Port.',
         },
         {
           q: 'Can we add food?',
@@ -382,11 +383,11 @@ export const SEO_LANDINGS: SeoLanding[] = [
         },
         {
           q: 'هل الداو خاص؟',
-          a: 'نعم. عند تأجير الداو الخاص تستأجر المركب كاملاً، فلا يكون على متنه إلا مجموعتك.',
+          a: 'نعم. الداو الخاص تستأجره كاملاً، فلا يكون على متنه إلا مجموعتك.',
         },
         {
           q: 'من أين تنطلق الرحلة؟',
-          a: 'من ميناء الدوحة القديم في منطقة الميناء.',
+          a: 'من ميناء الدوحة القديم.',
         },
         {
           q: 'هل يمكن إضافة أكل؟',
