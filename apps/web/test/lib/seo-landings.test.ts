@@ -99,6 +99,81 @@ describe('seo-landings config integrity', () => {
     }
   });
 
+  describe('dhow-cruise-doha (launched Dec 2026)', () => {
+    const dhow = SEO_LANDINGS.find((l) => l.slug === 'dhow-cruise-doha')!;
+    const ARABIC = /[\u0600-\u06FF]/;
+
+    test('is launched, so the page is indexable and listed', () => {
+      expect(dhow.launched).toBe(true);
+      expect(launchedLandings().map((l) => l.slug)).toContain('dhow-cruise-doha');
+      expect(dhow.filter).toEqual({ search: 'dhow' });
+    });
+
+    test('has its own EN + AR copy, not the dormant template', () => {
+      const en = landingCopy(dhow, 'en');
+      const ar = landingCopy(dhow, 'ar');
+      // The H1 is the navbar / footer link label.
+      expect(en.h1).toBe('Dhow Cruise in Doha');
+      expect(ar.h1).toBe('رحلات السنبوك في الدوحة');
+      expect(en.metaTitle).toBe('Dhow Cruise Doha | Private Dhow from QAR 2,000');
+      // The dormant template: "Explore <keyword> in Qatar…" / "Book <keyword> in Qatar…".
+      expect(en.intro).not.toContain('Explore Dhow Cruise Doha');
+      expect(en.metaDescription).not.toContain('Book Dhow Cruise Doha in Qatar');
+      expect(ar.intro).not.toContain('استكشف رحلة سنبوك في الدوحة في قطر');
+      expect(ar.metaDescription).not.toContain('احجز رحلة سنبوك في الدوحة في قطر');
+      for (const c of [en, ar]) {
+        expect(c.metaTitle.length).toBeLessThanOrEqual(60);
+        expect(c.metaDescription.length).toBeGreaterThanOrEqual(80);
+        expect(c.metaDescription.length).toBeLessThanOrEqual(160);
+      }
+      for (const text of [ar.intro, ar.metaTitle, ar.metaDescription]) expect(text).toMatch(ARABIC);
+    });
+
+    test('Arabic calls the boat السنبوك everywhere; English and the address stay as they were', () => {
+      const ar = landingCopy(dhow, 'ar');
+      const all = [ar.h1, ar.intro, ar.metaTitle, ar.metaDescription, ...(dhow.faq?.ar ?? []).flatMap((f) => [f.q, f.a])];
+      expect(all).toHaveLength(14);
+      for (const text of all) expect(text).not.toMatch(/داو|محمل|مركب/);
+      for (const text of [ar.h1, ar.intro, ar.metaTitle, ar.metaDescription]) expect(text).toContain('سنبوك');
+      expect(ar.metaTitle).toBe('رحلة سنبوك في الدوحة — سنبوك خاص من 2,000 ريال');
+      expect(dhow.keywordAr).toBe('رحلة سنبوك في الدوحة');
+      expect(landingCopy(dhow, 'en').h1).toBe('Dhow Cruise in Doha');
+      expect(dhow.slug).toBe('dhow-cruise-doha');
+    });
+
+    test('FAQ: five questions in each language, no [ ] placeholders', () => {
+      // A bracket placeholder would switch off the FAQPage structured data.
+      const en = dhow.faq?.en ?? [];
+      const ar = dhow.faq?.ar ?? [];
+      expect(en).toHaveLength(5);
+      expect(ar).toHaveLength(5);
+      for (const { q, a } of [...en, ...ar]) {
+        expect(q).not.toMatch(/\[[^\]]*\]/);
+        expect(a).not.toMatch(/\[[^\]]*\]/);
+      }
+      for (const { q, a } of ar) {
+        expect(q).toMatch(ARABIC);
+        expect(a).toMatch(ARABIC);
+      }
+    });
+
+    test('no text depends on the seasonal Katara fireworks listing (14 to 17 Dec only)', () => {
+      // That listing is turned off after 17 Dec. Its dates and its prices
+      // (QAR 70 adults, QAR 40 kids) must not be in the meta tags, and the page
+      // text must read the same once only the private dhow is listed.
+      const all = (['en', 'ar'] as const).flatMap((lang) => {
+        const c = landingCopy(dhow, lang);
+        return [c.h1, c.intro, c.metaTitle, c.metaDescription, ...(dhow.faq?.[lang] ?? []).flatMap((f) => [f.q, f.a])];
+      });
+      expect(all).toHaveLength(28);
+      for (const text of all) {
+        expect(text).not.toMatch(/firework|katara|december|\bdec\b/i);
+        expect(text).not.toMatch(/كتارا|ألعاب|نارية|ديسمبر/);
+        expect(text).not.toMatch(/(^|\D)(14|17|70|40)(\D|$)/);
+      }
+    });
+  });
+
   test('landingCopy always returns non-empty strings (override or templated)', () => {
     for (const l of SEO_LANDINGS) {
       for (const lang of ['en', 'ar'] as const) {
