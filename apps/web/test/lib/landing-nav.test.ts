@@ -24,6 +24,17 @@ describe('landingNavItems', () => {
     );
   });
 
+  it('Dhow Cruise in Doha comes right after Boat Tours in Doha, with its EN and AR labels', () => {
+    const items = landingNavItems();
+    const boat = items.findIndex((i) => i.slug === 'doha-boat-tour');
+    expect(boat).toBeGreaterThanOrEqual(0);
+    expect(items[boat].h1.en).toBe('Boat Tours in Doha');
+    expect(items[boat + 1]).toEqual({
+      slug: 'dhow-cruise-doha',
+      h1: { en: 'Dhow Cruise in Doha', ar: 'رحلات الداو في الدوحة' },
+    });
+  });
+
   it('never links a dormant (noindex) landing page', () => {
     const dormant = SEO_LANDINGS.filter((l) => !l.launched).map((l) => l.slug);
     expect(dormant.length).toBeGreaterThan(0);

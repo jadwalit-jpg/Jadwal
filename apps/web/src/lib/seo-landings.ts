@@ -314,11 +314,95 @@ export const SEO_LANDINGS: SeoLanding[] = [
       },
     },
   },
+  {
+    slug: 'dhow-cruise-doha',
+    cluster: 'water',
+    // Launched Dec 2026: "dhow cruise doha" gets about 590 searches a month.
+    // The H1 is also the link label in the navbar menu and the footer.
+    // Every number is the private dhow listing's
+    // (/activity/traditional-dhow-renting), checked against the live catalog on
+    // 9 Dec 2026: QAR 2,000 per dhow for 4 hours, up to 35 guests per dhow, BBQ
+    // QAR 100 per person, Old Doha Port (Mina District), non-refundable.
+    // Seasonal listings (the Katara fireworks cruise, 14 to 17 Dec) show in the
+    // grid while they are live. The copy does not quote them, so the page still
+    // reads right when only the private dhow is listed.
+    filter: { search: 'dhow' },
+    launched: true,
+    priority: 0.6,
+    related: ['doha-boat-tour'],
+    keyword: 'Dhow Cruise Doha',
+    keywordAr: 'رحلة داو في الدوحة',
+    copy: {
+      en: {
+        h1: 'Dhow Cruise in Doha',
+        intro:
+          'Rent a whole traditional dhow from Old Doha Port for 4 hours: QAR 2,000 for up to 35 guests, with an optional BBQ at QAR 100 per person. It suits family gatherings, company outings and celebrations. Book online on AL Jadwal.',
+        metaTitle: 'Dhow Cruise Doha | Private Dhow from QAR 2,000',
+        metaDescription:
+          'Book a private dhow cruise in Doha: a traditional dhow from Old Doha Port for 4 hours, up to 35 guests, QAR 2,000 per boat. Add a BBQ for QAR 100 a person.',
+      },
+      ar: {
+        h1: 'رحلات الداو في الدوحة',
+        intro:
+          'استأجر مركب داو تقليدياً كاملاً من ميناء الدوحة القديم لمدة 4 ساعات: 2,000 ريال حتى 35 ضيفاً، مع إمكانية إضافة شواء بـ100 ريال للشخص. مناسب للجمعات العائلية وطلعات الشركات والمناسبات. احجز أونلاين عبر AL Jadwal.',
+        metaTitle: 'رحلة داو في الدوحة — داو خاص من 2,000 ريال',
+        metaDescription:
+          'احجز رحلة داو خاصة في الدوحة: مركب داو تقليدي من ميناء الدوحة القديم لمدة 4 ساعات حتى 35 ضيفاً بـ2,000 ريال للمركب، مع إمكانية إضافة شواء بـ100 ريال للشخص.',
+      },
+    },
+    // The answers name the private dhow where a fact is its own (whole boat,
+    // BBQ), so they stay true while a shared seasonal cruise is also listed.
+    faq: {
+      en: [
+        {
+          q: 'How much is a dhow cruise in Doha?',
+          a: 'QAR 2,000 for a private dhow for 4 hours, for up to 35 guests.',
+        },
+        {
+          q: 'Is the dhow private?',
+          a: 'Yes. With the private dhow rental you rent the whole dhow, so only your group is on board.',
+        },
+        {
+          q: 'Where does it leave from?',
+          a: 'Old Doha Port, in the Mina District.',
+        },
+        {
+          q: 'Can we add food?',
+          a: 'Yes. On the private dhow, a BBQ can be added for QAR 100 per person when you book.',
+        },
+        {
+          q: 'Can I cancel?',
+          a: 'Dhow bookings are non-refundable once paid, so check your date before you book. For anything else, message us on WhatsApp.',
+        },
+      ],
+      ar: [
+        {
+          q: 'كم تكلفة رحلة الداو في الدوحة؟',
+          a: '2,000 ريال لمركب داو خاص لمدة 4 ساعات، حتى 35 ضيفاً.',
+        },
+        {
+          q: 'هل الداو خاص؟',
+          a: 'نعم. عند تأجير الداو الخاص تستأجر المركب كاملاً، فلا يكون على متنه إلا مجموعتك.',
+        },
+        {
+          q: 'من أين تنطلق الرحلة؟',
+          a: 'من ميناء الدوحة القديم في منطقة الميناء.',
+        },
+        {
+          q: 'هل يمكن إضافة أكل؟',
+          a: 'نعم. في الداو الخاص يمكن إضافة شواء بـ100 ريال للشخص عند الحجز.',
+        },
+        {
+          q: 'هل يمكن إلغاء الحجز؟',
+          a: 'حجوزات الداو غير قابلة للاسترداد بعد الدفع، فتأكد من التاريخ قبل الحجز. ولأي استفسار آخر راسلنا على واتساب.',
+        },
+      ],
+    },
+  },
 
   // ───────────── DORMANT (built but noindex + not in sitemap) — flip `launched` when inventory grows ─────────────
   { slug: 'yacht-cruise-doha', cluster: 'water', filter: { search: 'yacht' }, launched: false, priority: 0.6, related: ['yacht-rental-qatar'], keyword: 'Yacht Cruise Doha', keywordAr: 'رحلة يخت في الدوحة' },
   { slug: 'private-yacht-doha', cluster: 'water', filter: { search: 'yacht' }, launched: false, priority: 0.6, related: ['yacht-rental-qatar'], keyword: 'Private Yacht Doha', keywordAr: 'يخت خاص في الدوحة' },
-  { slug: 'dhow-cruise-doha', cluster: 'water', filter: { search: 'dhow' }, launched: false, priority: 0.6, related: ['doha-boat-tour'], keyword: 'Dhow Cruise Doha', keywordAr: 'رحلة داو في الدوحة' },
   { slug: 'the-pearl-boat-tour', cluster: 'water', filter: { search: 'boat' }, launched: false, priority: 0.6, related: ['doha-boat-tour'], keyword: 'The Pearl Boat Tour', keywordAr: 'جولة قارب في اللؤلؤة' },
   { slug: 'jet-ski-qatar', cluster: 'water', filter: { search: 'jet' }, launched: false, priority: 0.6, related: ['water-activities-qatar'], keyword: 'Jet Ski Qatar', keywordAr: 'جت سكي في قطر' },
   { slug: 'watersports-doha', cluster: 'water', filter: { search: 'water sport' }, launched: false, priority: 0.6, related: ['water-activities-qatar'], keyword: 'Watersports Doha', keywordAr: 'الرياضات المائية في الدوحة' },

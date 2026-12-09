@@ -17,6 +17,7 @@ jest.mock('@/lib/api', () => ({
 
 import Footer from '@/components/footer';
 import { LandingNavProvider, type LandingNavItem } from '@/context/landing-nav-context';
+import { landingNavItems } from '@/lib/landing-nav';
 import { __mock as navigation } from '../__mocks__/next-navigation';
 
 const LANDINGS: LandingNavItem[] = [
@@ -97,6 +98,29 @@ describe('<Footer />', () => {
         ['footer.featured', '/ar#featured'],
         ['footer.trending', '/ar#trending'],
       ]);
+    });
+
+    // The real list the root layout hands to the footer (lib/landing-nav.ts).
+    describe('with the launched landing pages from the registry', () => {
+      it('links "Dhow Cruise in Doha" to /dhow-cruise-doha, right after "Boat Tours in Doha"', () => {
+        render(wrap(<Footer />, landingNavItems()));
+        const links = linksIn(explore());
+        const boat = links.findIndex(([, href]) => href === '/doha-boat-tour');
+        expect(links[boat]).toEqual(['Boat Tours in Doha', '/doha-boat-tour']);
+        expect(links[boat + 1]).toEqual(['Dhow Cruise in Doha', '/dhow-cruise-doha']);
+        expect(screen.getByRole('link', { name: 'Dhow Cruise in Doha' })).toHaveAttribute('href', '/dhow-cruise-doha');
+      });
+
+      it('Arabic: links "رحلات الداو في الدوحة" to /ar/dhow-cruise-doha, right after the boat tours link', () => {
+        mockLang = 'ar';
+        navigation.pathname = '/ar/dhow-cruise-doha';
+        render(wrap(<Footer />, landingNavItems()));
+        const links = linksIn(explore());
+        const boat = links.findIndex(([, href]) => href === '/ar/doha-boat-tour');
+        expect(links[boat]).toEqual(['جولات القوارب في الدوحة', '/ar/doha-boat-tour']);
+        expect(links[boat + 1]).toEqual(['رحلات الداو في الدوحة', '/ar/dhow-cruise-doha']);
+        expect(screen.getByRole('link', { name: 'رحلات الداو في الدوحة' })).toHaveAttribute('href', '/ar/dhow-cruise-doha');
+      });
     });
   });
 });
