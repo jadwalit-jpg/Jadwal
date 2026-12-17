@@ -80,7 +80,13 @@ export default function HotelDetails({ hotel, cities }: { hotel: HotelDetail; ci
     // save does not send an old value back.
     setSeen(saved);
     if (Object.keys(hotelChanges(form, seen, mode)).length) {
-      show(rebaseHotelForm(form, seen, saved));
+      const next = rebaseHotelForm(form, seen, saved);
+      show(next);
+      // A box that now shows the loaded value no longer has the text its message was about.
+      const kept = (key: string) => JSON.stringify(next[key as keyof HotelForm]) === JSON.stringify(form[key as keyof HotelForm]);
+      if (Object.keys(errors).some((key) => !kept(key))) {
+        setErrors(Object.fromEntries(Object.entries(errors).filter(([key]) => kept(key))));
+      }
     } else {
       show(saved);
       setErrors({});

@@ -8,7 +8,7 @@
 // '@/lib/api' refuses to load without a base URL.
 process.env.NEXT_PUBLIC_API_URL ||= 'https://api.example.test';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '@/lib/api';
 import NotificationBell from './notification-bell';
@@ -69,6 +69,10 @@ describe('NotificationBell: a click on a notification', () => {
     fireEvent.click(await openBell());
     expect(page.heard).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
+    // "Mark as read" is sent a moment after a click, so wait before saying it was not.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
     expect(patch).not.toHaveBeenCalled();
     // The list stays open, so the notification can be opened after saving.
     expect(screen.getByText(note.title)).toBeInTheDocument();

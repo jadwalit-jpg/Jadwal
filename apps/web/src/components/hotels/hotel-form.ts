@@ -171,28 +171,41 @@ export function hotelChanges(form: HotelForm, saved: HotelForm, mode: EditorMode
 }
 
 /**
- * The hotel was loaded again while the user has unsaved changes. The new form
- * starts from the loaded hotel and keeps only the fields the user changed
- * (those where `form` differs from `seen`, the hotel the form was started from).
+ * The hotel was loaded again while the user has unsaved changes (`seen` is the
+ * hotel the form was started from). Field by field:
+ * - the user changed it: the user's value stays, whatever the other side did;
+ * - only the other side (vendor or admin) changed it: the loaded value shows,
+ *   so a later save cannot send the old one back;
+ * - nobody changed it: the box keeps its text as typed, so a reload does not
+ *   cut a space or a half-typed number off under the user's hands.
+ *
+ * "The user changed it" means what a save would send (see hotelChanges): a box
+ * that was touched and left with the same value (a space at the end, an
+ * amenity switched off and on, "50.0" over 50) is not a change.
  */
 export function rebaseHotelForm(form: HotelForm, seen: HotelForm, loaded: HotelForm): HotelForm {
-  // "Changed" means what a save would send (see hotelChanges). A box that was
-  // touched and left with the same value (a space at the end, an amenity
-  // switched off and on, "50.0" over 50) takes the loaded value.
   const now: Record<string, unknown> = hotelInput(form);
   const before: Record<string, unknown> = hotelInput(seen);
   const differs = (key: string) => {
     const unreadable = typeof now[key] === 'number' && Number.isNaN(now[key]);
     return unreadable || JSON.stringify(now[key]) !== JSON.stringify(before[key]);
   };
-  const mine = (key: keyof HotelForm) => (key === 'photos' ? differs('coverImage') || differs('gallery') : differs(key));
-  const next: Record<string, unknown> = { ...loaded };
+  const mine = (key: keyof HotelForm) => {
+    if (key === 'photos') return differs('coverImage') || differs('gallery');
+    // What is saved for this switch depends on the age box, so the switch itself is compared.
+    if (key === 'freeKidsDontCount') return form.freeKidsDontCount !== seen.freeKidsDontCount;
+    return differs(key);
+  };
+  // Both come from the server, so they can be compared as they are.
+  const theirs = (key: keyof HotelForm) => JSON.stringify(loaded[key]) !== JSON.stringify(seen[key]);
+
+  const next: Record<string, unknown> = { ...form };
   for (const key of Object.keys(form) as (keyof HotelForm)[]) {
-    if (mine(key)) next[key] = form[key];
+    if (!mine(key) && theirs(key)) next[key] = loaded[key];
   }
   // An area belongs to one city, so it comes from the side the city comes from.
   if (mine('cityId')) next.areaId = form.areaId;
-  else if (loaded.cityId !== seen.cityId) next.areaId = loaded.areaId;
+  else if (theirs('cityId')) next.areaId = loaded.areaId;
   // The pin is one thing: both numbers come from the same side.
   if (mine('locationLat') || mine('locationLng')) {
     next.locationLat = form.locationLat;

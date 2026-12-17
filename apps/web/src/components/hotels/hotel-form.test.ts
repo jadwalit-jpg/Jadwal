@@ -242,6 +242,30 @@ describe('rebaseHotelForm: the hotel was loaded again while the form has changes
     expect(hotelChanges(next, loaded, 'vendor')).toEqual({ locationAddress: 'New address' });
   });
 
+  test('a box nobody changed keeps its text as typed', () => {
+    const start = { ...seen, titleEn: 'Pearl Hotel', descriptionEn: 'A quiet hotel.', extraBedPrice: '50', freeCancelHours: '0' };
+    // Half-typed: a space before the next word, a new line, a price on its way to 50.05, an emptied box.
+    const form = { ...start, locationAddress: 'New address', titleEn: 'Pearl Hotel ', descriptionEn: 'A quiet hotel.\n', extraBedPrice: '50.0', freeCancelHours: '' };
+    // The same hotel again; the other side only set the stars.
+    expect(rebaseHotelForm(form, start, { ...start, starRating: 5 })).toEqual({ ...form, starRating: 5 });
+  });
+
+  test('the kids switch is judged by the switch, not by the age box', () => {
+    const start = { ...seen, kidsFreeUnderAge: '6', freeKidsDontCount: false };
+    // Switched on, and the age box emptied to type another age.
+    const renamed = { ...start, titleEn: 'Pearl Hotel Doha' };
+    const mineOn = rebaseHotelForm({ ...start, freeKidsDontCount: true, kidsFreeUnderAge: '' }, start, renamed);
+    expect(mineOn.freeKidsDontCount).toBe(true);
+    expect(hotelChanges({ ...mineOn, kidsFreeUnderAge: '8' }, renamed, 'vendor')).toEqual({ kidsFreeUnderAge: 8, freeKidsDontCount: true });
+
+    // The user only set the age to 0. The other side switched it off: that is not sent back as on.
+    const on = { ...start, freeKidsDontCount: true };
+    const off = { ...on, freeKidsDontCount: false };
+    const theirsOff = rebaseHotelForm({ ...on, kidsFreeUnderAge: '0' }, on, off);
+    expect([theirsOff.kidsFreeUnderAge, theirsOff.freeKidsDontCount]).toEqual(['0', false]);
+    expect(hotelChanges({ ...theirsOff, kidsFreeUnderAge: '4' }, off, 'vendor')).toEqual({ kidsFreeUnderAge: 4 });
+  });
+
   test('a price that cannot be read stays in its box', () => {
     const next = rebaseHotelForm({ ...seen, breakfastPrice: '5.' }, seen, { ...seen, breakfastPrice: '40' });
     expect(next.breakfastPrice).toBe('5.');

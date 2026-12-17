@@ -280,6 +280,29 @@ describe('the hotel is loaded again while the form has unsaved changes', () => {
     expectSent(calls, { locationAddress: 'New address' });
   });
 
+  it('keeps a half-typed box as it is when the other side did not change that field', () => {
+    const calls = open(hotelWith());
+    type(en('details.address'), 'New address');
+    type(en('details.titleEn'), 'Pearl Hotel ');
+    type(en('details.kidsAge'), '');
+    fireEvent.click(saveButton()!);
+    const age = screen.getByRole('group', { name: (name) => name.startsWith(en('details.kidsAge')) });
+    expect(within(age).getByText(en('form.number', { min: 0, max: 17 }))).toBeInTheDocument();
+
+    // Loaded again with nothing of these changed: the boxes and the message stay.
+    calls.load(hotelWith({}, { starRating: 4 }));
+    expect(box(en('details.titleEn'))).toHaveValue('Pearl Hotel ');
+    expect(box(en('details.kidsAge'))).toHaveValue('');
+    expect(within(age).getByText(en('form.number', { min: 0, max: 17 }))).toBeInTheDocument();
+
+    // The other side sets the age: the box shows it and the message about the empty box goes.
+    calls.load(hotelWith({}, { starRating: 4, kidsFreeUnderAge: 5 }));
+    expect(box(en('details.kidsAge'))).toHaveValue('5');
+    expect(within(age).queryByText(en('form.number', { min: 0, max: 17 }))).not.toBeInTheDocument();
+    expect(box(en('details.address'))).toHaveValue('New address');
+    expect(calls.update).not.toHaveBeenCalled();
+  });
+
   it('follows the loaded hotel when nothing was changed', () => {
     const calls = open(hotelWith());
     calls.load(hotelWith({ titleEn: 'Pearl Hotel Doha' }));
