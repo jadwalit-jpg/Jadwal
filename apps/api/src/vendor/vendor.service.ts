@@ -23,6 +23,21 @@ import { createActivityBlockCore } from './activity-blocks.logic';
 import { createSpecialPriceCore, bulkCreateSpecialPricesCore } from './activity-special-prices.logic';
 import { BulkSpecialPriceDto } from './dto/bulk-special-price.dto';
 import { envNumber } from '../common/env';
+import { BusinessBadRequestException } from '../common/exceptions/business-exception';
+import { HOTELS_CATEGORY_ID } from '../hotels/hotel-constants';
+
+/**
+ * The Hotels category is kept for hotel rows: an activity may not use it as
+ * its category or sub-category. Shared with the admin edit of an activity.
+ */
+export function assertNotHotelsCategory(...categoryIds: Array<string | null | undefined>) {
+  if (categoryIds.includes(HOTELS_CATEGORY_ID)) {
+    throw new BusinessBadRequestException(
+      'HOTEL.CATEGORY_RESERVED',
+      'This category is for hotels only. Choose another category.',
+    );
+  }
+}
 
 @Injectable()
 export class VendorService {
@@ -62,9 +77,10 @@ export class VendorService {
       confirmedBookings,
       revenueResult,
     ] = await Promise.all([
-      db.activity.count({ where: { vendorId: vendor.id } }),
-      db.activity.count({ where: { vendorId: vendor.id, status: 'ACTIVE' } }),
-      db.activity.count({ where: { vendorId: vendor.id, status: 'PENDING' } }),
+      // Activities only: hotels have their own page and are not counted here.
+      db.activity.count({ where: { vendorId: vendor.id, listingType: 'ACTIVITY' } }),
+      db.activity.count({ where: { vendorId: vendor.id, listingType: 'ACTIVITY', status: 'ACTIVE' } }),
+      db.activity.count({ where: { vendorId: vendor.id, listingType: 'ACTIVITY', status: 'PENDING' } }),
       // Exclude cancelled bookings from "total" — once a customer (or the
       // vendor / admin) cancels, the booking no longer exists for
       // business-metrics purposes. Matches the treatment in getEarnings
@@ -118,7 +134,8 @@ export class VendorService {
     const { page = 1, limit = 20, search, status } = query;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ActivityWhereInput = { vendorId: vendor.id };
+    // Hotel rows are managed under /vendor/hotels and never show here.
+    const where: Prisma.ActivityWhereInput = { vendorId: vendor.id, listingType: 'ACTIVITY' };
     if (search) {
       where.OR = [
         { titleEn: { contains: search, mode: 'insensitive' } },
@@ -162,8 +179,10 @@ export class VendorService {
 
     // Ownership in the where — same 404 for "doesn't exist" and "exists
     // but belongs to another vendor". No cross-tenant probing oracle.
+    // listingType in the where — a hotel row is "doesn't exist" for every
+    // /vendor/activities route (it is edited under /vendor/hotels).
     const activity = await this.prisma.client.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       include: {
         category: { select: { nameEn: true, nameAr: true } },
         city: { select: { nameEn: true, nameAr: true } },
@@ -192,7 +211,7 @@ export class VendorService {
     // Slug is unique platform-wide so include vendorId in the where to
     // collapse "wrong vendor" into the same 404 as "no such slug".
     const activity = await this.prisma.client.activity.findFirst({
-      where: { slug, vendorId: vendor.id },
+      where: { slug, vendorId: vendor.id, listingType: 'ACTIVITY' },
       include: {
         category: { select: { nameEn: true, nameAr: true } },
         city: { select: { nameEn: true, nameAr: true } },
@@ -222,6 +241,8 @@ export class VendorService {
     // Check slug uniqueness
     const existingSlug = await db.activity.findUnique({ where: { slug: dto.slug } });
     if (existingSlug) throw new ConflictException('Activity slug already taken');
+
+    assertNotHotelsCategory(dto.categoryId, dto.subCategoryId);
 
     // Verify category exists
     const category = await db.category.findUnique({ where: { id: dto.categoryId } });
@@ -340,9 +361,11 @@ export class VendorService {
     const db = this.prisma.client;
 
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
     });
     if (!activity) throw new NotFoundException('Activity not found');
+
+    assertNotHotelsCategory(dto.categoryId, dto.subCategoryId);
 
     // No slug-uniqueness check here any more: UpdateActivityDto has no `slug`
     // field, so a vendor cannot change an activity URL at all (see the note in
@@ -487,7 +510,7 @@ export class VendorService {
     const db = this.prisma.client;
 
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       // Non-cancelled count is informational here; the hard gate below is
       // the `activeBookings` query which inspects PENDING + CONFIRMED only.
       include: { _count: { select: { bookings: { where: { status: { not: 'CANCELLED' } } } } } },
@@ -1087,7 +1110,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true, status: true, vendorId: true, titleEn: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1138,7 +1161,7 @@ export class VendorService {
     const db = this.prisma.client;
     // Ownership in the where — same 404 for "not yours" and "doesn't exist".
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1154,7 +1177,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, bookingType: true, checkInTime: true, checkOutTime: true, durationValue: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1172,7 +1195,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1193,7 +1216,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1216,7 +1239,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1236,7 +1259,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1250,7 +1273,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1269,7 +1292,7 @@ export class VendorService {
     const vendor = await this.resolveVendor(userId);
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
-      where: { id: activityId, vendorId: vendor.id },
+      where: { id: activityId, vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: { id: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1370,7 +1393,8 @@ export class VendorService {
     // vendor's activity (defence; it would never match anyway).
     const activityIds = body.activityIds ?? [];
     if (activityIds.length > 0) {
-      const owned = await db.activity.count({ where: { id: { in: activityIds }, vendorId: vendor.id } });
+      // Activities only: a coupon cannot be scoped to a hotel row.
+      const owned = await db.activity.count({ where: { id: { in: activityIds }, vendorId: vendor.id, listingType: 'ACTIVITY' } });
       if (owned !== activityIds.length) {
         throw new BadRequestException('Applicable activities must all belong to you.');
       }
@@ -1705,7 +1729,7 @@ export class VendorService {
     const db = this.prisma.client;
 
     const activities = await db.activity.findMany({
-      where: { vendorId: vendor.id },
+      where: { vendorId: vendor.id, listingType: 'ACTIVITY' },
       select: {
         id: true,
         titleEn: true,

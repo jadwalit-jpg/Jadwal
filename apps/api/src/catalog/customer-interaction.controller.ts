@@ -38,9 +38,10 @@ export class CustomerInteractionController {
   ) {
     if (user.role !== 'CUSTOMER') throw new ForbiddenException('Only customers can like activities');
 
-    // Verify activity exists, is active, and not soft-deleted (§B9)
+    // Verify activity exists, is active, and not soft-deleted (§B9).
+    // A hotel id answers 404 here, like an id that does not exist.
     const activity = await this.prisma.client.activity.findFirst({
-      where: { id: dto.activityId, deletedAt: null },
+      where: { id: dto.activityId, deletedAt: null, listingType: 'ACTIVITY' },
       select: { id: true, status: true },
     });
     if (!activity || activity.status !== 'ACTIVE') throw new NotFoundException('Activity not found');
@@ -82,7 +83,8 @@ export class CustomerInteractionController {
   @Throttle(RATE_LIMIT_INTERACTION)
   async getMyLikes(@CurrentUser() user: RequestUser) {
     const likes = await this.prisma.client.like.findMany({
-      where: { userId: user.id },
+      // The cards link to /activity/<slug>, which a hotel does not have.
+      where: { userId: user.id, activity: { listingType: 'ACTIVITY' } },
       select: {
         activityId: true,
         activity: {

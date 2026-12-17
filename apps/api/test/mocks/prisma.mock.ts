@@ -58,6 +58,12 @@ export function makePrismaMock() {
     country:           makeModel(),
     city:              makeModel(),
     category:          makeModel(),
+    area:              makeModel(),
+    hotelDetails:      makeModel(),
+    hotelRoomType:     makeModel(),
+    hotelRoomRate:     makeModel(),
+    hotelRoomDatePrice: makeModel(),
+    hotelRoomBlock:    makeModel(),
   };
 
   // $transaction passthrough — resolves the callback with a mock tx

@@ -29,6 +29,7 @@ import {
   MailX,
   X,
   ListOrdered,
+  BedDouble,
 } from 'lucide-react';
 
 const navItems = [
@@ -37,6 +38,7 @@ const navItems = [
   { href: '/admin/vendors', label: 'Vendors', icon: Store },
   { href: '/admin/activities', label: 'Activities', icon: CalendarRange },
   { href: '/admin/activities/featured', label: 'Featured order', icon: ListOrdered },
+  { href: '/admin/hotels', label: 'Hotels', icon: BedDouble },
   { href: '/admin/categories', label: 'Categories', icon: Tag },
   { href: '/admin/cities', label: 'Countries & Cities', icon: MapPin },
   { href: '/admin/bookings', label: 'Bookings', icon: BookOpen },
@@ -70,7 +72,7 @@ export function AdminSidebar({
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  const { data: pendingCounts } = useQuery<{ pendingVendors: number; pendingActivities: number; pendingCoupons: number }>({
+  const { data: pendingCounts } = useQuery<{ pendingVendors: number; pendingActivities: number; pendingHotels: number; pendingCoupons: number }>({
     queryKey: ['admin', 'notifications'],
     queryFn: () => api.get('/admin/notifications/counts').then(r => r.data),
     refetchInterval: 30_000,
@@ -81,6 +83,8 @@ export function AdminSidebar({
   const badgeMap: Record<string, number> = {
     '/admin/vendors': pendingCounts?.pendingVendors ?? 0,
     '/admin/activities': pendingCounts?.pendingActivities ?? 0,
+    // Hotels waiting for approval, or with a room type that waits.
+    '/admin/hotels': pendingCounts?.pendingHotels ?? 0,
     '/admin/coupons': pendingCounts?.pendingCoupons ?? 0,
   };
 

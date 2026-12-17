@@ -130,6 +130,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
       'PROCESS_PAYOUT_REQUEST',
       'REVERT_PAYOUT_REQUEST',
       'UPDATE_VENDOR_COMMISSION',
+      'UPDATE_HOTEL_COMMISSION', // changes every future payout of that hotel
       'UPDATE_LOYALTY_CONFIG',
       'ADJUST_USER_POINTS',
       'UPDATE_BOOKING_STATUS', // can flip a paid booking to CANCELLED → refund
@@ -164,6 +165,23 @@ export class AdminAuditInterceptor implements NestInterceptor {
       'POST:/admin/activities/:id/blocks': 'CREATE_ACTIVITY_BLOCK',
       'POST:/admin/activities/:id/blocks/bulk-delete': 'DELETE_ACTIVITY_BLOCKS_BULK',
       'DELETE:/admin/activities/:id/blocks/:blockId': 'DELETE_ACTIVITY_BLOCK',
+      // Hotels
+      'POST:/admin/hotels': 'CREATE_HOTEL',
+      'PATCH:/admin/hotels/:id': 'UPDATE_HOTEL',
+      'PATCH:/admin/hotels/:id/commission': 'UPDATE_HOTEL_COMMISSION',
+      'PATCH:/admin/hotels/:id/status': 'UPDATE_HOTEL_STATUS',
+      'POST:/admin/hotels/:id/room-types': 'CREATE_HOTEL_ROOM_TYPE',
+      'PUT:/admin/hotels/:id/room-types/order': 'REORDER_HOTEL_ROOM_TYPES',
+      'PATCH:/admin/hotels/:id/room-types/:roomTypeId': 'UPDATE_HOTEL_ROOM_TYPE',
+      'DELETE:/admin/hotels/:id/room-types/:roomTypeId': 'DELETE_HOTEL_ROOM_TYPE',
+      'PATCH:/admin/hotels/:id/room-types/:roomTypeId/status': 'UPDATE_HOTEL_ROOM_TYPE_STATUS',
+      'PUT:/admin/hotels/:id/room-types/:roomTypeId/date-prices': 'SET_HOTEL_DATE_PRICES',
+      'POST:/admin/hotels/:id/room-types/:roomTypeId/blocks': 'CREATE_HOTEL_ROOM_BLOCK',
+      'DELETE:/admin/hotels/:id/room-types/:roomTypeId/blocks/:blockId': 'DELETE_HOTEL_ROOM_BLOCK',
+      // Areas of a city (used by hotels)
+      'POST:/admin/areas': 'CREATE_AREA',
+      'PATCH:/admin/areas/:id': 'UPDATE_AREA',
+      'DELETE:/admin/areas/:id': 'DELETE_AREA',
       // Users
       'PATCH:/admin/users/:id/role': 'UPDATE_USER_ROLE',
       'PATCH:/admin/users/:id/deactivate': 'TOGGLE_USER_ACTIVE',
@@ -227,6 +245,10 @@ export class AdminAuditInterceptor implements NestInterceptor {
   /** Extract entity name from route */
   private resolveEntity(route: string): string {
     if (route.includes('/vendors')) return 'Vendor';
+    // Hotels and areas first: hotel routes also contain /blocks and
+    // /commission, which the checks below would give to another entity.
+    if (route.includes('/hotels')) return this.resolveHotelEntity(route);
+    if (route.includes('/areas')) return 'Area';
     // Check /blocks before /activities — block routes contain both substrings.
     if (route.includes('/blocks')) return 'ActivityBlock';
     if (route.includes('/activities')) return 'Activity';
@@ -247,6 +269,14 @@ export class AdminAuditInterceptor implements NestInterceptor {
     if (route.includes('/profile')) return 'AdminProfile';
     if (route.includes('/cleanup')) return 'System';
     return 'Unknown';
+  }
+
+  /** The part of a hotel a /admin/hotels route changes. entityId is always the hotel's id. */
+  private resolveHotelEntity(route: string): string {
+    if (route.includes('/blocks')) return 'HotelRoomBlock';
+    if (route.includes('/date-prices')) return 'HotelRoomDatePrice';
+    if (route.includes('/room-types')) return 'HotelRoomType';
+    return 'Hotel';
   }
 
   /** Remove sensitive fields from request body before logging */

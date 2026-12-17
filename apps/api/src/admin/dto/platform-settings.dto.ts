@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber, Min, Max, MaxLength, MinLength, IsEmail } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsBoolean, Min, Max, MaxLength, MinLength, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class UpdatePlatformSettingsDto {
@@ -30,4 +30,9 @@ export class UpdatePlatformSettingsDto {
   @IsString()
   @MaxLength(2000)
   aboutText?: string;
+
+  /** The one switch for hotels on the customer side ("Stays"). */
+  @IsOptional()
+  @IsBoolean()
+  staysEnabled?: boolean;
 }

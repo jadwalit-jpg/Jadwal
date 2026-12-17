@@ -525,8 +525,10 @@ export class BookingsService {
   async getHourlyAvailability(activityId: string, date: string) {
     if (!isValidDate(date)) throw new BadRequestException('Invalid date');
 
+    // listingType in the where, here and in the two reads below: a hotel id is
+    // "not found" for activity availability (rooms have their own calendar).
     const activity = await this.prisma.client.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       include: { country: { select: { defaultTimezone: true } } },
     });
     if (!activity || activity.status !== 'ACTIVE') {
@@ -669,7 +671,7 @@ export class BookingsService {
     }
 
     const activity = await this.prisma.client.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
     });
     if (!activity || activity.status !== 'ACTIVE') {
       throw new BusinessNotFoundException('ACTIVITY.NOT_FOUND', 'Activity not found');
@@ -839,7 +841,7 @@ export class BookingsService {
     unitNumber?: number,
   ) {
     const activity = await this.prisma.client.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       include: {
         country: { select: { currencyCode: true, defaultTimezone: true } },
       },
@@ -1176,9 +1178,11 @@ export class BookingsService {
       throw new BadRequestException('Invalid check-out date');
     }
 
-    // 1. Load activity + vendor status + country timezone
+    // 1. Load activity + vendor status + country timezone.
+    // listingType in the where: a hotel is never booked here. Its id answers
+    // "Activity not found" before any payment or booking row is written.
     const activity = await db.activity.findUnique({
-      where: { id: dto.activityId },
+      where: { id: dto.activityId, listingType: 'ACTIVITY' },
       include: {
         vendor: { select: { id: true, status: true, commissionPct: true } },
         country: { select: { serviceFeeFixed: true, defaultTimezone: true, currencyCode: true } },
