@@ -9,6 +9,8 @@
  * - When the hotel is loaded again, unsaved changes stay and every other
  *   field follows the loaded hotel.
  * - Save waits for a photo that is still uploading. Discard drops it for good.
+ * - A photo that is still uploading is unsaved work: the page asks before it is left.
+ * - Boxes for English text read left to right on the Arabic screen too.
  * - Only a live hotel must keep its descriptions and its address.
  */
 // '@/lib/api' refuses to load without a base URL.
@@ -259,6 +261,25 @@ describe('the hotel is loaded again while the form has unsaved changes', () => {
     expectSent(calls, { descriptionEn: 'Fifty rooms, a pool and a private beach.' });
   });
 
+  it('does not send back a field that was touched and left as it was', async () => {
+    const calls = open(hotelWith());
+    calls.update.mockImplementation(async () => hotelWith());
+    type(en('details.address'), 'New address');
+    // Touched, not changed: Wi-Fi off and on again, a space after the description.
+    fireEvent.click(amenity('WIFI'));
+    fireEvent.click(amenity('WIFI'));
+    type(en('details.descriptionEn'), 'A quiet hotel by the sea. ');
+
+    // The other side added the gym and wrote a new description.
+    calls.load(hotelWith({ descriptionEn: 'Fifty rooms by the sea.' }, { amenities: ['WIFI', 'PARKING', 'POOL', 'GYM'] }));
+    expect(amenity('GYM')).toHaveAttribute('aria-pressed', 'true');
+    expect(box(en('details.descriptionEn'))).toHaveValue('Fifty rooms by the sea.');
+
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(calls.update).toHaveBeenCalledTimes(1));
+    expectSent(calls, { locationAddress: 'New address' });
+  });
+
   it('follows the loaded hotel when nothing was changed', () => {
     const calls = open(hotelWith());
     calls.load(hotelWith({ titleEn: 'Pearl Hotel Doha' }));
@@ -306,6 +327,35 @@ describe('photos', () => {
     expectSent(calls, { titleEn: 'Pearl Hotel Doha', coverImage: uploaded });
   });
 
+  it('counts a photo that is still uploading as unsaved work, with nothing else changed', async () => {
+    const calls = open(hotelWith({ coverImage: photo(1) }), { mode: 'admin' });
+    expect(calls.setDirty).toHaveBeenLastCalledWith('details', false);
+    await pickPhoto();
+
+    // The page asks before it is left, and the status buttons wait.
+    await waitFor(() => expect(calls.setDirty).toHaveBeenLastCalledWith('details', true));
+    expect(screen.getByTestId('admin-panel')).toHaveAttribute('data-dirty', 'true');
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(en('form.photosUploading'));
+
+    await act(async () => finish());
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(calls.setDirty).toHaveBeenLastCalledWith('details', true);
+  });
+
+  it('Discard also takes away the tile of an upload that failed', async () => {
+    jest.spyOn(api, 'post').mockImplementation(() => Promise.reject(new Error('upload refused')));
+    open(hotelWith({ coverImage: photo(1) }));
+    await pickPhoto();
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+
+    type(en('details.titleEn'), 'Pearl Hotel Doha');
+    fireEvent.click(screen.getByRole('button', { name: en('discard') }));
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(saveButton()).not.toBeInTheDocument();
+  });
+
   it('Discard during an upload drops the photo, also when the upload finishes later', async () => {
     const calls = open(hotelWith({ coverImage: photo(1) }));
     type(en('details.titleEn'), 'Pearl Hotel Doha');
@@ -337,6 +387,38 @@ describe('photos', () => {
     calls.update.mockImplementation(async () => hotelWith({ coverImage: photo(1), gallery: [uploaded] }));
     fireEvent.click(saveButton()!);
     await waitFor(() => expect(calls.update).toHaveBeenCalledTimes(1));
+    expectSent(calls, { gallery: [uploaded] });
+  });
+});
+
+describe('photos: the hotel is loaded again with other photos during an upload', () => {
+  const uploaded = 'https://cdn.example.com/new/lobby.webp';
+  let finish!: () => void;
+
+  beforeEach(() => {
+    URL.createObjectURL = () => 'blob:lobby';
+    URL.revokeObjectURL = () => undefined;
+    jest.spyOn(api, 'post').mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve({ data: { url: uploaded } }))),
+    );
+  });
+
+  it('keeps the list on screen, so the photo that is uploading is not lost', async () => {
+    const calls = open(hotelWith({ coverImage: photo(1) }));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['GIF89a'], 'lobby.gif', { type: 'image/gif' })] } });
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+
+    // The other side added a photo meanwhile.
+    calls.load(hotelWith({ coverImage: photo(1), gallery: [photo(2)] }));
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+
+    await act(async () => finish());
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    calls.update.mockImplementation(async () => hotelWith({ coverImage: photo(1), gallery: [uploaded] }));
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(calls.update).toHaveBeenCalledTimes(1));
+    // The form keeps its own list during an upload: this save is the list on screen.
     expectSent(calls, { gallery: [uploaded] });
   });
 });
@@ -373,6 +455,19 @@ describe('small things on the page', () => {
   it('prints that text in Arabic on the Arabic screen', () => {
     open(hotelWith(), { lang: 'ar' });
     expect(screen.getByLabelText('map search')).toHaveAttribute('placeholder', 'ابحث عن عنوان الفندق');
+  });
+
+  it('keeps boxes for English text left to right on the Arabic screen, and Arabic ones right to left', () => {
+    const ar = words('ar');
+    open(hotelWith(), { lang: 'ar' });
+    const arBox = (key: string) =>
+      within(screen.getByRole('group', { name: (name) => name.startsWith(ar(key)) })).getByRole('textbox');
+    expect(arBox('details.titleEn')).toHaveAttribute('dir', 'ltr');
+    expect(arBox('details.descriptionEn')).toHaveAttribute('dir', 'ltr');
+    expect(arBox('details.titleAr')).toHaveAttribute('dir', 'rtl');
+    expect(arBox('details.descriptionAr')).toHaveAttribute('dir', 'rtl');
+    // An address can be in either language: the browser decides by what is typed.
+    expect(arBox('details.address')).toHaveAttribute('dir', 'auto');
   });
 
   it('reads the star rating out with its number', () => {

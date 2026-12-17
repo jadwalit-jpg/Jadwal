@@ -4,6 +4,8 @@
  *
  * - While a photo is still uploading the form cannot be saved, and it says why.
  * - Nothing can be changed while a save is on its way.
+ * - A photo that is still uploading is unsaved work: Cancel asks first.
+ * - Boxes for English text read left to right, Arabic ones right to left.
  *
  * The photo uploader has its own tests. Here two buttons stand in for it: one
  * starts an upload, one finishes it with a new photo.
@@ -78,12 +80,13 @@ interface Calls {
   fail: Stub;
   reload: Stub;
   onClose: Stub;
+  setDirty: Stub;
 }
 
 function open(): Calls {
   // jsdom has no scrolling; the form asks for the top of the page when it opens.
   window.scrollTo = jest.fn();
-  const calls: Calls = { editRoom: jest.fn().mockResolvedValue(saved), done: jest.fn(), fail: jest.fn(), reload: jest.fn(), onClose: jest.fn() };
+  const calls: Calls = { editRoom: jest.fn().mockResolvedValue(saved), done: jest.fn(), fail: jest.fn(), reload: jest.fn(), onClose: jest.fn(), setDirty: jest.fn() };
   const ctx = {
     mode: 'vendor',
     lang: 'en',
@@ -95,7 +98,7 @@ function open(): Calls {
     done: calls.done,
     reload: calls.reload,
     setHotel: () => undefined,
-    setDirty: () => undefined,
+    setDirty: calls.setDirty,
   } as unknown as HotelCtx;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
@@ -153,6 +156,41 @@ describe('HotelRoomForm', () => {
     answer(saved);
     await waitFor(() => expect(calls.onClose).toHaveBeenCalledTimes(1));
     expect(calls.editRoom).toHaveBeenCalledWith('hotel-1', 'room-1', expect.objectContaining({ nameEn: 'Deluxe King Room' }));
+  });
+
+  it('counts a photo that is still uploading as unsaved work: Cancel asks first', () => {
+    const calls = open();
+    const ask = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(calls.setDirty).toHaveBeenLastCalledWith('room', false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'start upload' }));
+    expect(calls.setDirty).toHaveBeenLastCalledWith('room', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(ask).toHaveBeenCalledWith('You have changes that are not saved. Leave without saving?');
+    expect(calls.onClose).not.toHaveBeenCalled();
+
+    // "Leave" closes the form.
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
+    ask.mockRestore();
+  });
+
+  it('closes without a question when nothing was changed', () => {
+    const calls = open();
+    const ask = jest.spyOn(window, 'confirm');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(calls.onClose).toHaveBeenCalledTimes(1);
+    ask.mockRestore();
+  });
+
+  it('keeps boxes for English text left to right and Arabic ones right to left', () => {
+    open();
+    expect(screen.getByDisplayValue('Deluxe King')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByDisplayValue('A large room.')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByDisplayValue('ديلوكس كينغ')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByDisplayValue('غرفة واسعة.')).toHaveAttribute('dir', 'rtl');
   });
 
   it('can be changed again after a save that failed', async () => {

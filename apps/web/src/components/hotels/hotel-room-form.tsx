@@ -22,7 +22,8 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
   // A photo is still uploading. A save now would leave it out.
   const [uploading, setUploading] = useState(false);
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(start);
+  // A photo that is still uploading is unsaved work too: leaving now would lose it.
+  const dirty = JSON.stringify(form) !== JSON.stringify(start) || uploading;
   useEffect(() => {
     setDirty('room', dirty);
     return () => setDirty('room', false);
@@ -71,7 +72,7 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
         onChange={(e) => set({ [field]: e.target.value })}
         maxLength={HOTEL_LIMITS.nameMax}
         className={inputCls(!!errors[field])}
-        dir={rtl ? 'rtl' : undefined}
+        dir={rtl ? 'rtl' : 'ltr'}
       />
     </Field>
   );
@@ -82,7 +83,7 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
         onChange={(e) => set({ [field]: e.target.value })}
         maxLength={HOTEL_LIMITS.roomDescriptionMax}
         className={cn(inputCls(!!errors[field]), 'min-h-24 resize-y')}
-        dir={rtl ? 'rtl' : undefined}
+        dir={rtl ? 'rtl' : 'ltr'}
       />
     </Field>
   );

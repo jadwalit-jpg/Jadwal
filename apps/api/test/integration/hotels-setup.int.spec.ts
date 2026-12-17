@@ -2893,6 +2893,27 @@ describe('12. changes that arrive at the same moment', () => {
     expect((await rowNumbers(hotelId)).pricePerPerson).toBe(390);
   });
 
+  test('a removal sent together with a price edit on another room type, round after round: the hotel row follows both', async () => {
+    const { hotelId, roomId } = await liveHotel();
+
+    for (let round = 0; round < 10; round += 1) {
+      // A cheaper room type that is on sale: while it is there, the hotel's "from" price is its price.
+      const extra = await addRoom(hotelId, { nameEn: `Extra Room ${round + 1}`, rates: rates(120, 100), totalRooms: 3 });
+      await approveRoom(hotelId, extra.id);
+      expect({ round, price: (await rowNumbers(hotelId)).pricePerPerson }).toEqual({ round, price: 100 });
+
+      const price = 400 + round;
+      const [removal, edit] = await Promise.all([
+        as(round % 2 === 0 ? vendorA : admin).delete(`/${round % 2 === 0 ? 'vendor' : 'admin'}/hotels/${hotelId}/room-types/${extra.id}`),
+        as(admin).patch(`/admin/hotels/${hotelId}/room-types/${roomId}`, { rates: rates(price + 60, price), totalRooms: 5 + round }),
+      ]);
+      expect({ round, removal: removal.status, edit: edit.status }).toEqual({ round, removal: 200, edit: 200 });
+      // One room type is left, with the new price and the new number of rooms (3 adults + 2 kids each).
+      expect({ round, ...(await rowNumbers(hotelId)) }).toEqual({ round, ...(await trueNumbers(hotelId)) });
+      expect({ round, ...(await rowNumbers(hotelId)) }).toEqual({ round, pricePerPerson: price, capacity: (5 + round) * 5 });
+    }
+  }, 60_000);
+
   test('room types added together near the limit: never more than 30, and no place in the order used twice', async () => {
     const hotel = await addHotel();
     await addRoom(hotel.id, { nameEn: 'Room 1' });

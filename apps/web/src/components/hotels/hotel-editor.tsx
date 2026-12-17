@@ -86,7 +86,12 @@ const onGuardEntry = () => !!(window.history.state as Record<string, unknown> | 
  * the page's own entry and nothing is lost. There the user is asked: "stay"
  * steps forward onto the extra entry again, "leave" goes back once more. With
  * nothing unsaved, Back from the extra entry goes straight on, so one press
- * always does something.
+ * leaves the page.
+ *
+ * Known limit: a language switch redraws the page and the browser forgets
+ * which entry is the extra one. The first Back press after that lands on the
+ * page's own entry and seems to do nothing; the second one leaves. Nothing is
+ * lost either way.
  */
 export function useLeaveGuard(dirty: boolean, question: string) {
   const guard = useRef({ dirty, question, url: '', extra: false, pushed: false, returning: false, leaving: false });

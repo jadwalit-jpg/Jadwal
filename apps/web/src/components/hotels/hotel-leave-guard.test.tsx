@@ -9,7 +9,7 @@
  * - With unsaved changes it keeps ONE extra entry with the same address.
  *   Back then lands on the editor's own entry and the user is asked:
  *   "stay" steps forward again, "leave" goes back to the list.
- * - After a save, one Back press leaves the editor. No press does nothing.
+ * - After a save, one Back press leaves the editor.
  * - The language switch and Sign out send `jadwal:before-leave` first and stop
  *   when the hook cancels it.
  */

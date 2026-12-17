@@ -176,7 +176,16 @@ export function hotelChanges(form: HotelForm, saved: HotelForm, mode: EditorMode
  * (those where `form` differs from `seen`, the hotel the form was started from).
  */
 export function rebaseHotelForm(form: HotelForm, seen: HotelForm, loaded: HotelForm): HotelForm {
-  const mine = (key: keyof HotelForm) => JSON.stringify(form[key]) !== JSON.stringify(seen[key]);
+  // "Changed" means what a save would send (see hotelChanges). A box that was
+  // touched and left with the same value (a space at the end, an amenity
+  // switched off and on, "50.0" over 50) takes the loaded value.
+  const now: Record<string, unknown> = hotelInput(form);
+  const before: Record<string, unknown> = hotelInput(seen);
+  const differs = (key: string) => {
+    const unreadable = typeof now[key] === 'number' && Number.isNaN(now[key]);
+    return unreadable || JSON.stringify(now[key]) !== JSON.stringify(before[key]);
+  };
+  const mine = (key: keyof HotelForm) => (key === 'photos' ? differs('coverImage') || differs('gallery') : differs(key));
   const next: Record<string, unknown> = { ...loaded };
   for (const key of Object.keys(form) as (keyof HotelForm)[]) {
     if (mine(key)) next[key] = form[key];

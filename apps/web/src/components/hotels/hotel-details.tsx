@@ -58,12 +58,13 @@ export default function HotelDetails({ hotel, cities }: { hotel: HotelDetail; ci
    * Put another form on screen: after a save, or when the hotel was loaded
    * again. The uploader reads its list only when it mounts, so another list of
    * photos needs a new uploader. A new uploader would also drop a photo that is
-   * still uploading; only Discard (`dropUploads`) may do that.
+   * still uploading; only Discard (`dropUploads`) may do that. Discard always
+   * takes a new uploader, so a tile of a failed upload goes too.
    */
   const show = (to: HotelForm, dropUploads = false) => {
     const next = uploading && !dropUploads ? { ...to, photos: form.photos } : to;
     setForm(next);
-    if ((uploading && dropUploads) || next.photos.join('\n') !== form.photos.join('\n')) setPhotosKey((k) => k + 1);
+    if (dropUploads || next.photos.join('\n') !== form.photos.join('\n')) setPhotosKey((k) => k + 1);
     if (next.freeCancelHours !== form.freeCancelHours) setOtherCancel(!isPreset(next.freeCancelHours));
   };
   const discard = () => {
@@ -87,7 +88,8 @@ export default function HotelDetails({ hotel, cities }: { hotel: HotelDetail; ci
   }
 
   const changes = useMemo(() => hotelChanges(form, saved, mode), [form, saved, mode]);
-  const dirty = Object.keys(changes).length > 0;
+  // A photo that is still uploading is unsaved work too: leaving now would lose it.
+  const dirty = Object.keys(changes).length > 0 || uploading;
   useEffect(() => {
     setDirty('details', dirty);
     return () => setDirty('details', false);
@@ -139,7 +141,8 @@ export default function HotelDetails({ hotel, cities }: { hotel: HotelDetail; ci
       value={form[field]}
       onChange={(e) => set({ [field]: e.target.value })}
       className={inputCls(!!errors[field])}
-      dir={rtl ? 'rtl' : undefined}
+      // English reads left to right on the Arabic screen too. The address can be in either language.
+      dir={rtl ? 'rtl' : field === 'locationAddress' ? 'auto' : 'ltr'}
     />
   );
   const area = (field: 'descriptionEn' | 'descriptionAr', rtl?: boolean) => (
@@ -147,7 +150,7 @@ export default function HotelDetails({ hotel, cities }: { hotel: HotelDetail; ci
       value={form[field]}
       onChange={(e) => set({ [field]: e.target.value })}
       className={cn(inputCls(!!errors[field]), 'min-h-32 resize-y')}
-      dir={rtl ? 'rtl' : undefined}
+      dir={rtl ? 'rtl' : 'ltr'}
     />
   );
 

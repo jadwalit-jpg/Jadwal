@@ -226,6 +226,33 @@ describe('rebaseHotelForm: the hotel was loaded again while the form has changes
     expect(next.titleEn).toBe('Mine');
   });
 
+  test('a field that was touched and left with the same value follows the loaded hotel', () => {
+    const start = { ...seen, descriptionEn: 'A quiet hotel by the sea.', amenities: ['WIFI', 'PARKING'], extraBedPrice: '50' };
+    // Wi-Fi off and on again (the order changes), a space after the text, the same price typed another way.
+    const form = {
+      ...start,
+      locationAddress: 'New address',
+      amenities: ['PARKING', 'WIFI'],
+      descriptionEn: 'A quiet hotel by the sea. ',
+      extraBedPrice: '50.0',
+    };
+    const loaded = { ...start, amenities: ['WIFI', 'PARKING', 'GYM'], descriptionEn: 'Fifty rooms by the sea.', extraBedPrice: '80' };
+    const next = rebaseHotelForm(form, start, loaded);
+    expect(next).toEqual({ ...loaded, locationAddress: 'New address' });
+    expect(hotelChanges(next, loaded, 'vendor')).toEqual({ locationAddress: 'New address' });
+  });
+
+  test('a price that cannot be read stays in its box', () => {
+    const next = rebaseHotelForm({ ...seen, breakfastPrice: '5.' }, seen, { ...seen, breakfastPrice: '40' });
+    expect(next.breakfastPrice).toBe('5.');
+  });
+
+  test('photos the user changed stay, cover and gallery together', () => {
+    const start = { ...seen, photos: [photo(1), photo(2)] };
+    const next = rebaseHotelForm({ ...start, photos: [photo(2), photo(1)] }, start, { ...start, photos: [photo(1), photo(2), photo(3)] });
+    expect(next.photos).toEqual([photo(2), photo(1)]);
+  });
+
   test('an untouched form becomes the loaded hotel', () => {
     const loaded = { ...seen, titleAr: 'فندق اللؤلؤة الدوحة', photos: [photo(1)] };
     expect(rebaseHotelForm(seen, seen, loaded)).toEqual(loaded);

@@ -164,6 +164,10 @@ export default function NotificationBell({ align = 'end' }: { align?: 'start' | 
   }, [open]);
 
   const handleNotificationClick = useCallback((notif: Notification) => {
+    // A hotel editor with unsaved changes listens for this and asks before the
+    // page is left. On every other page nothing listens and nothing changes.
+    const leaves = !!notif.link && isSafeRelativePath(notif.link) && notif.link.split(/[?#]/)[0] !== window.location.pathname;
+    if (leaves && !window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
     if (!notif.read) markReadMutation.mutate(notif.id);
     // SECURITY: never call router.push with an unvalidated string from the API.
     // notif.link comes from the backend but is user-adjacent (customer text in
