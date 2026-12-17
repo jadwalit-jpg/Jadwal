@@ -9,6 +9,7 @@ import { nowInTimezone } from '../common/validators/timezone';
 import { publicReviewerName } from '../common/reviewer-name';
 import { COMMENT_APPROVED, publicComment } from './review-comment';
 import { qatarStartOfToday, trendingCurrentWhere } from '../common/utils/trending-ended';
+import { HOTELS_CATEGORY_ID } from '../hotels/hotel-constants';
 
 /**
  * Cache-Control values for public catalog GETs (Stream D, perf sprint).
@@ -133,12 +134,17 @@ export class CatalogController {
   async getCategories() {
     const cached = await this.refCache.get<unknown[]>('categories', 'roots');
     if (cached) return cached;
+    // The Hotels category is not a browse category: hotels have their own
+    // pages, and the listing forms read this list for their category pickers.
     const data = await this.prisma.client.category.findMany({
-      where: { parentId: null },
+      where: { parentId: null, id: { not: HOTELS_CATEGORY_ID } },
       select: {
         id: true, nameEn: true, nameAr: true, slug: true, image: true,
         _count: { select: { activities: true } },
-        children: { select: { id: true, nameEn: true, nameAr: true, slug: true } },
+        children: {
+          where: { id: { not: HOTELS_CATEGORY_ID } },
+          select: { id: true, nameEn: true, nameAr: true, slug: true },
+        },
       },
       orderBy: { nameEn: 'asc' },
     });
@@ -242,6 +248,8 @@ export class CatalogController {
     const [activities, categories] = await Promise.all([
       this.prisma.client.activity.findMany({
         where: {
+          // Hotels have no /activity/<slug> page.
+          listingType: 'ACTIVITY',
           status: 'ACTIVE',
           deletedAt: null,
           vendor: { status: 'ACTIVE', deletedAt: null },
@@ -251,7 +259,7 @@ export class CatalogController {
         take: SITEMAP_MAX,
       }),
       this.prisma.client.category.findMany({
-        where: { parentId: null },
+        where: { parentId: null, id: { not: HOTELS_CATEGORY_ID } },
         select: { slug: true, updatedAt: true },
         orderBy: { nameEn: 'asc' },
       }),
@@ -281,6 +289,8 @@ export class CatalogController {
     const skip = ((Number(page) || 1) - 1) * take;
 
     const where: any = {
+      // Hotels are never listed here (they are sold by room type elsewhere).
+      listingType: 'ACTIVITY',
       status: 'ACTIVE',
       // §B9 — exclude soft-deleted activities AND activities whose vendor
       // was soft-deleted. Without this filter, a deleted vendor's old
@@ -511,7 +521,7 @@ export class CatalogController {
     // against any future code path that might somehow bypass the
     // slug rename.
     const current = await this.prisma.client.activity.findFirst({
-      where: { slug, deletedAt: null },
+      where: { slug, deletedAt: null, listingType: 'ACTIVITY' },
       select: { id: true, categoryId: true, subCategoryId: true, countryId: true },
     });
 
@@ -520,6 +530,7 @@ export class CatalogController {
     return this.prisma.client.activity.findMany({
       where: {
         id: { not: current.id },
+        listingType: 'ACTIVITY',
         status: 'ACTIVE',
         deletedAt: null,
         vendor: { status: 'ACTIVE', deletedAt: null },
@@ -565,7 +576,8 @@ export class CatalogController {
     // endpoint, so the card, the page and the Product structured data agree.
     const [activity, ratingAgg, commented, perStar] = await Promise.all([
       this.prisma.client.activity.findFirst({
-        where: { slug, deletedAt: null },
+        // A hotel's slug answers 404 here, like a slug that does not exist.
+        where: { slug, deletedAt: null, listingType: 'ACTIVITY' },
         include: {
           // slug: the category crumb in the BreadcrumbList structured data.
           category: { select: { nameEn: true, nameAr: true, slug: true } },
@@ -611,7 +623,9 @@ export class CatalogController {
     }
 
     const { status: _vs, ...vendorPublic } = activity.vendor;
-    const { status: _as, ...rest } = activity;
+    // listingType is left out too: this answer keeps the keys it had before
+    // hotels, and the row is always an ACTIVITY here.
+    const { status: _as, listingType: _lt, ...rest } = activity;
 
     // Privacy: the reviewer is shown as first name + last initial ("Sara M." /
     // "سارة م."), or null when the account has no usable name (the web shows

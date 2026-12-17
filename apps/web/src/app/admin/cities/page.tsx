@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
@@ -25,6 +26,13 @@ import CustomSelect from '@/components/custom-select';
 const inputCls =
   'w-full px-4 py-2.5 bg-white dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all';
 const labelCls = 'block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5';
+
+// The areas window is loaded only when an admin opens it.
+const AreasManager = dynamic(() => import('./_components/areas-manager'), { ssr: false });
+
+// The "Areas" button of a city. Each row has it twice, for small and for large screens: see the cities table.
+const areasBtn =
+  'items-center rounded-lg px-2.5 py-1.5 font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-all cursor-pointer';
 
 function TableSkeleton() {
   return (
@@ -335,6 +343,7 @@ function CitiesTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCity, setEditingCity] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [areasCity, setAreasCity] = useState<{ id: string; nameEn: string } | null>(null);
   const [nameEn, setNameEn] = useState('');
   const [nameAr, setNameAr] = useState('');
   const [countryId, setCountryId] = useState('');
@@ -468,7 +477,19 @@ function CitiesTab() {
                 )}
                 {filteredCities.map((city: any) => (
                   <tr key={city.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                    <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{city.nameEn}</td>
+                    <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">
+                      {city.nameEn}
+                      {/* Below large screens the Actions column is off screen until the table is
+                          swiped sideways. So Areas is also here, under the name, 44 px high for a finger. */}
+                      <button
+                        type="button"
+                        onClick={() => setAreasCity({ id: city.id, nameEn: city.nameEn })}
+                        aria-label={`Areas of ${city.nameEn}`}
+                        className={`flex lg:hidden w-fit min-h-11 min-w-11 -ms-2.5 -mb-2 text-sm ${areasBtn}`}
+                      >
+                        Areas
+                      </button>
+                    </td>
                     <td className="px-6 py-4 text-gray-700 dark:text-slate-300" dir="rtl">{city.nameAr}</td>
                     <td className="px-6 py-4">
                       <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -478,6 +499,15 @@ function CitiesTab() {
                     <td className="px-6 py-4 text-gray-600 dark:text-slate-300 text-xs">{city._count?.activities ?? 0}</td>
                     <td className="px-6 py-4 text-end">
                       <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setAreasCity({ id: city.id, nameEn: city.nameEn })}
+                          aria-label={`Areas of ${city.nameEn}`}
+                          title="Areas of this city, used by hotels"
+                          className={`hidden lg:inline-flex text-xs ${areasBtn}`}
+                        >
+                          Areas
+                        </button>
                         <button type="button" onClick={() => openEditModal(city)} className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 transition-all cursor-pointer" title="Edit">
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -559,6 +589,8 @@ function CitiesTab() {
           </div>
         </div>
       )}
+
+      {areasCity && <AreasManager city={areasCity} onClose={() => setAreasCity(null)} />}
     </>
   );
 }

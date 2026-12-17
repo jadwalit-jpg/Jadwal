@@ -28,6 +28,7 @@ import {
   Languages,
   Menu,
   X,
+  BedDouble,
 } from 'lucide-react';
 
 // Label is a translation key suffix resolved via `t('vendor.nav.<labelKey>')`
@@ -44,6 +45,10 @@ const navItems = [
   { path: 'settings',         labelKey: 'settings',        icon: Settings },
 ] as const;
 
+// Hotels are added by Jadwal's team, so most vendors have none. The entry is
+// only shown to a vendor who has one; everyone else keeps the menu they know.
+const hotelsItem = { path: 'hotels', labelKey: 'hotels', icon: BedDouble } as const;
+
 export function VendorSidebar() {
   const pathname = usePathname();
   const params = useParams();
@@ -51,13 +56,16 @@ export function VendorSidebar() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { switchLanguage } = useLangSwitch();
   const { t, i18n } = useTranslation();
   const isAr = i18n.language === 'ar';
   // Delegate to the shared switcher (i18n-provider): flips the language and
   // shows the blur + spinner mask while the RSC refresh settles.
   const toggleLanguage = useCallback(() => {
+    // A switch redraws the whole page. The hotel editor cancels this event
+    // when it has unsaved changes and the vendor chooses to stay.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
     switchLanguage(isAr ? 'en' : 'ar');
   }, [switchLanguage, isAr]);
 
@@ -76,7 +84,26 @@ export function VendorSidebar() {
   });
   const pendingRefundCount = refundRequests?.length ?? 0;
 
+  // Same key as the hotels list, so the two share one request. Called here
+  // directly: this sidebar is built into every vendor page, and importing the
+  // hotel client would put a copy of it in each of them.
+  // Jadwal's team can add a vendor's first hotel at any time. So the list is
+  // asked for again when a vendor page opens or the tab is looked at again,
+  // once it is a minute old, and the entry shows without a full reload.
+  const { data: hotels } = useQuery({
+    queryKey: ['vendor-hotels', user?.id],
+    queryFn: () => api.get('/vendor/hotels').then((res) => res.data as unknown[]),
+    enabled: !!user,
+    staleTime: 60 * 1000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const items = hotels?.length ? [...navItems.slice(0, 2), hotelsItem, ...navItems.slice(2)] : navItems;
+
   const handleLogout = async () => {
+    // The hotel editor cancels this event when it has unsaved changes and the vendor chooses to stay.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
     await logout();
   };
 
@@ -140,7 +167,7 @@ export function VendorSidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto scrollbar-slim">
-        {navItems.map(({ path, labelKey, icon: Icon }) => {
+        {items.map(({ path, labelKey, icon: Icon }) => {
           const href = `${base}/${path}`;
           const isActive = pathname === href || (path !== 'dashboard' && pathname?.startsWith(href));
           const showBadge = path === 'refund-requests' && pendingRefundCount > 0;
@@ -156,7 +183,7 @@ export function VendorSidebar() {
               }`}
             >
               <Icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-teal-600 dark:text-teal-400' : 'text-gray-400 dark:text-slate-500'}`} />
-              <span className="flex-1">{t(`vendor.nav.${labelKey}`)}</span>
+              <span className="flex-1">{path === 'hotels' ? t('vendor.hotels.nav') : t(`vendor.nav.${labelKey}`)}</span>
               {showBadge && (
                 <span className="inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5">
                   {pendingRefundCount > 99 ? '99+' : pendingRefundCount}
