@@ -76,7 +76,7 @@ const hotelRow = (over: Record<string, unknown> = {}) => ({
   descriptionEn: 'A quiet hotel by the sea.',
   descriptionAr: 'فندق هادئ على البحر.',
   cityId: 'city-1',
-  city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' },
+  city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة', countryId: 'country-1', country: { currencyCode: 'QAR' } },
   locationAddress: 'Street 1, Doha',
   locationLat: 25.3,
   locationLng: 51.5,
@@ -127,12 +127,44 @@ async function build() {
   db.activity.findFirst.mockResolvedValue(hotelRow());
   db.city.findUnique.mockResolvedValue({ id: 'city-1', countryId: 'country-1', lat: 25.28, lng: 51.53 });
   db.area.findUnique.mockResolvedValue({ id: 'area-1', cityId: 'city-1' });
-  return { sut: mod.get(HotelsService), db, notifications };
+  return { sut: mod.get(HotelsService), db, notifications, prisma };
 }
 
-/** The data of the write to the hotel's own row (not the price and capacity sync). */
-function rowWrite(db: Awaited<ReturnType<typeof build>>['db']) {
-  return argOf(db.activity.update).data;
+type Db = Awaited<ReturnType<typeof build>>['db'];
+type Write = { where: unknown; data: Record<string, unknown>; select?: unknown };
+
+/** Every write to the hotel's own row, in the order it was sent. */
+const hotelRowWrites = (db: Db): Write[] => db.activity.update.mock.calls.map(([write]) => write as Write); // reads the test double
+
+/** The lock: the first statement of every change to a hotel. It only moves updatedAt. */
+const LOCK = { where: { id: HOTEL }, data: { updatedAt: expect.any(Date) }, select: { id: true } };
+const isLock = (write: Write) => write.select !== undefined && Object.keys(write.data).join() === 'updatedAt';
+
+/** The writes to the hotel's row after the lock. */
+const writesAfterLock = (db: Db) => hotelRowWrites(db).filter((write) => !isLock(write));
+
+/**
+ * The data of the write to the hotel's own columns (not the lock, not the
+ * price and capacity sync). {} when a save needed no such write.
+ */
+function rowWrite(db: Db): Record<string, unknown> {
+  return writesAfterLock(db).find((write) => !('pricePerPerson' in write.data))?.data ?? {};
+}
+
+type Spy = jest.Mock; // a jest test double
+
+/**
+ * The order in which the test double was called: "$transaction", then
+ * "activity.update" and so on. Proves what a transaction does first.
+ */
+function callOrder(prisma: { $transaction: Spy; _client: Record<string, Record<string, Spy>> }) {
+  const calls: [order: number, name: string][] = prisma.$transaction.mock.invocationCallOrder.map((order) => [order, '$transaction']); // reads the test double
+  for (const [model, methods] of Object.entries(prisma._client)) {
+    for (const [method, fn] of Object.entries(methods)) {
+      for (const order of fn.mock.invocationCallOrder) calls.push([order, `${model}.${method}`]); // reads the test double
+    }
+  }
+  return calls.sort((a, b) => a[0] - b[0]).map(([, name]) => name);
 }
 
 // ─── Who reaches which hotel ─────────────────────────────────────────────────
@@ -216,7 +248,7 @@ describe('HotelsService: lists', () => {
     titleEn: 'Sea Hotel',
     titleAr: 'فندق البحر',
     coverImage: null,
-    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' },
+    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة', countryId: 'country-1', country: { currencyCode: 'QAR' } },
     pricePerPerson: dec('650'),
     createdAt: new Date('2027-01-01T08:00:00.000Z'),
     hotelRoomTypes: [{ status: 'ACTIVE' }, { status: 'PENDING' }],
@@ -357,6 +389,41 @@ describe('HotelsService: create', () => {
     });
   });
 
+  it('refuses when another category already has the name or the slug of the Hotels category', async () => {
+    const { sut, db, notifications } = await buildForCreate();
+    db.category.findMany.mockResolvedValue([{ id: 'category-7' }]);
+    const attempt = sut.create(dto);
+    await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+    await expect(attempt).rejects.toMatchObject({
+      errorCode: 'HOTEL.CATEGORY_NAME_TAKEN',
+      message:
+        'Another category already uses the name or the slug of the Hotels category ("Hotels (Stays)"). Rename that category first.',
+    });
+    expect(db.category.findMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { id: HOTELS_CATEGORY_ID },
+          { nameEn: HOTELS_CATEGORY.nameEn },
+          { nameAr: HOTELS_CATEGORY.nameAr },
+          { slug: HOTELS_CATEGORY.slug },
+        ],
+      },
+      select: { id: true },
+    });
+    expect(db.category.upsert).not.toHaveBeenCalled();
+    expect(db.activity.create).not.toHaveBeenCalled();
+    expect(notifications.send).not.toHaveBeenCalled();
+  });
+
+  it('adds the hotel when the Hotels category is already there, or when its names are free', async () => {
+    const { sut, db } = await buildForCreate();
+    db.category.findMany.mockResolvedValue([{ id: HOTELS_CATEGORY_ID }]);
+    await expect(sut.create(dto)).resolves.toMatchObject({ id: HOTEL });
+    db.category.findMany.mockResolvedValue([]);
+    await expect(sut.create(dto)).resolves.toMatchObject({ id: HOTEL });
+    expect(db.activity.create).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves the star class, the commission and the area empty when not sent', async () => {
     const { sut, db } = await buildForCreate();
     await sut.create(dto);
@@ -468,7 +535,7 @@ describe('HotelsService: a vendor edits a live hotel', () => {
       checkInTime: '15:00',
       checkOutTime: '12:00',
     });
-    expect(db.activity.update).toHaveBeenCalled();
+    expect(rowWrite(db)).toMatchObject({ titleEn: 'Sea Hotel', checkOutTime: '12:00' });
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
   });
 
@@ -536,12 +603,49 @@ describe('HotelsService: a vendor edits a hotel that is not live', () => {
     );
   });
 
-  it('leaves a blocked hotel blocked when no review field changed', async () => {
+  it('sends a blocked hotel back on ANY save: a price or a setting is enough', async () => {
+    const saves = [{ breakfastPrice: 60 }, { freeCancelHours: 48 }, { kidsFreeUnderAge: 6 }, { titleEn: 'Sea Hotel' }];
+    for (const save of saves) {
+      const { sut, db, notifications } = await build();
+      db.activity.findFirst.mockResolvedValue(hotelRow({ status: 'BLOCKED' }));
+      await sut.updateForVendor(USER, HOTEL, save);
+
+      expect(rowWrite(db)).toMatchObject({ status: 'PENDING' });
+      // Admins are told once, and the sentence has no empty brackets.
+      expect(notifications.notifyAdmins).toHaveBeenCalledTimes(1);
+      const note = argOf(notifications.notifyAdmins);
+      expect(note.title).toBe('Hotel to review again');
+      expect(note.message).toBe('The vendor edited the blocked hotel "Sea Hotel". It is waiting for review again.');
+    }
+  });
+
+  it('names the changed fields a guest sees when a blocked hotel is sent back', async () => {
     const { sut, db, notifications } = await build();
     db.activity.findFirst.mockResolvedValue(hotelRow({ status: 'BLOCKED' }));
-    await sut.updateForVendor(USER, HOTEL, { titleEn: 'Sea Hotel', breakfastPrice: 60 });
-    expect(rowWrite(db)).not.toHaveProperty('status');
+    await sut.updateForVendor(USER, HOTEL, { titleEn: 'Sea Hotel Doha', breakfastPrice: 60 });
+    expect(argOf(notifications.notifyAdmins).message).toBe(
+      'The vendor edited the blocked hotel "Sea Hotel" (English name). It is waiting for review again.',
+    );
+  });
+
+  it('leaves a blocked hotel blocked for a request that carries nothing', async () => {
+    const { sut, db, notifications } = await build();
+    db.activity.findFirst.mockResolvedValue(hotelRow({ status: 'BLOCKED' }));
+    await sut.updateForVendor(USER, HOTEL, {});
+    expect(db.activity.update).not.toHaveBeenCalled();
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+  });
+
+  it('decides on the status read after the lock: a hotel refused a moment ago goes back for review', async () => {
+    const { sut, db, notifications } = await build();
+    // The first read only checks the hotel is there. The read inside the transaction is the truth.
+    db.activity.findFirst
+      .mockResolvedValueOnce({ id: HOTEL })
+      .mockResolvedValueOnce(hotelRow({ status: 'BLOCKED' }))
+      .mockResolvedValue(hotelRow({ status: 'PENDING' }));
+    await sut.updateForVendor(USER, HOTEL, { extraBedPrice: 150 });
+    expect(rowWrite(db)).toEqual({ status: 'PENDING' });
+    expect(notifications.notifyAdmins).toHaveBeenCalledTimes(1);
   });
 
   it('tells nobody while the hotel waits or is switched off', async () => {
@@ -602,7 +706,8 @@ describe('HotelsService: saving details', () => {
       // What a tampered request would carry if the body check let it through.
       ...({ pricePerPerson: 1, capacity: 999, status: 'ACTIVE', slug: 'x', vendorId: 'v' } as object),
     });
-    expect(Object.keys(rowWrite(db)).sort()).toEqual(['titleEn', 'updatedAt']);
+    expect(rowWrite(db)).toEqual({ titleEn: 'Sea Hotel Doha' });
+    expect(db.hotelDetails.upsert).not.toHaveBeenCalled();
   });
 
   it('stores amenities in the order of the fixed list', async () => {
@@ -614,8 +719,9 @@ describe('HotelsService: saving details', () => {
   it('moves updatedAt when only the settings changed', async () => {
     const { sut, db } = await build();
     await sut.updateForVendor(USER, HOTEL, { freeCancelHours: 12 });
-    expect(Object.keys(rowWrite(db))).toEqual(['updatedAt']);
-    expect(rowWrite(db).updatedAt).toBeInstanceOf(Date);
+    // The lock is a write of updatedAt, so no second write is needed.
+    expect(hotelRowWrites(db)).toEqual([LOCK]);
+    expect(argOf(db.hotelDetails.upsert).update).toEqual({ freeCancelHours: 12 });
   });
 
   it('works out price and capacity again when the kids policy changes', async () => {
@@ -633,7 +739,7 @@ describe('HotelsService: saving details', () => {
     const { sut, db } = await build();
     await sut.updateForVendor(USER, HOTEL, { titleEn: 'Sea Hotel Doha', extraBedPrice: 150 });
     expect(db.hotelRoomType.findMany).not.toHaveBeenCalled();
-    expect(db.activity.update).toHaveBeenCalledTimes(1);
+    expect(writesAfterLock(db)).toEqual([{ where: { id: HOTEL }, data: { titleEn: 'Sea Hotel Doha' } }]);
   });
 
   it('takes the hotel out of its area when the city changes', async () => {
@@ -659,7 +765,7 @@ describe('HotelsService: saving details', () => {
     const attempt = sut.updateForVendor(USER, HOTEL, { cityId: 'city-9' });
     await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
     await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.CITY_NOT_IN_COUNTRY' });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    expect(writesAfterLock(db)).toEqual([]);
   });
 
   it('checks a new area against the new city', async () => {
@@ -691,9 +797,115 @@ describe('HotelsService: saving details', () => {
     const attempt = sut.updateForVendor(USER, HOTEL, { gallery });
     await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
     await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.TOO_MANY_PHOTOS' });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    expect(writesAfterLock(db)).toEqual([]);
 
     await expect(sut.updateForVendor(USER, HOTEL, { gallery: gallery.slice(1) })).resolves.toBeDefined();
+  });
+});
+
+describe('HotelsService: each photo is stored once', () => {
+  it('drops a repeat in the gallery and keeps the first one', async () => {
+    const { sut, db } = await build();
+    await sut.updateForVendor(USER, HOTEL, { gallery: ['/a.webp', '/c.webp', '/a.webp', '/c.webp', '/d.webp'] });
+    expect(rowWrite(db)).toEqual({ gallery: ['/a.webp', '/c.webp', '/d.webp'] });
+  });
+
+  it('takes the cover photo out of a gallery that names it', async () => {
+    const { sut, db } = await build();
+    // The hotel's cover is /cover.webp.
+    await sut.updateForVendor(USER, HOTEL, { gallery: ['/cover.webp', '/a.webp'] });
+    expect(rowWrite(db)).toEqual({ gallery: ['/a.webp'] });
+  });
+
+  it('takes a new cover out of the gallery sent with it', async () => {
+    const { sut, db } = await build();
+    await sut.updateForVendor(USER, HOTEL, { coverImage: '/new.webp', gallery: ['/new.webp', '/a.webp', '/cover.webp'] });
+    // The old cover may stay in the gallery: it is no longer the cover.
+    expect(rowWrite(db)).toEqual({ coverImage: '/new.webp', gallery: ['/a.webp', '/cover.webp'] });
+  });
+
+  it('takes a gallery photo that becomes the cover out of the saved gallery', async () => {
+    const { sut, db, notifications } = await build();
+    // Saved gallery: /a.webp and /b.webp. Only the cover is sent.
+    await sut.updateForVendor(USER, HOTEL, { coverImage: '/b.webp' });
+    expect(rowWrite(db)).toEqual({ coverImage: '/b.webp', gallery: ['/a.webp'] });
+    expect(argOf(notifications.notifyAdmins).message).toContain('cover photo, photos');
+  });
+
+  it('leaves the saved gallery alone when the new cover is not in it', async () => {
+    const { sut, db } = await build();
+    await sut.updateForVendor(USER, HOTEL, { coverImage: '/new.webp' });
+    expect(rowWrite(db)).toEqual({ coverImage: '/new.webp' });
+  });
+
+  it('leaves the saved gallery alone when the cover is removed', async () => {
+    const { sut, db } = await build();
+    // Only a hotel that is not live may lose its cover.
+    db.activity.findFirst.mockResolvedValue(hotelRow({ status: 'INACTIVE' }));
+    await sut.updateForVendor(USER, HOTEL, { coverImage: null });
+    expect(rowWrite(db)).toEqual({ coverImage: null });
+  });
+
+  it('counts the photos after the repeats are dropped', async () => {
+    const { sut, db } = await build();
+    const nine = Array.from({ length: HOTEL_LIMITS.maxPhotos - 1 }, (_, i) => `/p${i}.webp`);
+    // Nine photos, the cover and one repeat: eleven sent, nine to store.
+    await expect(
+      sut.updateForVendor(USER, HOTEL, { gallery: ['/cover.webp', ...nine, '/p0.webp'] }),
+    ).resolves.toBeDefined();
+    expect(rowWrite(db)).toEqual({ gallery: nine });
+  });
+
+  it('does not report a gallery that only lost its repeats as a change', async () => {
+    const { sut, notifications } = await build();
+    // The same two photos as saved, one of them twice.
+    await sut.updateForVendor(USER, HOTEL, { gallery: ['/a.webp', '/b.webp', '/a.webp'] });
+    expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+  });
+});
+
+describe('HotelsService: one change to a hotel at a time', () => {
+  const HOTEL_WRITES: [string, (sut: HotelsService) => Promise<unknown>][] = [
+    ['a vendor saves the details', (sut) => sut.updateForVendor(USER, HOTEL, { titleEn: 'Sea Hotel Doha' })],
+    ['an admin saves the details', (sut) => sut.updateForAdmin(HOTEL, { descriptionEn: 'New text.' }, 5)],
+    ['an admin sets the commission', (sut) => sut.setCommission(HOTEL, 10)],
+    ['an admin changes the status', (sut) => sut.setStatus(HOTEL, { status: 'INACTIVE' })],
+    ['an admin refuses the hotel', (sut) => sut.setStatus(HOTEL, { status: 'BLOCKED', reason: 'Not a hotel.' })],
+  ];
+
+  it.each(HOTEL_WRITES)('%s: the lock is the first statement of the transaction', async (_name, write) => {
+    const { sut, db, prisma } = await build();
+    await write(sut);
+
+    const order = callOrder(prisma);
+    expect(order.filter((name) => name === '$transaction')).toHaveLength(1);
+    const inside = order.slice(order.indexOf('$transaction') + 1);
+    expect(inside[0]).toBe('activity.update');
+    expect(hotelRowWrites(db)[0]).toEqual(LOCK);
+    // Nothing is written to a hotel before the lock.
+    const before = order.slice(0, order.indexOf('$transaction'));
+    expect(before.filter((name) => !/\.(findFirst|findUnique|findMany|count)$/.test(name))).toEqual([]);
+  });
+
+  it('reads the hotel it decides on after the lock', async () => {
+    for (const write of [HOTEL_WRITES[0][1], HOTEL_WRITES[1][1], HOTEL_WRITES[3][1]]) {
+      const { sut, prisma } = await build();
+      await write(sut);
+      const order = callOrder(prisma);
+      const inside = order.slice(order.indexOf('$transaction') + 1);
+      expect(inside.slice(0, 2)).toEqual(['activity.update', 'activity.findFirst']);
+    }
+  });
+
+  it('keeps a live hotel complete when it went live a moment ago', async () => {
+    const { sut, db } = await build();
+    // The request arrived while the hotel was switched off. It is live by the time the lock is taken.
+    db.activity.findFirst.mockResolvedValueOnce({ id: HOTEL }).mockResolvedValue(hotelRow({ status: 'ACTIVE' }));
+    await expect(sut.updateForVendor(USER, HOTEL, { descriptionEn: '' })).rejects.toMatchObject({
+      errorCode: 'HOTEL.NOT_READY',
+      response: { params: { missing: 'DESCRIPTION' } },
+    });
+    expect(writesAfterLock(db)).toEqual([]);
   });
 });
 
@@ -711,7 +923,9 @@ describe('HotelsService: a live hotel keeps what it needed to go live', () => {
       await expect(attempt).rejects.toBeInstanceOf(ConflictException);
       await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.NOT_READY' });
       await expect(attempt).rejects.toMatchObject({ response: { params: { missing } } });
-      expect(db.activity.update).not.toHaveBeenCalled();
+      // Refused after the lock: the transaction ends there and nothing is saved.
+      expect(writesAfterLock(db)).toEqual([]);
+      expect(db.hotelDetails.upsert).not.toHaveBeenCalled();
     }
   });
 
@@ -750,7 +964,8 @@ describe('HotelsService: commission', () => {
   it('touches nothing else and tells nobody', async () => {
     const { sut, db, notifications } = await build();
     await sut.setCommission(HOTEL, 8);
-    expect(db.activity.update).not.toHaveBeenCalled();
+    // Only the lock touches the hotel's row.
+    expect(hotelRowWrites(db)).toEqual([LOCK]);
     expect(notifications.send).not.toHaveBeenCalled();
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
   });
@@ -784,7 +999,7 @@ describe('HotelsService: going live', () => {
       errorCode: 'HOTEL.NOT_READY',
       response: { params: { missing: 'STARS,DESCRIPTION,ADDRESS,PHOTO,ROOM_TYPE' } },
     });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    expect(writesAfterLock(db)).toEqual([]);
     expect(notifications.send).not.toHaveBeenCalled();
   });
 
@@ -831,7 +1046,21 @@ describe('HotelsService: going live', () => {
   it('says nothing twice: approving a live hotel again changes nothing', async () => {
     const { sut, db, notifications } = await build();
     await sut.setStatus(HOTEL, { status: 'ACTIVE' });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    expect(hotelRowWrites(db)).toEqual([LOCK]);
+    expect(notifications.send).not.toHaveBeenCalled();
+  });
+
+  it('checks the hotel as it is after the lock, not as it was when the request arrived', async () => {
+    const { sut, db, notifications } = await build();
+    // The vendor emptied the description while the admin pressed "put live".
+    db.activity.findFirst
+      .mockResolvedValueOnce({ id: HOTEL })
+      .mockResolvedValue(pending({ descriptionEn: '' }));
+    await expect(sut.setStatus(HOTEL, { status: 'ACTIVE' })).rejects.toMatchObject({
+      errorCode: 'HOTEL.NOT_READY',
+      response: { params: { missing: 'DESCRIPTION' } },
+    });
+    expect(writesAfterLock(db)).toEqual([]);
     expect(notifications.send).not.toHaveBeenCalled();
   });
 });

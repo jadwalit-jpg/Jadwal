@@ -72,9 +72,12 @@ export class HotelAccessService {
     };
   }
 
-  /** The hotel before a change. 404 for an activity, a deleted hotel or another vendor's hotel. */
-  async loadHotel(scope: HotelScope, hotelId: string): Promise<HotelWorkRow> {
-    const hotel = await this.prisma.client.activity.findFirst({
+  /**
+   * The hotel before a change. 404 for an activity, a deleted hotel or another vendor's hotel.
+   * Pass the transaction to read the hotel as it is after lockHotelRow().
+   */
+  async loadHotel(scope: HotelScope, hotelId: string, db: Db = this.prisma.client): Promise<HotelWorkRow> {
+    const hotel = await db.activity.findFirst({
       where: this.hotelWhere(scope, hotelId),
       select: HOTEL_WORK_SELECT,
     });
@@ -115,8 +118,8 @@ export class HotelAccessService {
   }
 
   /** A hotel may only sit in a city of its vendor's country. */
-  async assertCityInCountry(cityId: string, countryId: string) {
-    const city = await this.prisma.client.city.findUnique({
+  async assertCityInCountry(cityId: string, countryId: string, db: Db = this.prisma.client) {
+    const city = await db.city.findUnique({
       where: { id: cityId },
       select: { id: true, countryId: true, lat: true, lng: true },
     });
@@ -126,8 +129,8 @@ export class HotelAccessService {
     return city;
   }
 
-  async assertAreaInCity(areaId: string, cityId: string) {
-    const area = await this.prisma.client.area.findUnique({
+  async assertAreaInCity(areaId: string, cityId: string, db: Db = this.prisma.client) {
+    const area = await db.area.findUnique({
       where: { id: areaId },
       select: { id: true, cityId: true },
     });
@@ -138,11 +141,48 @@ export class HotelAccessService {
 }
 
 /**
+ * Locks the hotel's row until the transaction ends. Two changes to the same
+ * hotel then run one after the other, and the second one reads what the
+ * first one saved.
+ *
+ * EVERY transaction that changes a hotel, its room types, its date prices or
+ * its closed nights calls this as its FIRST statement, before it reads
+ * anything it decides on (how many room types there are, the next place in
+ * the order, whether the hotel is live, whether a room type is approved).
+ * Without it two saves sent together both read the old rows: the hotel's
+ * lowest price went wrong, the room type limit was passed, and a hotel could
+ * go live while its description was being emptied.
+ *
+ * Always the hotel row first and room type rows after it, so two
+ * transactions can never wait for each other. The write is the lock: the
+ * database makes the next transaction wait on this row.
+ */
+export async function lockHotelRow(tx: Db, hotelId: string): Promise<void> {
+  await tx.activity.update({ where: { id: hotelId }, data: { updatedAt: new Date() }, select: { id: true } });
+}
+
+/**
+ * A refused (BLOCKED) hotel goes back for review when its vendor changes a
+ * room type as well, not only the hotel's own details: the reason may have
+ * been about a room. Call it under the hotel's lock. True when the hotel moved
+ * back to PENDING, so the caller tells the admins once.
+ */
+export async function resubmitRefusedHotel(tx: Db, hotelId: string): Promise<boolean> {
+  const moved = await tx.activity.updateMany({
+    where: { id: hotelId, listingType: 'HOTEL', status: 'BLOCKED' },
+    data: { status: 'PENDING' },
+  });
+  return moved.count > 0;
+}
+
+/**
  * Keeps the two columns of the hotel's "activities" row that the rest of the
  * site reads: pricePerPerson (lowest nightly price on sale) and capacity.
  * They are never taken from a request. Call this inside the transaction of
  * every change to rates, room types or the kids policy, so the row can never
- * disagree with the room types.
+ * disagree with the room types. The transaction must hold the hotel's lock
+ * (lockHotelRow) from its start: these numbers are worked out from rows read
+ * here, and a save running beside this one would otherwise be missed.
  */
 export async function syncHotelRow(tx: Db, hotelId: string): Promise<void> {
   const rooms = await tx.hotelRoomType.findMany({

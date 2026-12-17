@@ -90,6 +90,13 @@ export function AdminSidebar({
 
   useEffect(() => setMounted(true), []);
 
+  function handleLogout() {
+    // The hotel editor listens for this while it has unsaved changes and can
+    // stop the sign-out. Nothing else listens, so every other screen signs out at once.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
+    onLogout();
+  }
+
   // Pop-out label shown on hover when the rail is collapsed (desktop only).
   // `group-hover` reveals it; `start-full` places it just outside the rail
   // (auto-flips for RTL). pointer-events-none so it never blocks the link.
@@ -228,7 +235,7 @@ export function AdminSidebar({
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={handleLogout}
             aria-label="Sign Out"
             className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium w-full transition-all duration-200 text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 cursor-pointer ${collapsed ? 'md:justify-center md:gap-0' : ''}`}
           >

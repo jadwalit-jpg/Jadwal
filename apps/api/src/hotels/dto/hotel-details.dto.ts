@@ -18,7 +18,7 @@ import {
 } from 'class-validator';
 import { ACTIVITY_TITLE_MESSAGE, ACTIVITY_TITLE_REGEX } from '../../common/validators/name-allowlist';
 import { HOTEL_AMENITIES, HOTEL_LIMITS } from '../hotel-constants';
-import { HH_MM_PATTERN, IsHotelImageUrl, IsOptionalNotNull, IsTwoDecimalNumber } from './validators';
+import { DropRepeats, HH_MM_PATTERN, IsHotelImageUrl, IsOptionalNotNull, IsTwoDecimalNumber } from './validators';
 
 /**
  * PATCH /vendor/hotels/:id. Every field may be left out.
@@ -87,6 +87,8 @@ export class UpdateHotelDetailsDto {
 
   // The real limit (cover + gallery) is checked in the service so the answer
   // carries HOTEL.TOO_MANY_PHOTOS. This cap only keeps the request small.
+  // The service also takes the cover photo out of the gallery.
+  @DropRepeats()
   @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(50)

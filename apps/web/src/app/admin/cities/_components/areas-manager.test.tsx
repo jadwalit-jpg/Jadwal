@@ -162,4 +162,30 @@ describe('AreasManager', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('closes on Escape, wherever the focus is', async () => {
+    open();
+    await screen.findByText('West Bay');
+    // Another key does nothing.
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('on Escape leaves the rename boxes first and the window after that', async () => {
+    const { patch } = open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit The Pearl' }));
+    type('Name (English)', 'The Pearl Island', row('Cancel'));
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Save' }), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.getByText('The Pearl')).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

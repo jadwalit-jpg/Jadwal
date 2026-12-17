@@ -4,7 +4,7 @@
  * Admin-only part of the hotel editor: the go-live checklist with the status
  * buttons, and the hotel's own commission. Loaded on the admin side only.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { HotelDetail } from '@/lib/hotel-types';
 import { adminHotelApi, type StatusBody } from './hotel-api';
@@ -14,7 +14,7 @@ import { Btn, Card, Confirm, GoLive, NumInput, StatusBadge, mutedCls, useHotel }
 type NewStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
 
 export default function HotelAdminPanel({ hotel, dirty }: { hotel: HotelDetail; dirty: boolean }) {
-  const { tt, hotelId, fail, done, setHotel } = useHotel();
+  const { tt, hotelId, fail, done, setHotel, setDirty } = useHotel();
   const [ask, setAsk] = useState<NewStatus | null>(null);
 
   const status = useMutation({
@@ -36,6 +36,12 @@ export default function HotelAdminPanel({ hotel, dirty }: { hotel: HotelDetail; 
     setPct(savedPct == null ? '' : String(savedPct));
   }
   const newPct = parseCommission(pct);
+  // A typed commission that is not saved yet counts as unsaved work, also when it cannot be read.
+  const pctDirty = newPct !== savedPct;
+  useEffect(() => {
+    setDirty('admin', pctDirty);
+    return () => setDirty('admin', false);
+  }, [pctDirty, setDirty]);
   const commission = useMutation({
     mutationFn: () => adminHotelApi.setCommission(hotelId, newPct ?? null),
     onSuccess: (data) => {
@@ -78,7 +84,7 @@ export default function HotelAdminPanel({ hotel, dirty }: { hotel: HotelDetail; 
           <div className="min-w-0 flex-1 sm:max-w-xs">
             <NumInput money value={pct} onChange={setPct} bad={newPct === undefined} suffix="%" aria-label={tt('admin.commission')} />
           </div>
-          <Btn kind="primary" busy={commission.isPending} disabled={newPct === undefined || newPct === savedPct} onClick={() => commission.mutate()}>
+          <Btn kind="primary" busy={commission.isPending} disabled={newPct === undefined || !pctDirty} onClick={() => commission.mutate()}>
             {tt('admin.commissionSave')}
           </Btn>
         </div>
@@ -92,6 +98,8 @@ export default function HotelAdminPanel({ hotel, dirty }: { hotel: HotelDetail; 
           yes={tt(ask === 'ACTIVE' ? 'admin.approve' : ask === 'INACTIVE' ? 'admin.offline' : 'admin.refuse')}
           danger={ask === 'BLOCKED'}
           reason={ask === 'BLOCKED'}
+          // The vendor's notification carries the whole reason, and it has room for 300 characters.
+          reasonMax={300}
           busy={status.isPending}
           onYes={(reason) => status.mutate(ask === 'BLOCKED' ? { status: ask, reason } : { status: ask })}
           onClose={() => setAsk(null)}

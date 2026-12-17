@@ -178,33 +178,41 @@ export interface EditOutcome {
   backToPending: boolean;
 }
 
-const NO_OUTCOME: EditOutcome = { notifyAdmins: false, backToPending: false };
+/** What a VENDOR's save carried: how many fields in all, and how many review fields really changed. */
+export interface VendorEdit {
+  sent: number;
+  reviewChanged: number;
+}
+
+/** An admin's edit, and a vendor's edit that needs no follow-up. */
+export const NO_EDIT_OUTCOME: EditOutcome = { notifyAdmins: false, backToPending: false };
 
 /**
- * What follows a VENDOR's edit of a hotel. `changed` is the number of review
- * fields that changed. A live hotel stays live and admins are told. A blocked
- * hotel goes back to PENDING. A hotel that is waiting or switched off is
- * looked at by an admin anyway.
+ * What follows a VENDOR's edit of a hotel. A refused (BLOCKED) hotel goes
+ * back to PENDING on any save, whatever was changed: the vendor was told to
+ * change it and save. A live hotel stays live, and admins are told when a
+ * review field changed. A hotel that is waiting or switched off is looked at
+ * by an admin anyway.
  */
-export function hotelEditOutcome(status: string, changed: number): EditOutcome {
-  if (changed === 0) return NO_OUTCOME;
-  if (status === 'ACTIVE') return { notifyAdmins: true, backToPending: false };
-  if (status === 'BLOCKED') return { notifyAdmins: true, backToPending: true };
-  return NO_OUTCOME;
+export function hotelEditOutcome(status: string, edit: VendorEdit): EditOutcome {
+  if (status === 'BLOCKED') {
+    return edit.sent > 0 ? { notifyAdmins: true, backToPending: true } : NO_EDIT_OUTCOME;
+  }
+  if (status === 'ACTIVE' && edit.reviewChanged > 0) return { notifyAdmins: true, backToPending: false };
+  return NO_EDIT_OUTCOME;
 }
 
 /**
- * The same for a room type. An approved room type the hotel paused is still
- * reported: the hotel can put it back on sale without a review.
+ * The same for a room type. A refused room type goes back to PENDING on any
+ * save, a new price included. An approved room type the hotel paused is
+ * still reported: the hotel can put it back on sale without a review.
  */
-export function roomTypeEditOutcome(
-  room: { status: string; approvedAt: Date | null },
-  changed: number,
-): EditOutcome {
-  if (changed === 0) return NO_OUTCOME;
-  if (room.status === 'BLOCKED') return { notifyAdmins: true, backToPending: true };
+export function roomTypeEditOutcome(room: { status: string; approvedAt: Date | null }, edit: VendorEdit): EditOutcome {
+  if (room.status === 'BLOCKED') {
+    return edit.sent > 0 ? { notifyAdmins: true, backToPending: true } : NO_EDIT_OUTCOME;
+  }
   const approved = room.approvedAt !== null && (room.status === 'ACTIVE' || room.status === 'INACTIVE');
-  return approved ? { notifyAdmins: true, backToPending: false } : NO_OUTCOME;
+  return approved && edit.reviewChanged > 0 ? { notifyAdmins: true, backToPending: false } : NO_EDIT_OUTCOME;
 }
 
 /**
@@ -216,6 +224,20 @@ export function vendorMayToggleRoomType(room: { status: string; approvedAt: Date
 }
 
 // ─── Photos, occupancy, order ────────────────────────────────────────────────
+
+/** Each photo once, in the order sent. A repeat is dropped, the first one stays. */
+export function uniquePhotos(urls: readonly string[]): string[] {
+  return [...new Set(urls)];
+}
+
+/**
+ * The gallery as it is stored: each photo once, and never the cover photo
+ * again. The cover is shown first on its own, so a second copy in the
+ * gallery would show the same photo twice.
+ */
+export function galleryWithoutRepeats(gallery: readonly string[], coverImage: string | null | undefined): string[] {
+  return uniquePhotos(gallery).filter((url) => url !== coverImage);
+}
 
 /** The cover photo takes one of the hotel's photo places, so the gallery gets one less. */
 export function assertHotelPhotoCount(gallery: readonly string[]): void {
@@ -402,10 +424,15 @@ export function assertBlockRequest(
 
 /**
  * The slug of a hotel, made from its English name the way the web's slugify()
- * makes an activity's. A name with no Latin letters or digits gives "hotel".
+ * makes an activity's. Accented letters keep their base letter ("Mövenpick"
+ * gives "movenpick"), because hotel brand names often have one. A name with
+ * no Latin letters or digits gives "hotel".
  */
 export function hotelSlugBase(titleEn: string): string {
   const slug = titleEn
+    // Split "ö" into "o" and its accent mark, then drop the marks.
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/\s+/g, '-')

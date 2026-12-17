@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { hotelAuditDetails } from '../../hotels/hotel-audit';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
@@ -33,7 +34,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap({
-        next: () => {
+        next: (response) => {
           // Audit DB write is async w.r.t. the response (we don't want a
           // slow audit-log INSERT to block the admin's HTTP roundtrip),
           // BUT failures must NOT be silently swallowed. The previous
@@ -53,7 +54,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
           // *inside* services that already use $transaction (B7
           // service-level pattern). The interceptor stays as the
           // belt-and-braces backstop with loud failure-logging.
-          this.logAction(req, method, null).catch((auditErr) => {
+          this.logAction(req, method, null, response).catch((auditErr) => {
             const kind = auditErr instanceof Error ? auditErr.name : 'UnknownError';
             this.logger.error(
               `Audit write failed for ${method} ${req.route?.path || req.url} (${kind})`,
@@ -75,20 +76,23 @@ export class AdminAuditInterceptor implements NestInterceptor {
     );
   }
 
-  private async logAction(req: any, method: string, error: string | null) {
+  private async logAction(req: any, method: string, error: string | null, response?: unknown) {
     const user = req.user;
     if (!user) return; // Guard didn't pass — nothing to log
 
     const route = req.route?.path || req.url;
-    const entityId = req.params?.id;
     const action = this.resolveAction(method, route);
     const entity = this.resolveEntity(route);
+    // A new hotel has no id in its route, so its row takes the id from the
+    // answer. Every other row keeps the id of the route, as before.
+    const entityId = action === 'CREATE_HOTEL' ? this.createdId(response) : req.params?.id;
 
     // Sanitize request body — never log passwords, tokens, or secrets
     // A body-less request (DELETE, or PATCH with no payload) has req.body
     // undefined; JSON.stringify(undefined) is undefined and the slice below
     // threw, so those actions were never audited. Log them with `{}`.
-    const safeBody = this.sanitizeBody(req.body) ?? {};
+    // Hotel routes also say which room type or closed period was changed.
+    const safeBody = hotelAuditDetails(route, req.params, this.sanitizeBody(req.body) ?? {});
     const details = error
       ? `FAILED: ${error} | ${JSON.stringify(safeBody)}`
       : JSON.stringify(safeBody);
@@ -131,6 +135,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
       'REVERT_PAYOUT_REQUEST',
       'UPDATE_VENDOR_COMMISSION',
       'UPDATE_HOTEL_COMMISSION', // changes every future payout of that hotel
+      'CREATE_HOTEL',            // a hotel may be created with its commission already set
       'UPDATE_LOYALTY_CONFIG',
       'ADJUST_USER_POINTS',
       'UPDATE_BOOKING_STATUS', // can flip a paid booking to CANCELLED → refund
@@ -145,6 +150,12 @@ export class AdminAuditInterceptor implements NestInterceptor {
       if (action.startsWith(prefix)) return 'FINANCIAL';
     }
     return 'OPERATIONAL';
+  }
+
+  /** The id of the row a create route answered with, when it has one. */
+  private createdId(response: unknown): string | undefined {
+    const id = (response as { id?: unknown } | null | undefined)?.id;
+    return typeof id === 'string' ? id : undefined;
   }
 
   /** Map HTTP method + route to a human-readable action */
@@ -271,7 +282,10 @@ export class AdminAuditInterceptor implements NestInterceptor {
     return 'Unknown';
   }
 
-  /** The part of a hotel a /admin/hotels route changes. entityId is always the hotel's id. */
+  /**
+   * The part of a hotel a /admin/hotels route changes. entityId is always the
+   * hotel's id; the room type and the closed period are named in the details.
+   */
   private resolveHotelEntity(route: string): string {
     if (route.includes('/blocks')) return 'HotelRoomBlock';
     if (route.includes('/date-prices')) return 'HotelRoomDatePrice';

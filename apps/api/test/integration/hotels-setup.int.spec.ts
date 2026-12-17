@@ -20,6 +20,7 @@
  *   9. areas of a city
  *  10. the Stays switch in the platform settings
  *  11. validation edges
+ *  12. changes that arrive at the same moment
  */
 import { ConsoleLogger, Global, INestApplication, Module, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -421,6 +422,8 @@ describe('1. an admin adds a hotel', () => {
       slug: 'pearl-bay-hotel', status: 'PENDING',
       titleEn: 'Pearl Bay Hotel', titleAr: 'فندق خليج اللؤلؤة', descriptionEn: '', descriptionAr: '',
       cityId: seed.city.id, city: { id: seed.city.id, nameEn: 'Doha', nameAr: 'الدوحة' },
+      // The country of the city, and the money its prices are in.
+      countryId: seed.country.id, currency: 'QAR',
       // The map pin starts on the city.
       locationAddress: '', locationLat: 25.28, locationLng: 51.53,
       coverImage: null, gallery: [], checkInTime: '15:00', checkOutTime: '12:00',
@@ -481,12 +484,43 @@ describe('1. an admin adds a hotel', () => {
     expect(second.slug).toMatch(/^pearl-bay-hotel-/);
   });
 
+  test('the first hotel is refused while another category has the name or the slug of the Hotels category (HOTEL.CATEGORY_NAME_TAKEN)', async () => {
+    const clashes = [
+      { nameEn: HOTELS_CATEGORY.nameEn, nameAr: 'فئة أخرى', slug: 'another-category' },
+      { nameEn: 'Another Category', nameAr: HOTELS_CATEGORY.nameAr, slug: 'another-category' },
+      { nameEn: 'Another Category', nameAr: 'فئة أخرى', slug: HOTELS_CATEGORY.slug },
+    ];
+    for (const data of clashes) {
+      const clash = await ctx.prisma.category.create({ data });
+      const res = await as(admin).post('/admin/hotels', { vendorId: seed.vendor.id, titleEn: 'Pearl Bay Hotel', titleAr: 'فندق خليج اللؤلؤة', cityId: seed.city.id });
+      expectHotelError(res, 409, 'CATEGORY_NAME_TAKEN');
+      // The admin is told what to do, not "a record already exists".
+      expect(res.body.message).toBe('Another category already uses the name or the slug of the Hotels category ("Hotels (Stays)"). Rename that category first.');
+      await ctx.prisma.category.delete({ where: { id: clash.id } });
+    }
+    // Nothing was made by the refused requests, and nobody was told.
+    expect(await ctx.prisma.activity.count({ where: { listingType: 'HOTEL' } })).toBe(0);
+    expect(await ctx.prisma.hotelDetails.count()).toBe(0);
+    expect(await ctx.prisma.category.findUnique({ where: { id: HOTELS_CATEGORY_ID } })).toBeNull();
+    expect(await vendorNotifications()).toHaveLength(0);
+
+    // With the name free the hotel is added. A category with another name never stood in the way.
+    await ctx.prisma.category.create({ data: { nameEn: 'Hotels', nameAr: 'فنادق', slug: 'hotels' } });
+    expect((await addHotel()).slug).toBe('pearl-bay-hotel');
+    expect(await ctx.prisma.category.findUniqueOrThrow({ where: { id: HOTELS_CATEGORY_ID } })).toMatchObject(HOTELS_CATEGORY);
+    expect((await addHotel()).slug).toMatch(/^pearl-bay-hotel-/);
+  });
+
   test('the slug comes from the English name: lower case, dashes, at most 60 characters, never a word the site uses', async () => {
     // What the API accepts as an activity slug (common/validators/slug-pattern.ts).
     const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
     const slugOf = async (titleEn: string) => (await addHotel({ titleEn })).slug as string;
 
     expect(await slugOf('St. Regis (Doha) & Spa: The One+')).toBe('st-regis-doha-spa-the-one');
+
+    // A letter with an accent keeps its letter: "ö" is "o", not a hole in the word.
+    expect(await slugOf('Mövenpick Hotel Doha')).toBe('movenpick-hotel-doha');
+    expect(await slugOf('Le Méridien')).toBe('le-meridien');
 
     // "explore", "about" and "forgot-password" are pages of the site.
     for (const [titleEn, reserved] of [['Explore', 'explore'], ['About', 'about'], ['Forgot Password', 'forgot-password']]) {
@@ -508,7 +542,7 @@ describe('1. an admin adds a hotel', () => {
     expect(long.length).toBeLessThanOrEqual(60);
 
     const stored = await ctx.prisma.activity.findMany({ where: { listingType: 'HOTEL' }, select: { slug: true } });
-    expect(stored).toHaveLength(7);
+    expect(stored).toHaveLength(9);
     for (const row of stored) expect(row.slug).toMatch(SLUG);
   });
 
@@ -842,7 +876,7 @@ describe('lists', () => {
     expect(all.data.find((h: Json) => h.id === pearl.id)).toEqual({
       id: pearl.id, slug: 'pearl-bay-hotel', status: 'PENDING', titleEn: 'Pearl Bay Hotel', titleAr: 'فندق خليج اللؤلؤة',
       coverImage: null, city: { id: seed.city.id, nameEn: 'Doha', nameAr: 'الدوحة' }, area: null, starRating: null,
-      roomTypeCount: 1, pendingRoomTypes: 1, fromPrice: '0.00', createdAt: pearl.createdAt,
+      roomTypeCount: 1, pendingRoomTypes: 1, fromPrice: '0.00', currency: 'QAR', createdAt: pearl.createdAt,
       vendor: { id: seed.vendor.id, businessNameEn: 'Test Biz', businessNameAr: 'تست', slug: 'test-biz' },
       commissionPct: '8.00',
     });
@@ -868,6 +902,12 @@ describe('lists', () => {
     for (const query of ['status=LIVE', 'limit=101', 'limit=0', 'page=0', 'vendorId=abc', 'sort=price']) {
       expect({ query, status: (await as(admin).get(`/admin/hotels?${query}`)).status }).toEqual({ query, status: 400 });
     }
+
+    // A page past the end is an empty page. A page no list could have is refused, not a 500.
+    expect(ok(await as(admin).get('/admin/hotels?page=100000'))).toMatchObject({ total: 2, page: 100000, data: [] });
+    for (const query of ['page=100001', 'page=9999999999999999999999', 'page=1e30']) {
+      expect({ query, status: (await as(admin).get(`/admin/hotels?${query}`)).status }).toEqual({ query, status: 400 });
+    }
   });
 
   test('GET /vendor/hotels: the vendor\'s own hotels, newest first, with no vendor block', async () => {
@@ -883,9 +923,43 @@ describe('lists', () => {
     expect(list[1]).toEqual({
       id: first.id, slug: 'pearl-bay-hotel', status: 'PENDING', titleEn: 'Pearl Bay Hotel', titleAr: 'فندق خليج اللؤلؤة',
       coverImage: null, city: { id: seed.city.id, nameEn: 'Doha', nameAr: 'الدوحة' }, area: null, starRating: 3,
-      roomTypeCount: 0, pendingRoomTypes: 0, fromPrice: '0.00', createdAt: first.createdAt,
+      roomTypeCount: 0, pendingRoomTypes: 0, fromPrice: '0.00', currency: 'QAR', createdAt: first.createdAt,
     });
     expect(ok(await as(other.actor).get('/vendor/hotels')).map((h: Json) => h.titleEn)).toEqual(['Desert Rose Inn']);
+  });
+
+  test('a hotel says which country it is in and which money its prices are in, in the detail and in the lists', async () => {
+    const oman = await addCountry();
+    const muscat = await addCity('Muscat', oman.id);
+    const omani = await addVendor('Muscat Stays', { countryId: oman.id });
+    const doha = await addHotel();
+    const inMuscat = await addHotel({ vendorId: omani.vendor.id, cityId: muscat.id, titleEn: 'Muscat Bay Hotel', titleAr: 'فندق خليج مسقط' });
+
+    // The answer that adds the hotel, and every read and save of it after that.
+    expect(inMuscat).toMatchObject({ countryId: oman.id, currency: 'OMR', cityId: muscat.id });
+    const reads: [Actor, string, Json][] = [
+      [admin, `/admin/hotels/${doha.id}`, { countryId: seed.country.id, currency: 'QAR' }],
+      [vendorA, `/vendor/hotels/${doha.id}`, { countryId: seed.country.id, currency: 'QAR' }],
+      [admin, `/admin/hotels/${inMuscat.id}`, { countryId: oman.id, currency: 'OMR' }],
+      [omani.actor, `/vendor/hotels/${inMuscat.id}`, { countryId: oman.id, currency: 'OMR' }],
+    ];
+    for (const [who, url, expected] of reads) {
+      const read = ok(await as(who).get(url));
+      expect({ url, countryId: read.countryId, currency: read.currency }).toEqual({ url, ...expected });
+      const saved = ok(await as(who).patch(url, { checkInTime: '14:00' }));
+      expect({ url, countryId: saved.countryId, currency: saved.currency }).toEqual({ url, ...expected });
+      // The city inside the answer is the same three keys as before.
+      expect(Object.keys(read.city).sort()).toEqual(['id', 'nameAr', 'nameEn']);
+      expect(Object.keys(saved.city).sort()).toEqual(['id', 'nameAr', 'nameEn']);
+    }
+
+    const adminList = ok(await as(admin).get('/admin/hotels')).data as Json[];
+    expect(Object.fromEntries(adminList.map((h) => [h.id, h.currency]))).toEqual({ [doha.id]: 'QAR', [inMuscat.id]: 'OMR' });
+    expect(ok(await as(omani.actor).get('/vendor/hotels')).map((h: Json) => [h.id, h.currency])).toEqual([[inMuscat.id, 'OMR']]);
+    for (const row of [...adminList, ...ok(await as(vendorA).get('/vendor/hotels'))]) {
+      expect(Object.keys(row.city).sort()).toEqual(['id', 'nameAr', 'nameEn']);
+      expect(row).not.toHaveProperty('countryId');
+    }
   });
 });
 
@@ -1250,6 +1324,40 @@ describe('5. approval', () => {
     }
   });
 
+  test('the reason of a refusal is gone once the room type is switched off, paused or back on sale', async () => {
+    const { hotelId, roomId } = await hotelWithRoom();
+    const url = `/vendor/hotels/${hotelId}/room-types/${roomId}`;
+    const stored = async () => {
+      const row = await ctx.prisma.hotelRoomType.findUniqueOrThrow({ where: { id: roomId } });
+      return { status: row.status, statusReason: row.statusReason };
+    };
+    await approveRoom(hotelId, roomId);
+
+    // Refused, then switched off by an admin: the reason does not stay behind.
+    expect(ok(await setRoomStatus(hotelId, roomId, { status: 'BLOCKED', reason: 'Wrong photos.' }))).toMatchObject({ status: 'BLOCKED', statusReason: 'Wrong photos.' });
+    expect(ok(await setRoomStatus(hotelId, roomId, { status: 'INACTIVE' }))).toMatchObject({ status: 'INACTIVE', statusReason: null });
+    expect(await stored()).toEqual({ status: 'INACTIVE', statusReason: null });
+    // It was approved once, so the hotel may put it back on sale. No old reason comes with it.
+    expect(ok(await as(vendorA).patch(`${url}/status`, { status: 'ACTIVE' }))).toMatchObject({ status: 'ACTIVE', statusReason: null });
+    expect(await stored()).toEqual({ status: 'ACTIVE', statusReason: null });
+
+    // A reason left on a row by an older version is cleared by a pause and by a resume.
+    for (const [from, to] of [['ACTIVE', 'INACTIVE'], ['INACTIVE', 'ACTIVE'], ['INACTIVE', 'INACTIVE']] as const) {
+      await ctx.prisma.hotelRoomType.update({ where: { id: roomId }, data: { status: from, statusReason: 'An old reason.' } });
+      expect(ok(await as(vendorA).patch(`${url}/status`, { status: to }))).toMatchObject({ status: to, statusReason: null });
+      expect(await stored()).toEqual({ status: to, statusReason: null });
+    }
+
+    // A refusal that is already saved when the pause arrives wins: 409, and nothing changes.
+    ok(await setRoomStatus(hotelId, roomId, { status: 'BLOCKED', reason: 'Not this room.' }));
+    const before = await hotelSnapshot(hotelId);
+    for (const status of ['ACTIVE', 'INACTIVE']) {
+      expectHotelError(await as(vendorA).patch(`${url}/status`, { status }), 409, 'ROOM_NOT_APPROVED');
+    }
+    expect(await hotelSnapshot(hotelId)).toEqual(before);
+    expect(await stored()).toEqual({ status: 'BLOCKED', statusReason: 'Not this room.' });
+  });
+
   test('an admin refuses a room type with a reason; the reason is stored, shown to the vendor and cleared by an approval', async () => {
     const { hotelId, roomId } = await hotelWithRoom({ nameEn: 'Garden Room' });
     await ctx.prisma.notification.deleteMany();
@@ -1363,6 +1471,40 @@ describe('5. approval', () => {
     }
     // Back to live: it still has everything it needs.
     expect(ok(await setHotelStatus(hotelId, { status: 'ACTIVE' })).status).toBe('ACTIVE');
+  });
+
+  test('the vendor always reads the whole reason of a refusal, however long the names are', async () => {
+    // A notification holds 500 characters. A long name gives way, the reason never does.
+    const longName = 'Grand '.repeat(33).trim(); // 197 characters
+    const hotel = await addHotel({ titleEn: longName });
+    const room = await addRoom(hotel.id, { nameEn: 'Suite '.repeat(20).trim() }); // 119 characters
+    await ctx.prisma.notification.deleteMany();
+    const lastNote = async () => (await vendorNotifications()).at(-1)!;
+
+    // A hotel's reason: 300 characters at most.
+    const hotelReason = `${'The licence has run out. '.repeat(12).slice(0, 296)} END`;
+    expect(hotelReason).toHaveLength(300);
+    expectInvalid(await setHotelStatus(hotel.id, { status: 'BLOCKED', reason: `${hotelReason}!` }), /reason/);
+    expect((await ctx.prisma.activity.findUniqueOrThrow({ where: { id: hotel.id } })).status).toBe('PENDING');
+    expect(await vendorNotifications()).toHaveLength(0);
+
+    expect(ok(await setHotelStatus(hotel.id, { status: 'BLOCKED', reason: hotelReason })).status).toBe('BLOCKED');
+    const hotelNote = await lastNote();
+    expect(hotelNote).toMatchObject({ type: 'ACTIVITY_REJECTED', title: 'Hotel not approved' });
+    expect(hotelNote.message.endsWith(`Reason: ${hotelReason}`)).toBe(true);
+    expect(hotelNote.message).toContain('Your hotel "Grand Grand');
+    expect(hotelNote.message.length).toBeLessThanOrEqual(500);
+
+    // A room type's reason: 500 characters at most, and it is kept on the room type too.
+    for (const length of [200, 430, 500]) {
+      const roomReason = `${'x'.repeat(length - 4)} END`;
+      expect(ok(await setRoomStatus(hotel.id, room.id, { status: 'BLOCKED', reason: roomReason }))).toMatchObject({ status: 'BLOCKED', statusReason: roomReason });
+      const roomNote = await lastNote();
+      expect(roomNote).toMatchObject({ type: 'ACTIVITY_REJECTED', title: 'Room type not approved' });
+      expect({ length, whole: roomNote.message.endsWith(roomReason), fits: roomNote.message.length <= 500 }).toEqual({ length, whole: true, fits: true });
+    }
+    expectInvalid(await setRoomStatus(hotel.id, room.id, { status: 'BLOCKED', reason: 'x'.repeat(501) }), /reason/);
+    expect(await vendorNotifications()).toHaveLength(4);
   });
 
   test('only an admin changes a hotel\'s status: a live hotel stays ACTIVE when its last room type is paused or removed', async () => {
@@ -1510,16 +1652,45 @@ describe('6. edits after approval', () => {
     await ctx.prisma.notification.deleteMany();
     const url = `/vendor/hotels/${hotelId}/room-types/${roomId}`;
 
-    // A price is not something the admin reviews: the room type stays refused.
-    expect(ok(await as(vendorA).patch(url, { rates: rates(480, 430), totalRooms: 9, minNights: 2 }))).toMatchObject({ status: 'BLOCKED' });
-    expect(await adminNotifications()).toHaveLength(0);
+    // What is not a save of the room type leaves it refused: an empty save, the calendar, the order, a refused save.
+    const stays: [string, () => request.Test, number][] = [
+      ['nothing sent', () => as(vendorA).patch(url, {}), 200],
+      ['no rate named', () => as(vendorA).patch(url, { rates: {} }), 200],
+      ['date price', () => as(vendorA).put(`${url}/date-prices`, { dates: [qatarDay(7)], minNights: 2 }), 200],
+      ['closed nights', () => as(vendorA).post(`${url}/blocks`, { startDate: qatarDay(9), endDate: qatarDay(10) }), 201],
+      ['order', () => as(vendorA).put(`/vendor/hotels/${hotelId}/room-types/order`, { ids: [roomId] }), 200],
+      ['a save that is refused', () => as(vendorA).patch(url, { maxAdults: 9 }), 400],
+      ['a save of the hotel', () => as(vendorA).patch(`/vendor/hotels/${hotelId}`, { breakfastPrice: 40 }), 200],
+    ];
+    for (const [what, act, status] of stays) {
+      expect({ what, status: (await act()).status }).toEqual({ what, status });
+      expect({ what, status: (await ctx.prisma.hotelRoomType.findUniqueOrThrow({ where: { id: roomId } })).status }).toEqual({ what, status: 'BLOCKED' });
+      expect({ what, told: (await adminNotifications()).length }).toEqual({ what, told: 0 });
+    }
 
-    const saved = ok(await as(vendorA).patch(url, { photos: ['/uploads/rooms/real-room.webp'] }));
-    expect(saved).toMatchObject({ status: 'PENDING', statusReason: 'The photos show another hotel.', photos: ['/uploads/rooms/real-room.webp'] });
+    // ANY save of the room type by its vendor sends it back for review: a new price is enough.
+    const priced = ok(await as(vendorA).patch(url, { rates: rates(480, 430) }));
+    expect(priced).toMatchObject({ status: 'PENDING', statusReason: 'The photos show another hotel.' });
+    const [note] = await adminNotifications();
+    expect(note).toMatchObject({ title: 'Room type to review again' });
+    // No field a guest sees changed, so the note names none.
+    expect(note.message).toBe('The vendor edited the refused room type "Deluxe King" of the hotel "Pearl Bay Hotel". It is waiting for review again.');
     await expectAdminsToldOnce(hotelId);
     // Waiting again: it is not on sale and the vendor cannot switch it on.
     expect((await rowNumbers(hotelId)).pricePerPerson).toBe(0);
     expectHotelError(await as(vendorA).patch(`${url}/status`, { status: 'ACTIVE' }), 409, 'ROOM_NOT_APPROVED');
+    // The admins were told at the change. More saves while it waits tell nobody.
+    expect(ok(await as(vendorA).patch(url, { totalRooms: 9, minNights: 2 }))).toMatchObject({ status: 'PENDING', statusReason: 'The photos show another hotel.' });
+    expect(await adminNotifications()).toHaveLength(0);
+
+    // The same for the room count, for values that are saved already, and for a photo.
+    for (const [payload, named] of [[{ totalRooms: 8 }, ''], [{ nameEn: 'Deluxe King', bedType: 'KING' }, ''], [{ photos: ['/uploads/rooms/real-room.webp'] }, ' (photos)']] as [Json, string][]) {
+      ok(await setRoomStatus(hotelId, roomId, { status: 'BLOCKED', reason: 'The photos show another hotel.' }));
+      await ctx.prisma.notification.deleteMany();
+      expect(ok(await as(vendorA).patch(url, payload))).toMatchObject({ status: 'PENDING', statusReason: 'The photos show another hotel.', ...payload });
+      expect((await adminNotifications())[0].message).toBe(`The vendor edited the refused room type "Deluxe King" of the hotel "Pearl Bay Hotel"${named}. It is waiting for review again.`);
+      await expectAdminsToldOnce(hotelId);
+    }
 
     // An admin's own edit of a refused room type leaves the decision as it is.
     ok(await setRoomStatus(hotelId, roomId, { status: 'BLOCKED', reason: 'Still the wrong photos.' }));
@@ -1529,17 +1700,104 @@ describe('6. edits after approval', () => {
   });
 
   test('a vendor edit of a refused hotel sends the hotel back to PENDING and tells the admins', async () => {
-    const { hotelId } = await liveHotel();
+    const { hotelId, roomId } = await liveHotel();
     ok(await setHotelStatus(hotelId, { status: 'BLOCKED', reason: 'The address is wrong.' }));
     await ctx.prisma.notification.deleteMany();
 
-    // The breakfast price is not reviewed: still refused.
-    expect(ok(await as(vendorA).patch(`/vendor/hotels/${hotelId}`, { breakfastPrice: 55 })).status).toBe('BLOCKED');
+    const hotelUrl = `/vendor/hotels/${hotelId}`;
+    const roomUrl = `${hotelUrl}/room-types/${roomId}`;
+    const refuse = async () => {
+      ok(await setHotelStatus(hotelId, { status: 'BLOCKED', reason: 'The address is wrong.' }));
+      await ctx.prisma.notification.deleteMany();
+    };
+
+    // What is not a save of the hotel's details or of a room type leaves it refused.
+    const stays: [string, () => request.Test, number][] = [
+      ['nothing sent', () => as(vendorA).patch(hotelUrl, {}), 200],
+      ['a save that is refused', () => as(vendorA).patch(hotelUrl, { gallery: Array.from({ length: 10 }, (_, i) => `/uploads/hotels/p-${i}.webp`) }), 400],
+      ['a field that is not the vendor\'s', () => as(vendorA).patch(hotelUrl, { starRating: 5 }), 400],
+      ['a room type edit with nothing sent', () => as(vendorA).patch(roomUrl, {}), 200],
+      ['a room type edit that is refused', () => as(vendorA).patch(roomUrl, { totalRooms: 0 }), 400],
+      ['an admin room type edit', () => as(admin).patch(`/admin/hotels/${hotelId}/room-types/${roomId}`, { totalRooms: 7 }), 200],
+      ['date price', () => as(vendorA).put(`${roomUrl}/date-prices`, { dates: [qatarDay(7)], minNights: 2 }), 200],
+      ['closed nights', () => as(vendorA).post(`${roomUrl}/blocks`, { startDate: qatarDay(9), endDate: qatarDay(10) }), 201],
+      ['order', () => as(vendorA).put(`${hotelUrl}/room-types/order`, { ids: [roomId] }), 200],
+      ['pause', () => as(vendorA).patch(`${roomUrl}/status`, { status: 'INACTIVE' }), 200],
+      ['an admin edit', () => as(admin).patch(`/admin/hotels/${hotelId}`, { descriptionEn: 'Edited by the office.' }), 200],
+    ];
+    for (const [what, act, status] of stays) {
+      expect({ what, status: (await act()).status }).toEqual({ what, status });
+      expect({ what, status: await hotelStatus(hotelId) }).toEqual({ what, status: 'BLOCKED' });
+      expect({ what, told: (await adminNotifications()).length + (await notificationsOf(secondAdmin.id)).length }).toEqual({ what, told: 0 });
+    }
+
+    // ANY save of the details by the vendor sends the hotel back for review: the breakfast price is enough.
+    expect(ok(await as(vendorA).patch(hotelUrl, { breakfastPrice: 55 })).status).toBe('PENDING');
+    expect(await hotelStatus(hotelId)).toBe('PENDING');
+    const [note] = await adminNotifications();
+    expect(note).toMatchObject({ title: 'Hotel to review again' });
+    // No field a guest sees changed, so the note names none.
+    expect(note.message).toBe('The vendor edited the blocked hotel "Pearl Bay Hotel". It is waiting for review again.');
+    await expectAdminsToldOnce(hotelId);
+    // The admins were told at the change. More saves while it waits tell nobody.
+    expect(ok(await as(vendorA).patch(hotelUrl, { locationAddress: 'Marina Walk 12, The Pearl' })).status).toBe('PENDING');
     expect(await adminNotifications()).toHaveLength(0);
 
-    expect(ok(await as(vendorA).patch(`/vendor/hotels/${hotelId}`, { locationAddress: 'Marina Walk 12, The Pearl' })).status).toBe('PENDING');
-    expect(await hotelStatus(hotelId)).toBe('PENDING');
+    // A field a guest sees is named in the note. Values that are saved already are a save too.
+    await refuse();
+    expect(ok(await as(vendorA).patch(hotelUrl, { locationAddress: 'Marina Walk 14, The Pearl', kidsFreeUnderAge: 6 })).status).toBe('PENDING');
+    expect((await adminNotifications())[0].message).toBe('The vendor edited the blocked hotel "Pearl Bay Hotel" (address). It is waiting for review again.');
     await expectAdminsToldOnce(hotelId);
+    await refuse();
+    expect(ok(await as(vendorA).patch(hotelUrl, { titleEn: 'Pearl Bay Hotel' })).status).toBe('PENDING');
+    await expectAdminsToldOnce(hotelId);
+  });
+
+  test('a vendor who changes, adds or removes a room type of a refused hotel sends the hotel back for review', async () => {
+    const { hotelId, roomId } = await liveHotel();
+    const roomsUrl = `/vendor/hotels/${hotelId}/room-types`;
+    const refuse = async () => {
+      ok(await setHotelStatus(hotelId, { status: 'BLOCKED', reason: 'The room photos are not of this hotel.' }));
+      await ctx.prisma.notification.deleteMany();
+    };
+    const hotelNote = { title: 'Hotel to review again', message: 'The vendor edited the blocked hotel "Pearl Bay Hotel". It is waiting for review again.' };
+
+    // A price is enough: the reason may have been about a room, and the vendor was told to change it and save.
+    await refuse();
+    expect(ok(await as(vendorA).patch(`${roomsUrl}/${roomId}`, { rates: rates(480, 430) })).status).toBe('ACTIVE');
+    expect(await hotelStatus(hotelId)).toBe('PENDING');
+    expect((await adminNotifications())[0]).toMatchObject(hotelNote);
+    await expectAdminsToldOnce(hotelId);
+    // While it waits, more saves tell nobody.
+    ok(await as(vendorA).patch(`${roomsUrl}/${roomId}`, { totalRooms: 9 }));
+    expect(await adminNotifications()).toHaveLength(0);
+
+    // A new room type: the admins hear about the room type and about the hotel.
+    await refuse();
+    const added = await addRoom(hotelId, { nameEn: 'Garden Twin', nameAr: 'غرفة توأم على الحديقة' });
+    expect(await hotelStatus(hotelId)).toBe('PENDING');
+    expect((await adminNotifications()).map((n) => n.title).sort()).toEqual(['Hotel to review again', 'New room type to review']);
+    await ctx.prisma.notification.deleteMany();
+
+    // A removed room type.
+    await refuse();
+    ok(await as(vendorA).delete(`${roomsUrl}/${added.id}`));
+    expect(await hotelStatus(hotelId)).toBe('PENDING');
+    expect((await adminNotifications())[0]).toMatchObject(hotelNote);
+    await expectAdminsToldOnce(hotelId);
+
+    // An admin's own room type changes never resubmit the hotel.
+    await refuse();
+    ok(await as(admin).patch(`/admin/hotels/${hotelId}/room-types/${roomId}`, { totalRooms: 6 }));
+    const byAdmin = await addRoom(hotelId, { nameEn: 'Office Room', nameAr: 'غرفة المكتب' }, admin);
+    ok(await as(admin).delete(`/admin/hotels/${hotelId}/room-types/${byAdmin.id}`));
+    expect(await hotelStatus(hotelId)).toBe('BLOCKED');
+    expect(await adminNotifications()).toHaveLength(0);
+
+    // A hotel that is not refused is left as it is.
+    ok(await setHotelStatus(hotelId, { status: 'INACTIVE' }));
+    ok(await as(vendorA).patch(`${roomsUrl}/${roomId}`, { totalRooms: 8 }));
+    expect(await hotelStatus(hotelId)).toBe('INACTIVE');
   });
 
   test('values that are already saved are not a change, in whatever form they are sent again', async () => {
@@ -1980,6 +2238,27 @@ describe('9. areas', () => {
     expect(ok(await as(admin).patch(`/admin/areas/${pearl.id}`, { nameEn: 'The Pearl', sortOrder: 3 }))).toMatchObject({ nameEn: 'The Pearl', sortOrder: 3 });
   });
 
+  test('spaces do not make a new name: a run of spaces is saved as one', async () => {
+    const pearl = await addArea(seed.city.id, 'The Pearl');
+    const westBay = await addArea(seed.city.id, 'West Bay');
+
+    for (const nameEn of ['West  Bay', 'West     Bay', '  west   BAY  ']) {
+      expectHotelError(await as(admin).post('/admin/areas', { cityId: seed.city.id, nameEn, nameAr: 'الخليج الغربي' }), 409, 'AREA_EXISTS');
+    }
+    expectHotelError(await as(admin).patch(`/admin/areas/${pearl.id}`, { nameEn: 'West  Bay' }), 409, 'AREA_EXISTS');
+    expect(await ctx.prisma.area.count()).toBe(2);
+
+    // A new name with spare spaces is saved clean, in both languages.
+    const created = ok(await as(admin).post('/admin/areas', { cityId: seed.city.id, nameEn: 'Lusail    Marina', nameAr: 'مارينا   لوسيل' }), 201);
+    expect(created).toMatchObject({ nameEn: 'Lusail Marina', nameAr: 'مارينا لوسيل' });
+    expect(await ctx.prisma.area.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({ nameEn: 'Lusail Marina', nameAr: 'مارينا لوسيل' });
+
+    // The same on a rename. An area's own name with spare spaces is still its own name.
+    expect(ok(await as(admin).patch(`/admin/areas/${westBay.id}`, { nameEn: 'West   Bay', nameAr: 'الخليج   الغربي' }))).toMatchObject({ nameEn: 'West Bay', nameAr: 'الخليج الغربي' });
+    expect(ok(await as(admin).patch(`/admin/areas/${westBay.id}`, { nameEn: 'West  Bay  Lagoon' }))).toMatchObject({ nameEn: 'West Bay Lagoon' });
+    expect((await ctx.prisma.area.findMany({ orderBy: { nameEn: 'asc' } })).map((area) => area.nameEn)).toEqual(['Lusail Marina', 'The Pearl', 'West Bay Lagoon']);
+  });
+
   test('the body is checked, the city must exist, and a city holds a limited number of areas', async () => {
     const good = { cityId: seed.city.id, nameEn: 'The Pearl', nameAr: 'اللؤلؤة' };
     const bad: Json[] = [
@@ -2136,6 +2415,12 @@ describe('10. platform settings: staysEnabled', () => {
       const res = await as(admin).patch(url, payload);
       expect({ payload, status: res.status }).toEqual({ payload, status: 400 });
     }
+    // null is not "off": it is refused as a wrong value, and never reaches the database.
+    for (const payload of [{ staysEnabled: null }, { platformName: 'Jadwal', staysEnabled: null }]) {
+      const res = await as(admin).patch(url, payload);
+      expect({ payload, status: res.status, about: [res.body.message].flat().join(' | ') }).toEqual({ payload, status: 400, about: expect.stringContaining('staysEnabled') });
+    }
+    expect(ok(await as(admin).get(url))).toMatchObject({ staysEnabled: true, platformName: 'Jadwal Test' });
     expect((await as(vendorA).patch(url, { staysEnabled: false })).status).toBe(403);
     expect((await as(customer).patch(url, { staysEnabled: false })).status).toBe(403);
     expect((await as(null).patch(url, { staysEnabled: false })).status).toBe(401);
@@ -2202,6 +2487,44 @@ describe('11. validation edges', () => {
     }
     // null removes the cover photo of a hotel that is not live.
     expect(ok(await as(vendorA).patch(hotelUrl, { coverImage: null })).coverImage).toBeNull();
+  });
+
+  test('each photo is stored once: a repeat is dropped, the first one kept, and the cover is not in the gallery', async () => {
+    const { hotelId, roomId } = await hotelWithRoom();
+    const photo = (name: string) => `/uploads/hotels/${name}.webp`;
+    const hotelUrl = `/vendor/hotels/${hotelId}`;
+    const storedHotel = async () => {
+      const row = await ctx.prisma.activity.findUniqueOrThrow({ where: { id: hotelId } });
+      return { coverImage: row.coverImage, gallery: row.gallery };
+    };
+
+    // The gallery: no photo twice, and never the cover.
+    const first = ok(await as(vendorA).patch(hotelUrl, { coverImage: photo('cover'), gallery: [photo('a'), photo('b'), photo('a'), photo('cover'), photo('c'), photo('b')] }));
+    expect({ coverImage: first.coverImage, gallery: first.gallery }).toEqual({ coverImage: photo('cover'), gallery: [photo('a'), photo('b'), photo('c')] });
+    expect(await storedHotel()).toEqual({ coverImage: photo('cover'), gallery: [photo('a'), photo('b'), photo('c')] });
+
+    // A gallery photo that becomes the cover leaves the gallery, for the vendor and for the admin.
+    expect(ok(await as(vendorA).patch(hotelUrl, { coverImage: photo('b') })).gallery).toEqual([photo('a'), photo('c')]);
+    expect(await storedHotel()).toEqual({ coverImage: photo('b'), gallery: [photo('a'), photo('c')] });
+    expect(ok(await as(admin).patch(`/admin/hotels/${hotelId}`, { gallery: [photo('b'), photo('d'), photo('d')] })).gallery).toEqual([photo('d')]);
+    // A new cover that is not in the gallery leaves the gallery alone.
+    expect(ok(await as(vendorA).patch(hotelUrl, { coverImage: photo('e') })).gallery).toEqual([photo('d')]);
+
+    // The limit counts what is kept: the cover and 9 others, however often they are named.
+    const nine = Array.from({ length: 9 }, (_, i) => photo(`n-${i + 1}`));
+    expect(ok(await as(vendorA).patch(hotelUrl, { gallery: [...nine, ...nine, photo('e')] })).gallery).toEqual(nine);
+    expectHotelError(await as(vendorA).patch(hotelUrl, { gallery: [...nine, photo('one-too-many')] }), 400, 'TOO_MANY_PHOTOS', { max: 10 });
+    expect(await storedHotel()).toEqual({ coverImage: photo('e'), gallery: nine });
+
+    // A room type: no photo twice, on a new one and on an edit.
+    const room = await addRoom(hotelId, { nameEn: 'Twin Room', photos: [photo('r1'), photo('r2'), photo('r1')] });
+    expect(room.photos).toEqual([photo('r1'), photo('r2')]);
+    const roomUrl = `${hotelUrl}/room-types/${roomId}`;
+    expect(ok(await as(vendorA).patch(roomUrl, { photos: [photo('r3'), photo('r3'), photo('r4'), photo('r3')] })).photos).toEqual([photo('r3'), photo('r4')]);
+    const ten = Array.from({ length: 10 }, (_, i) => photo(`t-${i + 1}`));
+    expect(ok(await as(admin).patch(`/admin/hotels/${hotelId}/room-types/${roomId}`, { photos: [...ten, ten[0], ten[9]] })).photos).toEqual(ten);
+    expect((await ctx.prisma.hotelRoomType.findUniqueOrThrow({ where: { id: roomId } })).photos).toEqual(ten);
+    expectInvalid(await as(vendorA).patch(roomUrl, { photos: [...ten, photo('one-too-many')] }), /photos/);
   });
 
   test('amenities come from the fixed list, each once; the bed type comes from its list', async () => {
@@ -2397,7 +2720,7 @@ describe('11. validation edges', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('audit log', () => {
-  test('every hotel change is written with its own action name; a commission change is FINANCIAL', async () => {
+  test('every hotel change is written with its own action name; a commission change and a new hotel are FINANCIAL', async () => {
     const area = await addArea(seed.city.id, 'The Pearl');
     const hotel = await addHotel();
     const adminUrl = `/admin/hotels/${hotel.id}`;
@@ -2443,10 +2766,281 @@ describe('audit log', () => {
 
     const commission = rows.find((r) => r.action === 'UPDATE_HOTEL_COMMISSION');
     expect(commission).toMatchObject({ actorType: 'ADMIN', actorId: admin.id, entity: 'Hotel', entityId: hotel.id, actionCategory: 'FINANCIAL' });
-    expect(rows.filter((r) => r.actionCategory === 'FINANCIAL').map((r) => r.action)).toEqual(['UPDATE_HOTEL_COMMISSION']);
-    // Every row of a hotel route points at the hotel.
-    for (const r of rows.filter((x) => x.action.includes('HOTEL') && x.action !== 'CREATE_HOTEL')) {
+    // A new hotel may carry a commission, so its row is kept as long as a commission change.
+    expect(rows.filter((r) => r.actionCategory === 'FINANCIAL').map((r) => r.action).sort()).toEqual(['CREATE_HOTEL', 'UPDATE_HOTEL_COMMISSION']);
+    // Every row of a hotel route points at the hotel, the row of the request that made it too.
+    for (const r of rows.filter((x) => x.action.includes('HOTEL'))) {
       expect({ action: r.action, entityId: r.entityId }).toEqual({ action: r.action, entityId: hotel.id });
     }
+
+    // A change to one room type or one closed period says which one, first in the details.
+    const detailsOf = (actorType: 'ADMIN' | 'VENDOR', action: string) =>
+      rows.filter((r) => r.actorType === actorType && r.action === action).map((r) => r.details);
+    expect(detailsOf('VENDOR', 'UPDATE_HOTEL_ROOM_TYPE')).toEqual([JSON.stringify({ roomTypeId: room.id, totalRooms: 12 })]);
+    expect(detailsOf('ADMIN', 'UPDATE_HOTEL_ROOM_TYPE')).toEqual([JSON.stringify({ roomTypeId: second.id, totalRooms: 3 })]);
+    expect(detailsOf('ADMIN', 'UPDATE_HOTEL_ROOM_TYPE_STATUS')).toEqual([JSON.stringify({ roomTypeId: room.id, status: 'ACTIVE' })]);
+    expect(detailsOf('VENDOR', 'UPDATE_HOTEL_ROOM_TYPE_STATUS')).toEqual([JSON.stringify({ roomTypeId: room.id, status: 'INACTIVE' })]);
+    expect(detailsOf('VENDOR', 'SET_HOTEL_DATE_PRICES')).toEqual([JSON.stringify({ roomTypeId: room.id, dates: [qatarDay(3)], minNights: 2 })]);
+    expect(detailsOf('ADMIN', 'CREATE_HOTEL_ROOM_BLOCK')).toEqual([JSON.stringify({ roomTypeId: room.id, startDate: qatarDay(7), endDate: qatarDay(8) })]);
+    expect(detailsOf('VENDOR', 'DELETE_HOTEL_ROOM_BLOCK')).toEqual([JSON.stringify({ roomTypeId: room.id, blockId: vendorBlock.id })]);
+    expect(detailsOf('ADMIN', 'DELETE_HOTEL_ROOM_BLOCK')).toEqual([JSON.stringify({ roomTypeId: room.id, blockId: adminBlock.id })]);
+    expect(detailsOf('VENDOR', 'DELETE_HOTEL_ROOM_TYPE')).toEqual([JSON.stringify({ roomTypeId: room.id })]);
+    expect(detailsOf('ADMIN', 'DELETE_HOTEL_ROOM_TYPE')).toEqual([JSON.stringify({ roomTypeId: second.id })]);
+    // Routes that name no room type write the request as before.
+    expect(detailsOf('ADMIN', 'UPDATE_HOTEL_COMMISSION')).toEqual([JSON.stringify({ commissionPct: 12 })]);
+    expect(detailsOf('ADMIN', 'UPDATE_HOTEL_STATUS')).toEqual([JSON.stringify({ status: 'INACTIVE' })]);
+    expect(detailsOf('VENDOR', 'UPDATE_HOTEL')).toEqual([JSON.stringify({ breakfastPrice: 60 })]);
+    expect(detailsOf('VENDOR', 'REORDER_HOTEL_ROOM_TYPES')).toEqual([JSON.stringify({ ids: [second.id, room.id] })]);
+    expect(detailsOf('ADMIN', 'UPDATE_AREA')).toEqual([JSON.stringify({ sortOrder: 4 })]);
   });
+
+  test('a hotel added with a commission: the row is FINANCIAL and names the new hotel; a refused request names none', async () => {
+    const hotel = await addHotel({ starRating: 4, commissionPct: 12.5 });
+    expectHotelError(await as(admin).post('/admin/hotels', { vendorId: seed.vendor.id, titleEn: 'No Such City Hotel', titleAr: 'فندق', cityId: crypto.randomUUID(), commissionPct: 3 }), 400, 'CITY_NOT_IN_COUNTRY');
+    // A change that fails keeps the id of the room type as well.
+    const room = await addRoom(hotel.id);
+    expectHotelError(await as(vendorA).patch(`/vendor/hotels/${hotel.id}/room-types/${room.id}/status`, { status: 'ACTIVE' }), 409, 'ROOM_NOT_APPROVED');
+    // A body that names another room type does not replace the one in the address.
+    expectInvalid(await as(vendorA).patch(`/vendor/hotels/${hotel.id}/room-types/${room.id}`, { roomTypeId: crypto.randomUUID(), totalRooms: 4 }));
+    await auditWritten();
+
+    const rows = await ctx.prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' } });
+    const created = rows.filter((r) => r.action === 'CREATE_HOTEL');
+    expect(created).toHaveLength(2);
+    const [added, refused] = created[0].details!.startsWith('FAILED') ? [created[1], created[0]] : created;
+    expect(added).toMatchObject({ actorType: 'ADMIN', actorId: admin.id, entity: 'Hotel', entityId: hotel.id, actionCategory: 'FINANCIAL' });
+    expect(JSON.parse(added.details!)).toMatchObject({ vendorId: seed.vendor.id, starRating: 4, commissionPct: 12.5 });
+    expect(refused).toMatchObject({ entity: 'Hotel', entityId: null, actionCategory: 'FINANCIAL' });
+    expect(refused.details).toMatch(/^FAILED: /);
+
+    const toggle = rows.find((r) => r.action === 'UPDATE_HOTEL_ROOM_TYPE_STATUS')!;
+    expect(toggle).toMatchObject({ actorType: 'VENDOR', entityId: hotel.id, actionCategory: 'OPERATIONAL' });
+    expect(toggle.details).toMatch(/^FAILED: /);
+    expect(toggle.details).toContain(`{"roomTypeId":"${room.id}","status":"ACTIVE"}`);
+    const edit = rows.find((r) => r.action === 'UPDATE_HOTEL_ROOM_TYPE')!;
+    expect(edit.details).toContain(`{"roomTypeId":"${room.id}",`);
+    expect(edit.details!.match(/roomTypeId/g)).toHaveLength(1);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 12. Changes that arrive at the same moment
+// ═══════════════════════════════════════════════════════════════════════════
+// Every change to a hotel first locks the hotel's row, so two changes to one
+// hotel run one after the other and the second decides on what the first
+// left. These tests send requests together on purpose. Without the lock most
+// of them fail within a few rounds.
+
+describe('12. changes that arrive at the same moment', () => {
+  /** What the hotel's row must hold, worked out from the room types and rates as they are stored. */
+  async function trueNumbers(hotelId: string) {
+    const rooms = await ctx.prisma.hotelRoomType.findMany({
+      where: { activityId: hotelId, deletedAt: null },
+      select: { status: true, totalRooms: true, maxAdults: true, maxKids: true, rates: { select: { pricePerNight: true, isActive: true } } },
+    });
+    const onSale = rooms.filter((r) => r.status === 'ACTIVE').flatMap((r) => r.rates.filter((rate) => rate.isActive).map((rate) => Number(rate.pricePerNight)));
+    return {
+      pricePerPerson: onSale.length > 0 ? Math.min(...onSale) : 0,
+      capacity: Math.max(1, rooms.reduce((sum, r) => sum + r.totalRooms * (r.maxAdults + r.maxKids), 0)),
+    };
+  }
+
+  /** The app writes an error line for a request that is refused. Some are expected here. */
+  async function quietly<T>(run: () => Promise<T>): Promise<T> {
+    app.useLogger(false);
+    try { return await run(); } finally { app.useLogger(new ConsoleLogger()); }
+  }
+
+  test('two price edits on two room types of one hotel: the price on the hotel row is the lowest rate on sale', async () => {
+    const { hotelId, roomId } = await liveHotel();
+    const second = await addRoom(hotelId, { nameEn: 'Second Room' });
+    await approveRoom(hotelId, second.id);
+    expect(await rowNumbers(hotelId)).toEqual(await trueNumbers(hotelId));
+
+    for (let round = 0; round < 12; round += 1) {
+      // The lowest price moves from one room type to the other every round.
+      const [low, high] = [150 + round, 600 + round];
+      const [mine, theirs] = round % 2 === 0 ? [low, high] : [high, low];
+      const [byVendor, byAdmin] = await Promise.all([
+        as(vendorA).patch(`/vendor/hotels/${hotelId}/room-types/${roomId}`, { rates: rates(mine + 50, mine), totalRooms: 10 + round }),
+        as(admin).patch(`/admin/hotels/${hotelId}/room-types/${second.id}`, { rates: rates(theirs + 50, theirs), totalRooms: 20 + round }),
+      ]);
+      expect({ round, vendor: byVendor.status, admin: byAdmin.status }).toEqual({ round, vendor: 200, admin: 200 });
+      const numbers = await rowNumbers(hotelId);
+      expect({ round, ...numbers }).toEqual({ round, ...(await trueNumbers(hotelId)) });
+      expect({ round, pricePerPerson: numbers.pricePerPerson }).toEqual({ round, pricePerPerson: low });
+    }
+    // The list reads the same column.
+    const listed = ok(await as(vendorA).get('/vendor/hotels')).find((h: Json) => h.id === hotelId);
+    expect(Number(listed.fromPrice)).toBe((await trueNumbers(hotelId)).pricePerPerson);
+  }, 60_000);
+
+  test('a pause, a removal and a price edit sent together still leave the right price and capacity', async () => {
+    const { hotelId, roomId } = await liveHotel();
+    const second = await addRoom(hotelId, { nameEn: 'Second Room', rates: rates(300, 250) });
+    const third = await addRoom(hotelId, { nameEn: 'Third Room', rates: rates(200, 180) });
+    await approveRoom(hotelId, second.id);
+    await approveRoom(hotelId, third.id);
+
+    const answers = await Promise.all([
+      as(vendorA).patch(`/vendor/hotels/${hotelId}/room-types/${third.id}/status`, { status: 'INACTIVE' }),
+      as(vendorA).delete(`/vendor/hotels/${hotelId}/room-types/${second.id}`),
+      as(admin).patch(`/admin/hotels/${hotelId}/room-types/${roomId}`, { rates: rates(420, 390), totalRooms: 4 }),
+      as(vendorA).patch(`/vendor/hotels/${hotelId}`, { kidsFreeUnderAge: 6 }),
+    ]);
+    expect(answers.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+    expect(await rowNumbers(hotelId)).toEqual(await trueNumbers(hotelId));
+    expect((await rowNumbers(hotelId)).pricePerPerson).toBe(390);
+  });
+
+  test('room types added together near the limit: never more than 30, and no place in the order used twice', async () => {
+    const hotel = await addHotel();
+    await addRoom(hotel.id, { nameEn: 'Room 1' });
+    await ctx.prisma.hotelRoomType.createMany({
+      data: Array.from({ length: HOTEL_LIMITS.maxRoomTypes - 3 }, (_, i) => ({
+        activityId: hotel.id, nameEn: `Room ${i + 2}`, nameAr: 'غرفة', descriptionEn: '', descriptionAr: '', bedType: 'KING', totalRooms: 1, sortOrder: i + 1,
+      })),
+    });
+    expect(await ctx.prisma.hotelRoomType.count({ where: { activityId: hotel.id } })).toBe(28);
+
+    // Six at once, from the vendor and from the admin. Two places are left.
+    const answers = await quietly(() => Promise.all(Array.from({ length: 6 }, (_, i) => {
+      const who = i % 2 === 0 ? vendorA : admin;
+      const base = who === admin ? '/admin/hotels' : '/vendor/hotels';
+      return as(who).post(`${base}/${hotel.id}/room-types`, roomBody({ nameEn: `Late Room ${i + 1}` }));
+    })));
+
+    const statuses = answers.map((res) => res.status).sort();
+    expect(statuses).toEqual([201, 201, 409, 409, 409, 409]);
+    for (const res of answers.filter((r) => r.status === 409)) expectHotelError(res, 409, 'TOO_MANY_ROOM_TYPES', { max: 30 });
+
+    const rooms = await ctx.prisma.hotelRoomType.findMany({ where: { activityId: hotel.id, deletedAt: null }, select: { sortOrder: true } });
+    expect(rooms).toHaveLength(HOTEL_LIMITS.maxRoomTypes);
+    expect(new Set(rooms.map((r) => r.sortOrder)).size).toBe(HOTEL_LIMITS.maxRoomTypes);
+    expect(answers.filter((r) => r.status === 201).map((r) => r.body.sortOrder).sort()).toEqual([28, 29]);
+    expect(await rowNumbers(hotel.id)).toEqual(await trueNumbers(hotel.id));
+  }, 30_000);
+
+  test('room types added together to a new hotel: each gets its own place in the order', async () => {
+    const hotel = await addHotel();
+    const answers = await Promise.all(Array.from({ length: 5 }, (_, i) =>
+      as(vendorA).post(`/vendor/hotels/${hotel.id}/room-types`, roomBody({ nameEn: `Room ${i + 1}`, totalRooms: i + 1 }))));
+    expect(answers.map((res) => res.status)).toEqual([201, 201, 201, 201, 201]);
+    expect(answers.map((res) => res.body.sortOrder).sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(await rowNumbers(hotel.id)).toEqual(await trueNumbers(hotel.id));
+    // 1 + 2 + 3 + 4 + 5 rooms, each for 3 adults and 2 children.
+    expect((await rowNumbers(hotel.id)).capacity).toBe(75);
+  });
+
+  test('an approval and a vendor edit that empties the description: a live hotel never ends up without one', async () => {
+    const { hotelId } = await liveHotel();
+
+    for (let round = 0; round < 8; round += 1) {
+      // Complete and switched off, as before every round.
+      ok(await setHotelStatus(hotelId, { status: 'INACTIVE' }));
+      ok(await as(admin).patch(`/admin/hotels/${hotelId}`, { descriptionEn: READY_DETAILS.descriptionEn }));
+
+      const [goLive, emptied] = await quietly(() => Promise.all([
+        setHotelStatus(hotelId, { status: 'ACTIVE' }),
+        as(vendorA).patch(`/vendor/hotels/${hotelId}`, { descriptionEn: '' }),
+      ]));
+
+      // One of the two came first. The other is refused: the hotel is not ready, or may not lose its text.
+      expect({ round, statuses: [goLive.status, emptied.status].sort() }).toEqual({ round, statuses: [200, 409] });
+      expectHotelError(goLive.status === 409 ? goLive : emptied, 409, 'NOT_READY', { missing: 'DESCRIPTION' });
+      const row = await ctx.prisma.activity.findUniqueOrThrow({ where: { id: hotelId }, select: { status: true, descriptionEn: true } });
+      expect({ round, ...row }).toEqual(
+        goLive.status === 200
+          ? { round, status: 'ACTIVE', descriptionEn: READY_DETAILS.descriptionEn }
+          : { round, status: 'INACTIVE', descriptionEn: '' },
+      );
+    }
+  }, 60_000);
+
+  test('the same for the cover photo, the address and the last room type on sale', async () => {
+    const { hotelId, roomId } = await liveHotel();
+    const hotelUrl = `/vendor/hotels/${hotelId}`;
+    const edits: [string, () => request.Test, () => Promise<unknown>][] = [
+      ['PHOTO', () => as(vendorA).patch(hotelUrl, { coverImage: null }), async () => ok(await as(admin).patch(`/admin/hotels/${hotelId}`, { coverImage: READY_DETAILS.coverImage }))],
+      ['ADDRESS', () => as(vendorA).patch(hotelUrl, { locationAddress: '' }), async () => ok(await as(admin).patch(`/admin/hotels/${hotelId}`, { locationAddress: READY_DETAILS.locationAddress }))],
+    ];
+    for (const [missing, edit, restore] of edits) {
+      for (let round = 0; round < 3; round += 1) {
+        // Complete and switched off, as before every round.
+        ok(await setHotelStatus(hotelId, { status: 'INACTIVE' }));
+        await restore();
+        const [goLive, emptied] = await quietly(() => Promise.all([setHotelStatus(hotelId, { status: 'ACTIVE' }), edit()]));
+        expect({ missing, round, statuses: [goLive.status, emptied.status].sort() }).toEqual({ missing, round, statuses: [200, 409] });
+        expectHotelError(goLive.status === 409 ? goLive : emptied, 409, 'NOT_READY', { missing });
+        const detail = ok(await as(admin).get(`/admin/hotels/${hotelId}`));
+        // Live means complete, whichever request came first.
+        expect({ missing, round, live: detail.status === 'ACTIVE', complete: detail.goLive.missing.length === 0 }).toEqual({ missing, round, live: goLive.status === 200, complete: goLive.status === 200 });
+      }
+    }
+
+    // Going live needs a room type on sale. A pause that lands with the approval is seen by it, or comes after it.
+    for (let round = 0; round < 3; round += 1) {
+      ok(await setHotelStatus(hotelId, { status: 'INACTIVE' }));
+      await edits[0][2]();
+      await edits[1][2]();
+      await ctx.prisma.hotelRoomType.update({ where: { id: roomId }, data: { status: 'ACTIVE' } });
+      const [goLive, paused] = await quietly(() => Promise.all([
+        setHotelStatus(hotelId, { status: 'ACTIVE' }),
+        as(vendorA).patch(`${hotelUrl}/room-types/${roomId}/status`, { status: 'INACTIVE' }),
+      ]));
+      expect({ round, paused: paused.status }).toEqual({ round, paused: 200 });
+      // The approval either saw the room type on sale (200) or saw it paused (409). It never answered 200 on a guess.
+      expect([200, 409]).toContain(goLive.status);
+      if (goLive.status === 409) expectHotelError(goLive, 409, 'NOT_READY', { missing: 'ROOM_TYPE' });
+      expect(await rowNumbers(hotelId)).toEqual(await trueNumbers(hotelId));
+    }
+  }, 60_000);
+
+  test('a refusal and a pause of the same room type: the refusal stands and the room type cannot go back on sale', async () => {
+    const { hotelId, roomId } = await liveHotel();
+    const url = `/vendor/hotels/${hotelId}/room-types/${roomId}`;
+
+    for (let round = 0; round < 8; round += 1) {
+      await approveRoom(hotelId, roomId);
+      const reason = `Not this room, round ${round}.`;
+      const next = round % 2 === 0 ? 'INACTIVE' : 'ACTIVE';
+      const [refusal, toggle] = await quietly(() => Promise.all([
+        setRoomStatus(hotelId, roomId, { status: 'BLOCKED', reason }),
+        as(vendorA).patch(`${url}/status`, { status: next }),
+      ]));
+      expect({ round, refusal: refusal.status }).toEqual({ round, refusal: 200 });
+      // The pause came first (200) or after the refusal (409). Either way the refusal is what is stored.
+      expect([200, 409]).toContain(toggle.status);
+      if (toggle.status === 409) expectHotelError(toggle, 409, 'ROOM_NOT_APPROVED');
+      const row = await ctx.prisma.hotelRoomType.findUniqueOrThrow({ where: { id: roomId } });
+      expect({ round, status: row.status, statusReason: row.statusReason }).toEqual({ round, status: 'BLOCKED', statusReason: reason });
+      expectHotelError(await as(vendorA).patch(`${url}/status`, { status: 'ACTIVE' }), 409, 'ROOM_NOT_APPROVED');
+      expect((await rowNumbers(hotelId)).pricePerPerson).toBe(0);
+    }
+  }, 60_000);
+
+  test('closed periods added together near the limit never pass it, and a date keeps one price row', async () => {
+    const { hotelId, roomId } = await hotelWithRoom();
+    const roomUrl = `/vendor/hotels/${hotelId}/room-types/${roomId}`;
+    await ctx.prisma.hotelRoomBlock.createMany({
+      data: Array.from({ length: HOTEL_LIMITS.maxBlocksPerRoomType - 2 }, (_, i) => ({ roomTypeId: roomId, startDate: dbDate(qatarDay(30 + i)), endDate: dbDate(qatarDay(30 + i)) })),
+    });
+    const blocks = await quietly(() => Promise.all(Array.from({ length: 5 }, (_, i) =>
+      as(i % 2 === 0 ? vendorA : admin).post(`${i % 2 === 0 ? '/vendor/hotels' : '/admin/hotels'}/${hotelId}/room-types/${roomId}/blocks`, { startDate: qatarDay(10 + i), endDate: qatarDay(10 + i) }))));
+    expect(blocks.map((res) => res.status).sort()).toEqual([201, 201, 409, 409, 409]);
+    for (const res of blocks.filter((r) => r.status === 409)) expectHotelError(res, 409, 'TOO_MANY_BLOCKS');
+    expect(await ctx.prisma.hotelRoomBlock.count({ where: { roomTypeId: roomId } })).toBe(HOTEL_LIMITS.maxBlocksPerRoomType);
+
+    // The same dates set from two places at once: one row per date, never two.
+    const dates = [qatarDay(3), qatarDay(4), qatarDay(5)];
+    const saves = await Promise.all([
+      as(vendorA).put(`${roomUrl}/date-prices`, { dates, refundablePrice: 700 }),
+      as(admin).put(`/admin/hotels/${hotelId}/room-types/${roomId}/date-prices`, { dates, minNights: 3 }),
+      as(vendorA).put(`${roomUrl}/date-prices`, { dates, nonRefundablePrice: 640 }),
+    ]);
+    expect(saves.map((res) => res.status)).toEqual([200, 200, 200]);
+    const stored = await ctx.prisma.hotelRoomDatePrice.findMany({ where: { roomTypeId: roomId }, orderBy: { date: 'asc' } });
+    expect(stored.map((row) => ({ refundablePrice: Number(row.refundablePrice), nonRefundablePrice: Number(row.nonRefundablePrice), minNights: row.minNights })))
+      .toEqual(dates.map(() => ({ refundablePrice: 700, nonRefundablePrice: 640, minNights: 3 })));
+  }, 30_000);
 });

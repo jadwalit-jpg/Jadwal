@@ -16,6 +16,13 @@ import { goLiveCheck, HotelMissing } from './hotel-rules';
 
 const PLACE_SELECT = { id: true, nameEn: true, nameAr: true } as const;
 
+/** The hotel's city, with the currency of its country: every price of the hotel is in it. */
+const CITY_SELECT = {
+  ...PLACE_SELECT,
+  countryId: true,
+  country: { select: { currencyCode: true } },
+} satisfies Prisma.CitySelect;
+
 const VENDOR_REF_SELECT = {
   id: true,
   businessNameEn: true,
@@ -74,7 +81,7 @@ const HOTEL_ROW_SELECT = {
   descriptionEn: true,
   descriptionAr: true,
   cityId: true,
-  city: { select: PLACE_SELECT },
+  city: { select: CITY_SELECT },
   locationAddress: true,
   locationLat: true,
   locationLng: true,
@@ -117,7 +124,7 @@ const SUMMARY_ROW_SELECT = {
   titleEn: true,
   titleAr: true,
   coverImage: true,
-  city: { select: PLACE_SELECT },
+  city: { select: CITY_SELECT },
   pricePerPerson: true,
   createdAt: true,
   hotelRoomTypes: { where: { deletedAt: null }, select: { status: true } },
@@ -241,6 +248,10 @@ export interface HotelDetailView {
   descriptionAr: string;
   cityId: string;
   city: HotelPlaceView;
+  /** The country of the hotel's city. */
+  countryId: string;
+  /** That country's currency code, for example "QAR". */
+  currency: string;
   locationAddress: string;
   locationLat: number;
   locationLng: number;
@@ -270,6 +281,8 @@ export interface HotelSummaryView {
   roomTypeCount: number;
   pendingRoomTypes: number;
   fromPrice: string;
+  /** Currency code of the hotel's country, for example "QAR". */
+  currency: string;
   createdAt: string;
   /** Admin list only. */
   vendor?: HotelVendorView;
@@ -372,7 +385,10 @@ export function toVendorHotelDetail(row: VendorHotelRow): HotelDetailView {
     descriptionEn: row.descriptionEn,
     descriptionAr: row.descriptionAr,
     cityId: row.cityId,
+    // Field by field: the row's city also carries its country, which is not part of "city".
     city: place(row.city),
+    countryId: row.city.countryId,
+    currency: row.city.country.currencyCode,
     locationAddress: row.locationAddress,
     locationLat: row.locationLat,
     locationLng: row.locationLng,
@@ -421,6 +437,7 @@ export function toVendorHotelSummary(row: VendorSummaryRow): HotelSummaryView {
     pendingRoomTypes: row.hotelRoomTypes.filter((room) => room.status === 'PENDING').length,
     // Kept on the hotel's row by syncHotelRow().
     fromPrice: money(row.pricePerPerson),
+    currency: row.city.country.currencyCode,
     createdAt: row.createdAt.toISOString(),
   };
 }

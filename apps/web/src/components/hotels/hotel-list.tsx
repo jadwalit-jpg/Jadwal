@@ -8,7 +8,7 @@ import { BedSingle, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/auth-context';
 import { cn } from '@/lib/utils';
-import { catalogCountries, vendorHotelApi } from './hotel-api';
+import { vendorHotelApi } from './hotel-api';
 import { Btn, StatusBadge, Stars, byLang, cardCls, money, mutedCls, type TT } from './hotel-ui';
 
 export default function HotelList() {
@@ -31,9 +31,6 @@ export default function HotelList() {
     // Status and prices change in the editor and on Jadwal's side.
     refetchOnMount: 'always',
   });
-  // A hotel is priced in the currency of the vendor's country.
-  const { data: countries } = useQuery({ queryKey: ['public-countries'], queryFn: catalogCountries, staleTime: 60 * 60 * 1000 });
-  const currency = countries?.find((c) => c.id === user?.vendor?.countryId)?.currencyCode ?? 'QAR';
 
   return (
     <>
@@ -87,7 +84,8 @@ export default function HotelList() {
                     <Stars value={h.starRating} label={tt('details.stars')} />
                     <span className="text-gray-600 dark:text-slate-300">{tt('list.roomTypes', { count: h.roomTypeCount })}</span>
                     <span className="font-medium">
-                      {Number(h.fromPrice) > 0 ? tt('fromPrice', { price: money(h.fromPrice), currency }) : tt('rooms.noPrice')}
+                      {/* Each hotel is priced in the currency of its own country. */}
+                      {Number(h.fromPrice) > 0 ? tt('fromPrice', { price: money(h.fromPrice), currency: h.currency }) : tt('rooms.noPrice')}
                     </span>
                   </div>
                   {h.pendingRoomTypes > 0 && (

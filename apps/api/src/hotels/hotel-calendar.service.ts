@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRoomBlockDto, DatePricesQueryDto, RoomBlocksQueryDto, SetDatePricesDto } from './dto/calendar.dto';
-import { HotelAccessService, HotelCaller } from './hotel-access.service';
+import { HotelAccessService, HotelCaller, lockHotelRow } from './hotel-access.service';
 import { HOTEL_LIMITS } from './hotel-constants';
 import { dateToYmd, hotelToday, ymdToDate } from './hotel-dates';
 import { hotelBadRequest, hotelConflict } from './hotel-errors';
@@ -30,6 +30,10 @@ import {
  * The calendar of a room type: prices on chosen dates and closed nights.
  * Neither changes the hotel's lowest price or capacity, so nothing here
  * calls syncHotelRow(). Admins are never notified about these.
+ *
+ * Every change starts with lockHotelRow(), like every other change to a
+ * hotel, and decides on what it reads after the lock. Two saves for the same
+ * dates then cannot both add a row, and the limit of closed periods holds.
  */
 @Injectable()
 export class HotelCalendarService {
@@ -74,7 +78,7 @@ export class HotelCalendarService {
     roomTypeId: string,
     dto: SetDatePricesDto,
   ): Promise<HotelDatePriceView[]> {
-    const room = await this.roomType(caller, hotelId, roomTypeId);
+    await this.roomType(caller, hotelId, roomTypeId);
     const patch: DatePricePatch = {
       refundablePrice: dto.refundablePrice,
       nonRefundablePrice: dto.nonRefundablePrice,
@@ -84,14 +88,18 @@ export class HotelCalendarService {
       throw hotelBadRequest('NOTHING_TO_SET', 'Choose a price or a minimum stay to set.');
     }
     assertFutureDates(dto.dates, hotelToday());
-    assertRatesExist(
-      patch,
-      room.rates.map((rate) => rate.kind),
-    );
 
     const dates = dto.dates.map(ymdToDate);
     const where: Prisma.HotelRoomDatePriceWhereInput = { roomTypeId, date: { in: dates } };
     const rows = await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      // The room type as it is now: 404 when it was removed a moment ago.
+      const room = await this.access.loadRoomType(hotelId, roomTypeId, tx);
+      assertRatesExist(
+        patch,
+        room.rates.map((rate) => rate.kind),
+      );
+
       const existing = await tx.hotelRoomDatePrice.findMany({ where, select: DATE_PRICE_SELECT });
       const byDate = new Map(existing.map((row) => [dateToYmd(row.date), row]));
       const writes = planDatePriceWrites(dto.dates, byDate, patch);
@@ -158,11 +166,14 @@ export class HotelCalendarService {
     roomTypeId: string,
     dto: CreateRoomBlockDto,
   ): Promise<HotelRoomBlockView> {
-    const room = await this.roomType(caller, hotelId, roomTypeId);
+    await this.roomType(caller, hotelId, roomTypeId);
     const today = hotelToday();
-    assertBlockRequest(dto, room.totalRooms, today);
 
     const block = await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      // Checked against the rooms the type has now, and counted after the lock.
+      const room = await this.access.loadRoomType(hotelId, roomTypeId, tx);
+      assertBlockRequest(dto, room.totalRooms, today);
       const ahead = await tx.hotelRoomBlock.count({ where: { roomTypeId, endDate: { gte: ymdToDate(today) } } });
       if (ahead >= HOTEL_LIMITS.maxBlocksPerRoomType) {
         throw hotelConflict('TOO_MANY_BLOCKS', 'This room type has too many closed periods. Remove one first.', {
@@ -190,9 +201,12 @@ export class HotelCalendarService {
     blockId: string,
   ): Promise<{ success: true }> {
     await this.roomType(caller, hotelId, roomTypeId);
-    // The room type in the where clause keeps a block of another room out of reach.
-    const result = await this.prisma.client.hotelRoomBlock.deleteMany({ where: { id: blockId, roomTypeId } });
-    if (result.count === 0) throw new NotFoundException('Block not found');
+    await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      // The room type in the where clause keeps a block of another room out of reach.
+      const result = await tx.hotelRoomBlock.deleteMany({ where: { id: blockId, roomTypeId } });
+      if (result.count === 0) throw new NotFoundException('Block not found');
+    });
     return { success: true };
   }
 }

@@ -623,7 +623,9 @@ export class CatalogController {
     }
 
     const { status: _vs, ...vendorPublic } = activity.vendor;
-    const { status: _as, ...rest } = activity;
+    // listingType is left out too: this answer keeps the keys it had before
+    // hotels, and the row is always an ACTIVITY here.
+    const { status: _as, listingType: _lt, ...rest } = activity;
 
     // Privacy: the reviewer is shown as first name + last initial ("Sara M." /
     // "سارة م."), or null when the account has no usable name (the web shows

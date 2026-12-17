@@ -199,6 +199,10 @@ describe('NewHotelForm', () => {
     ['HOTEL.VENDOR_NOT_ACTIVE', 'This vendor is not approved, or the account is suspended. Choose an approved vendor.'],
     ['HOTEL.CITY_NOT_IN_COUNTRY', "This city is not in the vendor's country. Choose another city."],
     ['HOTEL.AREA_NOT_IN_CITY', 'This area is not in the chosen city. Choose another area.'],
+    [
+      'HOTEL.CATEGORY_NAME_TAKEN',
+      'Another category already uses the name or slug of the Hotels category. Rename that category first, then add the hotel.',
+    ],
   ])('shows %s in plain words', async (errorCode, words) => {
     const { post } = open();
     post.mockRejectedValue(refused({ statusCode: 400, message: 'Server words', errorCode }));

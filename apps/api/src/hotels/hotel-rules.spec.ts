@@ -18,6 +18,7 @@ import {
   computeCapacity,
   computeFromPrice,
   defined,
+  galleryWithoutRepeats,
   goLiveCheck,
   hasActiveRate,
   HOTEL_REVIEW_FIELDS,
@@ -33,6 +34,7 @@ import {
   roomTypeEditOutcome,
   slugCandidate,
   sortAmenities,
+  uniquePhotos,
   vendorMayToggleRoomType,
 } from './hotel-rules';
 
@@ -393,71 +395,95 @@ describe('sortAmenities', () => {
 });
 
 describe('hotelEditOutcome', () => {
-  it('does nothing when no review field changed, whatever the status', () => {
+  const quiet = { notifyAdmins: false, backToPending: false };
+
+  it('does nothing for a save that carried nothing, whatever the status', () => {
     for (const status of ['PENDING', 'ACTIVE', 'INACTIVE', 'BLOCKED']) {
-      expect(hotelEditOutcome(status, 0)).toEqual({ notifyAdmins: false, backToPending: false });
+      expect(hotelEditOutcome(status, { sent: 0, reviewChanged: 0 })).toEqual(quiet);
     }
   });
 
   it('tells admins about a live hotel and leaves it live', () => {
-    expect(hotelEditOutcome('ACTIVE', 2)).toEqual({ notifyAdmins: true, backToPending: false });
+    expect(hotelEditOutcome('ACTIVE', { sent: 2, reviewChanged: 2 })).toEqual({
+      notifyAdmins: true,
+      backToPending: false,
+    });
+  });
+
+  it('stays quiet about a live hotel when no field a guest sees changed', () => {
+    expect(hotelEditOutcome('ACTIVE', { sent: 3, reviewChanged: 0 })).toEqual(quiet);
   });
 
   it('sends a blocked hotel back to PENDING and tells admins', () => {
-    expect(hotelEditOutcome('BLOCKED', 1)).toEqual({ notifyAdmins: true, backToPending: true });
+    expect(hotelEditOutcome('BLOCKED', { sent: 1, reviewChanged: 1 })).toEqual({
+      notifyAdmins: true,
+      backToPending: true,
+    });
+  });
+
+  it('sends a blocked hotel back on ANY save: a price or a setting is enough', () => {
+    expect(hotelEditOutcome('BLOCKED', { sent: 1, reviewChanged: 0 })).toEqual({
+      notifyAdmins: true,
+      backToPending: true,
+    });
   });
 
   it('stays quiet while the hotel is waiting or switched off', () => {
-    expect(hotelEditOutcome('PENDING', 3)).toEqual({ notifyAdmins: false, backToPending: false });
-    expect(hotelEditOutcome('INACTIVE', 3)).toEqual({ notifyAdmins: false, backToPending: false });
+    expect(hotelEditOutcome('PENDING', { sent: 3, reviewChanged: 3 })).toEqual(quiet);
+    expect(hotelEditOutcome('INACTIVE', { sent: 3, reviewChanged: 3 })).toEqual(quiet);
   });
 });
 
 describe('roomTypeEditOutcome', () => {
   const approvedAt = new Date('2027-01-05T10:00:00.000Z');
+  const quiet = { notifyAdmins: false, backToPending: false };
 
-  it('does nothing when no review field changed', () => {
-    expect(roomTypeEditOutcome({ status: 'ACTIVE', approvedAt }, 0)).toEqual({
-      notifyAdmins: false,
-      backToPending: false,
-    });
-    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt: null }, 0)).toEqual({
-      notifyAdmins: false,
-      backToPending: false,
-    });
+  it('does nothing for a save that carried nothing', () => {
+    expect(roomTypeEditOutcome({ status: 'ACTIVE', approvedAt }, { sent: 0, reviewChanged: 0 })).toEqual(quiet);
+    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt: null }, { sent: 0, reviewChanged: 0 })).toEqual(quiet);
   });
 
   it('tells admins about an approved room type, on sale or paused', () => {
-    expect(roomTypeEditOutcome({ status: 'ACTIVE', approvedAt }, 1)).toEqual({
+    expect(roomTypeEditOutcome({ status: 'ACTIVE', approvedAt }, { sent: 1, reviewChanged: 1 })).toEqual({
       notifyAdmins: true,
       backToPending: false,
     });
-    expect(roomTypeEditOutcome({ status: 'INACTIVE', approvedAt }, 1)).toEqual({
+    expect(roomTypeEditOutcome({ status: 'INACTIVE', approvedAt }, { sent: 1, reviewChanged: 1 })).toEqual({
       notifyAdmins: true,
       backToPending: false,
     });
   });
 
+  it('stays quiet about an approved room type when only a price or a room count changed', () => {
+    expect(roomTypeEditOutcome({ status: 'ACTIVE', approvedAt }, { sent: 2, reviewChanged: 0 })).toEqual(quiet);
+    expect(roomTypeEditOutcome({ status: 'INACTIVE', approvedAt }, { sent: 2, reviewChanged: 0 })).toEqual(quiet);
+  });
+
   it('sends a refused room type back to PENDING', () => {
-    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt: null }, 1)).toEqual({
+    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt: null }, { sent: 1, reviewChanged: 1 })).toEqual({
       notifyAdmins: true,
       backToPending: true,
     });
-    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt }, 1)).toEqual({
+    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt }, { sent: 1, reviewChanged: 1 })).toEqual({
+      notifyAdmins: true,
+      backToPending: true,
+    });
+  });
+
+  it('sends a refused room type back on ANY save: a new price is enough', () => {
+    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt: null }, { sent: 1, reviewChanged: 0 })).toEqual({
+      notifyAdmins: true,
+      backToPending: true,
+    });
+    expect(roomTypeEditOutcome({ status: 'BLOCKED', approvedAt }, { sent: 2, reviewChanged: 0 })).toEqual({
       notifyAdmins: true,
       backToPending: true,
     });
   });
 
   it('stays quiet for a room type that was never approved', () => {
-    expect(roomTypeEditOutcome({ status: 'PENDING', approvedAt: null }, 4)).toEqual({
-      notifyAdmins: false,
-      backToPending: false,
-    });
-    expect(roomTypeEditOutcome({ status: 'INACTIVE', approvedAt: null }, 4)).toEqual({
-      notifyAdmins: false,
-      backToPending: false,
-    });
+    expect(roomTypeEditOutcome({ status: 'PENDING', approvedAt: null }, { sent: 4, reviewChanged: 4 })).toEqual(quiet);
+    expect(roomTypeEditOutcome({ status: 'INACTIVE', approvedAt: null }, { sent: 4, reviewChanged: 4 })).toEqual(quiet);
   });
 });
 
@@ -481,6 +507,37 @@ describe('vendorMayToggleRoomType', () => {
 });
 
 // ─── Photos, occupancy, order ────────────────────────────────────────────────
+
+describe('uniquePhotos', () => {
+  it('keeps each photo once, the first time it appears', () => {
+    expect(uniquePhotos(['/a.webp', '/b.webp', '/a.webp', '/c.webp', '/b.webp'])).toEqual([
+      '/a.webp',
+      '/b.webp',
+      '/c.webp',
+    ]);
+  });
+
+  it('leaves a list with no repeat as it is, and does not change the list it was given', () => {
+    const sent = ['/b.webp', '/a.webp'];
+    expect(uniquePhotos(sent)).toEqual(['/b.webp', '/a.webp']);
+    expect(uniquePhotos(sent)).not.toBe(sent);
+    expect(uniquePhotos([])).toEqual([]);
+  });
+});
+
+describe('galleryWithoutRepeats', () => {
+  it('drops repeats and the cover photo', () => {
+    expect(galleryWithoutRepeats(['/cover.webp', '/a.webp', '/a.webp', '/b.webp'], '/cover.webp')).toEqual([
+      '/a.webp',
+      '/b.webp',
+    ]);
+  });
+
+  it('only drops repeats when the hotel has no cover photo', () => {
+    expect(galleryWithoutRepeats(['/a.webp', '/a.webp'], null)).toEqual(['/a.webp']);
+    expect(galleryWithoutRepeats(['/a.webp', '/b.webp'], undefined)).toEqual(['/a.webp', '/b.webp']);
+  });
+});
 
 describe('assertHotelPhotoCount', () => {
   const photos = (count: number) => Array.from({ length: count }, (_, i) => `/p${i}.webp`);
@@ -799,6 +856,12 @@ describe('hotelSlugBase', () => {
     expect(hotelSlugBase('The Pearl Grand Hotel')).toBe('the-pearl-grand-hotel');
     expect(hotelSlugBase("  St. Regis  Doha & Spa's ")).toBe('st-regis-doha-spas');
     expect(hotelSlugBase('Hotel -- 5*')).toBe('hotel-5');
+  });
+
+  it('keeps the base letter of an accented letter', () => {
+    expect(hotelSlugBase('Mövenpick Hotel Doha')).toBe('movenpick-hotel-doha');
+    expect(hotelSlugBase('Le Méridien')).toBe('le-meridien');
+    expect(hotelSlugBase('Hôtel Élysée')).toBe('hotel-elysee');
   });
 
   it('cuts a long name at 60 characters without a trailing dash', () => {

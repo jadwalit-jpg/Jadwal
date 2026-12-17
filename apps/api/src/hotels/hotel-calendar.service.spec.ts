@@ -82,7 +82,26 @@ async function build(room: Record<string, unknown> | null = roomRow()) {
   db.hotelRoomType.findFirst.mockResolvedValue(room);
   // Only the clock is set. It is put back after each test.
   jest.useFakeTimers().setSystemTime(NOW);
-  return { sut: mod.get(HotelCalendarService), db };
+  return { sut: mod.get(HotelCalendarService), db, prisma };
+}
+
+/** The lock: the first statement of every change to a hotel. It only moves updatedAt. */
+const LOCK = { where: { id: HOTEL }, data: { updatedAt: expect.any(Date) }, select: { id: true } };
+
+type Spy = jest.Mock; // a jest test double
+
+/**
+ * The order in which the test double was called: "$transaction", then
+ * "activity.update" and so on. Proves what a transaction does first.
+ */
+function callOrder(prisma: { $transaction: Spy; _client: Record<string, Record<string, Spy>> }) {
+  const calls: [order: number, name: string][] = prisma.$transaction.mock.invocationCallOrder.map((order) => [order, '$transaction']); // reads the test double
+  for (const [model, methods] of Object.entries(prisma._client)) {
+    for (const [method, fn] of Object.entries(methods)) {
+      for (const order of fn.mock.invocationCallOrder) calls.push([order, `${model}.${method}`]); // reads the test double
+    }
+  }
+  return calls.sort((a, b) => a[0] - b[0]).map(([, name]) => name);
 }
 
 afterEach(() => {
@@ -345,11 +364,31 @@ describe('HotelCalendarService: setting date prices', () => {
     });
   });
 
-  it('does not touch the hotel row: a date price is not the usual price', async () => {
+  it('only locks the hotel row: a date price is not the usual price', async () => {
     const { sut, db } = await build();
     await sut.setDatePrices(AS_VENDOR, HOTEL, ROOM, { dates, refundablePrice: 1 });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    // No price, no capacity and no status is written on the hotel.
+    expect(db.activity.update.mock.calls).toEqual([[LOCK]]); // reads the test double
     expect(db.hotelRoomRate.upsert).not.toHaveBeenCalled();
+  });
+
+  it('judges the rates the room type has after the lock', async () => {
+    const { sut, db } = await build();
+    // Both rates when the request arrived. Only one by the time the lock is taken.
+    db.hotelRoomType.findFirst.mockResolvedValueOnce(roomRow()).mockResolvedValue(roomRow({ rates: [bothRates[0]] }));
+    await expect(sut.setDatePrices(AS_VENDOR, HOTEL, ROOM, { dates, nonRefundablePrice: 480 })).rejects.toMatchObject({
+      errorCode: 'HOTEL.RATE_MISSING',
+    });
+    expect(db.hotelRoomDatePrice.createMany).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a room type that was removed a moment ago', async () => {
+    const { sut, db } = await build();
+    db.hotelRoomType.findFirst.mockResolvedValueOnce(roomRow()).mockResolvedValue(null);
+    await expect(sut.setDatePrices(AS_VENDOR, HOTEL, ROOM, { dates, minNights: 2 })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(db.hotelRoomDatePrice.createMany).not.toHaveBeenCalled();
   });
 });
 
@@ -479,11 +518,22 @@ describe('HotelCalendarService: closing nights', () => {
     expect(db.hotelRoomBlock.create).not.toHaveBeenCalled();
   });
 
-  it('does not touch the hotel row', async () => {
+  it('only locks the hotel row', async () => {
     const { sut, db } = await build();
     db.hotelRoomBlock.create.mockResolvedValue(savedBlock());
     await sut.createBlock(AS_VENDOR, HOTEL, ROOM, { startDate: TODAY, endDate: TODAY });
-    expect(db.activity.update).not.toHaveBeenCalled();
+    expect(db.activity.update.mock.calls).toEqual([[LOCK]]); // reads the test double
+  });
+
+  it('judges the number of rooms the room type has after the lock', async () => {
+    const { sut, db } = await build();
+    // 10 rooms when the request arrived. 4 by the time the lock is taken.
+    db.hotelRoomType.findFirst.mockResolvedValueOnce(roomRow()).mockResolvedValue(roomRow({ totalRooms: 4 }));
+    await expect(sut.createBlock(AS_VENDOR, HOTEL, ROOM, { ...block, rooms: 5 })).rejects.toMatchObject({
+      errorCode: 'HOTEL.BLOCK_EXCEEDS_ROOMS',
+      response: { params: { totalRooms: 4 } },
+    });
+    expect(db.hotelRoomBlock.create).not.toHaveBeenCalled();
   });
 });
 
@@ -499,5 +549,53 @@ describe('HotelCalendarService: opening nights again', () => {
     const { sut, db } = await build();
     db.hotelRoomBlock.deleteMany.mockResolvedValue({ count: 0 });
     await expect(sut.deleteBlock(AS_VENDOR, HOTEL, ROOM, 'block-9')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+// ─── One change to a hotel at a time ─────────────────────────────────────────
+
+describe('HotelCalendarService: one change to a hotel at a time', () => {
+  const CALENDAR_WRITES: [string, (sut: HotelCalendarService) => Promise<unknown>][] = [
+    ['setting date prices', (sut) => sut.setDatePrices(AS_VENDOR, HOTEL, ROOM, { dates: [TODAY], minNights: 2 })],
+    ['closing nights', (sut) => sut.createBlock(AS_ADMIN, HOTEL, ROOM, { startDate: TODAY, endDate: TODAY })],
+    ['opening nights again', (sut) => sut.deleteBlock(AS_VENDOR, HOTEL, ROOM, 'block-1')],
+  ];
+
+  it.each(CALENDAR_WRITES)('%s: the lock is the first statement of the transaction', async (_name, write) => {
+    const { sut, db, prisma } = await build();
+    db.hotelRoomBlock.create.mockResolvedValue(savedBlock());
+    db.hotelRoomBlock.deleteMany.mockResolvedValue({ count: 1 });
+    await write(sut);
+
+    const order = callOrder(prisma);
+    expect(order.filter((name) => name === '$transaction')).toHaveLength(1);
+    const inside = order.slice(order.indexOf('$transaction') + 1);
+    expect(inside[0]).toBe('activity.update');
+    expect(argOf(db.activity.update)).toEqual(LOCK);
+    // Every other statement of the change comes after it, and only reads come before.
+    expect(inside.length).toBeGreaterThan(1);
+    const before = order.slice(0, order.indexOf('$transaction'));
+    expect(before.filter((name) => !/\.(findFirst|findUnique|findMany|count)$/.test(name))).toEqual([]);
+  });
+
+  it('reads the room type it decides on after the lock', async () => {
+    for (const write of [CALENDAR_WRITES[0][1], CALENDAR_WRITES[1][1]]) {
+      const { sut, db, prisma } = await build();
+      db.hotelRoomBlock.create.mockResolvedValue(savedBlock());
+      await write(sut);
+      const order = callOrder(prisma);
+      const inside = order.slice(order.indexOf('$transaction') + 1);
+      expect(inside.slice(0, 2)).toEqual(['activity.update', 'hotelRoomType.findFirst']);
+    }
+  });
+
+  it('does not lock a hotel the caller cannot reach', async () => {
+    const { sut, db, prisma } = await build();
+    db.activity.findFirst.mockResolvedValue(null);
+    for (const [, write] of CALENDAR_WRITES) {
+      await expect(write(sut)).rejects.toBeInstanceOf(NotFoundException);
+    }
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(db.activity.update).not.toHaveBeenCalled();
   });
 });

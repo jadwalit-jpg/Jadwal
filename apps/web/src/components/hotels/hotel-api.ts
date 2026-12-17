@@ -105,12 +105,6 @@ export interface CatalogCity extends HotelPlace {
   countryId: string;
 }
 
-export interface CatalogCountry {
-  id: string;
-  currencyCode: string;
-}
-
-// A hotel answer names its city but not its country. The editor finds the
-// country (for the city list) and its currency through these two public lists.
+// A hotel answer names its country and its currency. The editor only needs
+// the public city list, to offer the other cities of that country.
 export const catalogCities = (): Promise<CatalogCity[]> => body(api.get('/catalog/cities'));
-export const catalogCountries = (): Promise<CatalogCountry[]> => body(api.get('/catalog/countries'));

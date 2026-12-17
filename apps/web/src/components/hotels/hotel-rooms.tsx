@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, BedSingle, Plus } from 'lucide-react';
 import { HOTEL_BED_TYPES, HOTEL_LIMITS, hotelOptionLabel } from '@/lib/hotel-constants';
@@ -12,9 +12,20 @@ import { Btn, Card, Confirm, StatusBadge, byLang, cardCls, money, mutedCls, useH
 
 const iconBtn =
   'flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer';
+// The shape of StatusBadge in the warning colour, for a room type that is approved but cannot be booked.
+const offSaleCls =
+  'inline-flex shrink-0 items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
+// Stands in for the reason while its sentence is translated, so the sentence can be cut around it.
+const REASON = '\u0001';
+
+interface Job {
+  call: () => Promise<unknown>;
+  /** The message shown when it worked (a key under vendor.hotels). */
+  ok: string;
+}
 
 export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
-  const { tt, lang, mode, api, hotelId, currency, fail, done, reload } = useHotel();
+  const { tt, lang, mode, api, hotelId, currency, fail, done, reload, setHotel } = useHotel();
   const admin = mode === 'admin';
   const rooms = hotel.roomTypes;
   const ids = rooms.map((r) => r.id);
@@ -23,21 +34,38 @@ export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ room: HotelRoomType; what: 'remove' | 'refuse' } | null>(null);
 
-  // One runner for every small action on the list (move, pause, approve, remove).
+  // One runner for every small action on the list (move, pause, approve, remove),
+  // one action at a time. The buttons are disabled while it runs, but only from
+  // the next render on: the ref also stops a second tap that lands before that.
+  const running = useRef(false);
   const run = useMutation({
-    mutationFn: (job: { call: () => Promise<unknown>; ok: string }) => job.call(),
+    mutationFn: (job: Job) => job.call(),
     onSuccess: (_data, job) => {
       done(job.ok);
       reload();
     },
     onError: fail,
-    onSettled: () => setAsk(null),
+    onSettled: () => {
+      running.current = false;
+      setAsk(null);
+    },
   });
+  const start = (job: Job) => {
+    if (running.current) return;
+    running.current = true;
+    run.mutate(job);
+  };
   const setStatus = (room: HotelRoomType, status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED', ok: string, reason?: string) =>
-    run.mutate({ call: () => api.roomStatus(hotelId, room.id, reason ? { status, reason } : { status }), ok });
+    start({ call: () => api.roomStatus(hotelId, room.id, reason ? { status, reason } : { status }), ok });
   const move = (room: HotelRoomType, step: -1 | 1) => {
     const next = moveId(ids, room.id, step);
-    if (next) run.mutate({ call: () => api.orderRooms(hotelId, next), ok: 'rooms.moved' });
+    if (!next) return;
+    start({
+      // The answer is the list in its new order. It goes on screen at once, so
+      // the next tap starts from it and cannot send the same order again.
+      call: () => api.orderRooms(hotelId, next).then((roomTypes) => setHotel({ ...hotel, roomTypes })),
+      ok: 'rooms.moved',
+    });
   };
 
   if (editing) {
@@ -59,6 +87,8 @@ export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
       {rooms.map((room, i) => {
         const from = roomFromPrice(room);
         const name = byLang(lang, room.nameEn, room.nameAr);
+        // Approved and switched on, but no rate is on: guests cannot book it, so it is not called "On sale".
+        const offSale = room.status === 'ACTIVE' && from == null;
         return (
           <section key={room.id} className={cardCls}>
             <div className="flex items-start gap-3">
@@ -73,20 +103,24 @@ export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="min-w-0 break-words font-semibold text-gray-900 dark:text-white">{name}</h3>
-                  <StatusBadge status={room.status} tt={tt} room />
+                  {offSale ? <span className={offSaleCls}>{tt('rooms.offSale')}</span> : <StatusBadge status={room.status} tt={tt} room />}
                 </div>
                 <p className={mutedCls}>
                   {hotelOptionLabel(HOTEL_BED_TYPES, room.bedType, lang)} · {tt('rooms.count', { count: room.totalRooms })}
                 </p>
-                <p className="text-sm font-medium text-gray-800 dark:text-slate-200">
-                  {from == null ? tt('rooms.noPrice') : tt('fromPrice', { price: money(from), currency })}
-                </p>
+                {offSale ? (
+                  <p className="text-sm text-amber-600 dark:text-amber-400">{tt('rooms.noRateOn')}</p>
+                ) : (
+                  <p className="text-sm font-medium text-gray-800 dark:text-slate-200">
+                    {from == null ? tt('rooms.noPrice') : tt('fromPrice', { price: money(from), currency })}
+                  </p>
+                )}
               </div>
             </div>
 
             {room.status === 'BLOCKED' && (
               <p className="mt-3 rounded-xl bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-300">
-                {room.statusReason ? tt('rooms.refusedWhy', { reason: room.statusReason }) : tt('roomStatus.BLOCKED')}
+                {room.statusReason ? <Refused reason={room.statusReason} /> : tt('roomStatus.BLOCKED')}
                 {!admin && ` ${tt('rooms.refusedNext')}`}
               </p>
             )}
@@ -153,7 +187,7 @@ export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
           yes={tt('rooms.remove')}
           danger
           busy={run.isPending}
-          onYes={() => run.mutate({ call: () => api.removeRoom(hotelId, ask.room.id), ok: 'rooms.removed' })}
+          onYes={() => start({ call: () => api.removeRoom(hotelId, ask.room.id), ok: 'rooms.removed' })}
           onClose={() => setAsk(null)}
         />
       )}
@@ -170,5 +204,21 @@ export default function HotelRooms({ hotel }: { hotel: HotelDetail }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * "Not approved: <reason>". The reason is an admin's own words, often English
+ * inside an Arabic sentence. <bdi> keeps its words and punctuation in order.
+ */
+function Refused({ reason }: { reason: string }) {
+  const { tt } = useHotel();
+  const [before, after = ''] = tt('rooms.refusedWhy', { reason: REASON }).split(REASON);
+  return (
+    <>
+      {before}
+      <bdi>{reason}</bdi>
+      {after}
+    </>
   );
 }

@@ -3,7 +3,7 @@
  * checks that run before a save, and server error codes -> message keys.
  * No React and no network here, so everything is unit tested (hotel-form.test.ts).
  */
-import { HOTEL_LIMITS } from '@/lib/hotel-constants';
+import { HOTEL_AMENITIES, HOTEL_LIMITS } from '@/lib/hotel-constants';
 import type {
   HotelDetail,
   HotelDetailsInput,
@@ -60,20 +60,6 @@ function checkInt(errors: Errors, field: string, raw: string, min: number, max: 
 
 function checkMoney(errors: Errors, field: string, raw: string) {
   if (Number.isNaN(parseMoney(raw))) errors[field] = ['price'];
-}
-
-// ─── Photos ──────────────────────────────────────────────────
-
-/**
- * The photo uploader reports the whole list after every upload, built from the
- * list it had when that upload STARTED. With several uploads running at once
- * each report would drop the others. So: new URLs are added to what we hold,
- * and only a report with nothing new (a removal) replaces the list.
- */
-export function mergePhotos(current: string[], reported: string[]): string[] {
-  const added = reported.filter((url) => !current.includes(url));
-  const next = added.length ? [...current, ...added] : reported;
-  return next.slice(0, HOTEL_LIMITS.maxPhotos);
 }
 
 // ─── Hotel details ───────────────────────────────────────────
@@ -145,7 +131,9 @@ function hotelInput(f: HotelForm): Required<HotelDetailsInput> {
     gallery: f.photos.slice(1),
     checkInTime: f.checkInTime,
     checkOutTime: f.checkOutTime,
-    amenities: f.amenities,
+    // Always in the order of the fixed list, as the server stores them. So
+    // switching one off and on again is not a change.
+    amenities: HOTEL_AMENITIES.map((a) => a.code).filter((code) => f.amenities.includes(code)),
     kidsFreeUnderAge: kidsAge,
     // The switch means nothing without a free age, so it is saved as off.
     freeKidsDontCount: kidsAge > 0 && f.freeKidsDontCount,
@@ -157,9 +145,9 @@ function hotelInput(f: HotelForm): Required<HotelDetailsInput> {
 }
 
 /**
- * The PATCH body: only what differs from the saved hotel. A new hotel has an
- * empty description and address, and the server refuses an empty text, so
- * sending untouched fields would fail the whole save.
+ * The PATCH body: only what differs from the saved hotel. A field the user did
+ * not touch is never sent, so a save cannot undo what the other side (vendor
+ * or admin) changed after this page was loaded.
  */
 export function hotelChanges(form: HotelForm, saved: HotelForm, mode: EditorMode): HotelDetailsInput {
   const now = hotelInput(form);
@@ -168,7 +156,10 @@ export function hotelChanges(form: HotelForm, saved: HotelForm, mode: EditorMode
   for (const key of Object.keys(now) as (keyof HotelDetailsInput)[]) {
     // Stars are Jadwal's to set. The vendor route answers 400 if it sees the field.
     if (key === 'starRating' && mode !== 'admin') continue;
-    if (JSON.stringify(now[key]) !== JSON.stringify(before[key])) out[key] = now[key];
+    // A price that cannot be read is NaN, and JSON prints NaN like "no price"
+    // (null). It still is a change: the save bar shows and the check names it.
+    const unreadable = typeof now[key] === 'number' && Number.isNaN(now[key]);
+    if (unreadable || JSON.stringify(now[key]) !== JSON.stringify(before[key])) out[key] = now[key];
   }
   // An area belongs to one city, so a new city always travels with its area (or none).
   if ('cityId' in out) out.areaId = now.areaId;
@@ -179,7 +170,30 @@ export function hotelChanges(form: HotelForm, saved: HotelForm, mode: EditorMode
   return out as HotelDetailsInput;
 }
 
-export function validateHotel(form: HotelForm, saved: HotelForm): Errors {
+/**
+ * The hotel was loaded again while the user has unsaved changes. The new form
+ * starts from the loaded hotel and keeps only the fields the user changed
+ * (those where `form` differs from `seen`, the hotel the form was started from).
+ */
+export function rebaseHotelForm(form: HotelForm, seen: HotelForm, loaded: HotelForm): HotelForm {
+  const mine = (key: keyof HotelForm) => JSON.stringify(form[key]) !== JSON.stringify(seen[key]);
+  const next: Record<string, unknown> = { ...loaded };
+  for (const key of Object.keys(form) as (keyof HotelForm)[]) {
+    if (mine(key)) next[key] = form[key];
+  }
+  // An area belongs to one city, so it comes from the side the city comes from.
+  if (mine('cityId')) next.areaId = form.areaId;
+  else if (loaded.cityId !== seen.cityId) next.areaId = loaded.areaId;
+  // The pin is one thing: both numbers come from the same side.
+  if (mine('locationLat') || mine('locationLng')) {
+    next.locationLat = form.locationLat;
+    next.locationLng = form.locationLng;
+  }
+  return next as unknown as HotelForm;
+}
+
+/** `live`: the hotel is ACTIVE, so guests can see it. */
+export function validateHotel(form: HotelForm, saved: HotelForm, live: boolean): Errors {
   const errors: Errors = {};
   for (const field of ['titleEn', 'titleAr'] as const) {
     const v = form[field].trim();
@@ -194,8 +208,9 @@ export function validateHotel(form: HotelForm, saved: HotelForm): Errors {
   ] as const;
   for (const [field, max] of texts) {
     const v = form[field].trim();
-    // May stay empty on a new hotel, but a saved text cannot be removed again.
-    if (!v && saved[field].trim()) errors[field] = ['required'];
+    // The server takes an empty text until the hotel is live. A live hotel
+    // must keep its descriptions and its address (the server answers NOT_READY).
+    if (!v && live && saved[field].trim()) errors[field] = ['required'];
     else if (v.length > max) errors[field] = ['tooLong', { max }];
   }
   if (!form.cityId) errors.cityId = ['required'];

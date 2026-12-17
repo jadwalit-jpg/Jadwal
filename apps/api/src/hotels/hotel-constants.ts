@@ -88,5 +88,14 @@ export const HOTEL_ROW_FIXED = {
   activeDays: [] as string[],
 } as const;
 
+/**
+ * Longest reason an admin may write when refusing. A hotel's reason is read
+ * by the vendor in a notification only, and a notification holds 500
+ * characters with the hotel's name in it, so it is the shorter one. A room
+ * type's reason is also kept on the room type and shown in the editor.
+ */
+export const HOTEL_REFUSAL_REASON_MAX = 300;
+export const ROOM_REFUSAL_REASON_MAX = 500;
+
 export const HOTEL_DEFAULT_CHECK_IN = '15:00';
 export const HOTEL_DEFAULT_CHECK_OUT = '12:00';

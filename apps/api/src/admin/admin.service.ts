@@ -625,7 +625,8 @@ export class AdminService {
         include: {
           user: { select: { fullName: true, email: true } },
           country: { select: { nameEn: true, isoCode: true } },
-          _count: { select: { activities: true, bookings: true } },
+          // "Activities" on the vendors table: hotel rows are not counted.
+          _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, bookings: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -2217,7 +2218,9 @@ export class AdminService {
     const limit = query.limit ?? 20;
     return this.prisma.client.country.findMany({
       where: { deletedAt: null }, // hide soft-deleted countries (Bug C)
-      include: { _count: { select: { cities: true, vendors: true, activities: true } } },
+      // The activities number does not count hotel rows. The delete guard
+      // below counts every live listing, hotels included.
+      include: { _count: { select: { cities: true, vendors: true, activities: { where: { listingType: 'ACTIVITY' } } } } },
       // Stable pagination: id as secondary key breaks ties on nameEn so
       // a page-1+page-2 fetch can't double-return or skip rows.
       orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
@@ -2275,7 +2278,9 @@ export class AdminService {
     return this.prisma.client.category.findMany({
       include: {
         parent: { select: { nameEn: true } },
-        _count: { select: { activities: true, children: true } },
+        // The "Activities" column: hotel rows are not counted, so the Hotels
+        // category shows 0. The delete guard below counts every listing.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, children: true } },
       },
       // Stable pagination — id as tie-breaker on nameEn.
       orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
@@ -2335,7 +2340,9 @@ export class AdminService {
     return this.prisma.client.city.findMany({
       include: {
         country: { select: { nameEn: true, isoCode: true } },
-        _count: { select: { activities: true } },
+        // The "Activities" column: hotel rows are not counted. The delete
+        // guard below counts every listing, hotels included.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } } } },
       },
       orderBy: { nameEn: 'asc' },
     });
@@ -4120,7 +4127,8 @@ export class AdminService {
       include: {
         user: { select: { fullName: true, email: true } },
         country: { select: { nameEn: true } },
-        _count: { select: { activities: true, bookings: true } },
+        // Activities only, as on the vendors table.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, bookings: true } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,

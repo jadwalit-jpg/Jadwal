@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { isURL, registerDecorator, ValidateIf, ValidationOptions } from 'class-validator';
 
 /**
@@ -7,6 +8,15 @@ import { isURL, registerDecorator, ValidateIf, ValidationOptions } from 'class-v
  */
 export function IsOptionalNotNull() {
   return ValidateIf((_object, value) => value !== undefined);
+}
+
+/**
+ * For a list of photos: a photo named twice is kept once, the first time it
+ * appears. The repeat is dropped before the list is checked, so it is not
+ * counted against the limit and the request is not refused for it.
+ */
+export function DropRepeats() {
+  return Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? [...new Set(value)] : value));
 }
 
 const IMAGE_URL_MAX = 2000;

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { hotelAuditDetails } from '../../hotels/hotel-audit';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
@@ -47,7 +48,9 @@ export class VendorAuditInterceptor implements NestInterceptor {
 
     // A request with no body (every DELETE) has req.body undefined. Without
     // the `{}` the line below threw and the action was never audited.
-    const safeBody = this.sanitizeBody(req.body) ?? {};
+    // Hotel routes also say which room type or closed period was changed:
+    // entityId is the hotel.
+    const safeBody = hotelAuditDetails(route, req.params, this.sanitizeBody(req.body) ?? {});
     const details = error
       ? `FAILED: ${error} | ${JSON.stringify(safeBody)}`
       : JSON.stringify(safeBody);

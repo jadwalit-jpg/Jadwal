@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
@@ -56,6 +56,16 @@ export function StaysSwitch() {
     onSettled: () => setAsking(false),
   });
 
+  // Escape answers the question like Cancel, wherever the focus is.
+  useEffect(() => {
+    if (!asking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAsking(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [asking]);
+
   return (
     <section>
       <div className="flex items-center gap-2 mb-4">
@@ -96,8 +106,8 @@ export function StaysSwitch() {
               Customers will see the Stays tab and every hotel that is live, and they can book rooms. You can switch it off again at any time.
             </p>
             <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setAsking(false)} className="px-4 py-2 text-sm font-medium rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-all cursor-pointer">Cancel</button>
-              <button type="button" onClick={() => save.mutate(true)} disabled={save.isPending} className="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-all disabled:opacity-50 cursor-pointer">
+              <button type="button" onClick={() => setAsking(false)} className="max-sm:min-h-11 px-4 py-2 text-sm font-medium rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-all cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => save.mutate(true)} disabled={save.isPending} className="max-sm:min-h-11 px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-all disabled:opacity-50 cursor-pointer">
                 {save.isPending ? 'Saving...' : 'Turn on'}
               </button>
             </div>

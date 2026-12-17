@@ -31,6 +31,7 @@ const hotel = (n: number, extra: Partial<HotelSummary> = {}): HotelSummary => ({
   roomTypeCount: 0,
   pendingRoomTypes: 0,
   fromPrice: '0.00',
+  currency: 'QAR',
   createdAt: '2026-12-01T00:00:00.000Z',
   vendor: { id: 'vendor-1', businessNameEn: 'Sea Hotels', businessNameAr: null, slug: 'sea-hotels' },
   commissionPct: null,
@@ -60,6 +61,8 @@ const listOf = (data: HotelSummary[], extra: Partial<HotelListResponse> = {}): H
 
 /** The hotel list requests, newest last, as "page=1&limit=20&..." strings. */
 let asked: string[] = [];
+/** Every address the screen asked the API for. */
+let urls: string[] = [];
 
 function open({
   list = listOf([pearl, hotel(2)]),
@@ -67,7 +70,9 @@ function open({
   failList = false,
 }: { list?: HotelListResponse | ((query: URLSearchParams) => HotelListResponse); staysEnabled?: boolean; failList?: boolean } = {}) {
   asked = [];
+  urls = [];
   jest.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    urls.push(url);
     if (url.startsWith('/admin/hotels?')) {
       const query = url.slice('/admin/hotels?'.length);
       asked.push(query);
@@ -75,8 +80,6 @@ function open({
       return { data: typeof list === 'function' ? list(new URLSearchParams(query)) : list };
     }
     if (url === '/admin/settings/platform') return { data: { staysEnabled } };
-    if (url === '/admin/settings/cities') return { data: [{ id: 'city-doha', countryId: 'qa' }] };
-    if (url === '/admin/settings/countries') return { data: [{ id: 'qa', currencyCode: 'QAR' }] };
     throw new Error(`Unexpected request: ${url}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -105,8 +108,21 @@ describe('HotelsList', () => {
     expect(within(first).getByText('12.5%')).toBeInTheDocument();
     expect(within(first).getByText('Waiting for approval')).toBeInTheDocument();
     expect(within(first).getByRole('link', { name: 'Open Pearl Hotel' })).toHaveAttribute('href', '/admin/hotels/hotel-1');
-    // The currency comes from the city's country, once those lists are loaded.
-    await waitFor(() => expect(within(first).getByText('450 QAR')).toBeInTheDocument());
+    expect(within(first).getByText('450 QAR')).toBeInTheDocument();
+  });
+
+  it("prints each price in the hotel's own currency, without asking for cities or countries", async () => {
+    // Two hotels of the same city row: only the row's own currency can tell them apart.
+    open({
+      list: listOf([
+        hotel(1, { titleEn: 'Pearl Hotel', fromPrice: '12500.00', currency: 'QAR' }),
+        hotel(2, { titleEn: 'Marina Hotel', fromPrice: '540.50', currency: 'AED' }),
+      ]),
+    });
+    expect(within(await row('Pearl Hotel')).getByText('12,500 QAR')).toBeInTheDocument();
+    expect(within(await row('Marina Hotel')).getByText('540.50 AED')).toBeInTheDocument();
+    await screen.findByText(/Stays is OFF/);
+    expect(urls.sort()).toEqual(['/admin/hotels?page=1&limit=20', '/admin/settings/platform']);
   });
 
   it('uses plain words where a hotel has nothing set yet', async () => {
@@ -187,6 +203,17 @@ describe('HotelsList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(asked).toEqual(['page=1&limit=20', 'page=2&limit=20', 'page=1&limit=20']));
     await row('Pearl Hotel');
+  });
+
+  it('is made for a finger on a phone: 16 px search text and 44 px page arrows', async () => {
+    open({ list: (query) => listOf([pearl], { page: Number(query.get('page')), total: 45, totalPages: 3 }) });
+    await row('Pearl Hotel');
+    // jsdom applies no CSS, so the classes are what can be checked here.
+    // iOS zooms the page when an input with text under 16 px gets focus.
+    expect(screen.getByLabelText('Search hotels')).toHaveClass('text-base', 'sm:text-sm');
+    for (const name of ['Previous page', 'Next page']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('min-h-11', 'min-w-11');
+    }
   });
 
   it('says so when there are no hotels yet', async () => {

@@ -22,6 +22,7 @@ import { RequestUser } from '../auth/interfaces/request-user.interface';
 import { RATE_LIMIT_ADMIN, RATE_LIMIT_STRICT, RATE_LIMIT_WRITE } from '../common/throttle-config';
 import {
   AdminHotelsQueryDto,
+  AdminHotelStatusDto,
   AdminStatusDto,
   CreateHotelDto,
   UpdateHotelCommissionDto,
@@ -37,8 +38,11 @@ import { HotelsService } from './hotels.service';
 const asAdmin = (user: RequestUser): HotelCaller => ({ role: 'ADMIN', userId: user.id });
 
 /**
- * Hotels for admins. Same guards, audit and limits as AdminController: reads
- * use the generous admin limit, every change the write limit.
+ * Hotels for admins. Same guards and audit as AdminController. Reads use the
+ * generous admin limit and a form save the write limit. The three routes an
+ * admin taps many times in a row (moving a room type one place, approving
+ * room types one by one, removing closed periods) stay on the admin limit:
+ * the write limit of 10 a minute would stop a normal session.
  */
 @Controller('admin/hotels')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -89,7 +93,7 @@ export class AdminHotelsController {
 
   @Patch(':id/status')
   @Throttle(RATE_LIMIT_WRITE)
-  setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminStatusDto) {
+  setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminHotelStatusDto) {
     return this.hotels.setStatus(id, dto);
   }
 
@@ -105,8 +109,8 @@ export class AdminHotelsController {
   }
 
   // Declared before the ':roomTypeId' routes so "order" is never read as an id.
+  // One request per step, so no write limit here: the class limit applies.
   @Put(':id/room-types/order')
-  @Throttle(RATE_LIMIT_WRITE)
   reorderRoomTypes(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -136,8 +140,8 @@ export class AdminHotelsController {
     return this.roomTypes.remove(asAdmin(user), id, roomTypeId);
   }
 
+  // One request per room type, so no write limit here: the class limit applies.
   @Patch(':id/room-types/:roomTypeId/status')
-  @Throttle(RATE_LIMIT_WRITE)
   setRoomTypeStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('roomTypeId', ParseUUIDPipe) roomTypeId: string,
@@ -190,8 +194,8 @@ export class AdminHotelsController {
     return this.calendar.createBlock(asAdmin(user), id, roomTypeId, dto);
   }
 
+  // One request per closed period, so no write limit here: the class limit applies.
   @Delete(':id/room-types/:roomTypeId/blocks/:blockId')
-  @Throttle(RATE_LIMIT_WRITE)
   deleteBlock(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,

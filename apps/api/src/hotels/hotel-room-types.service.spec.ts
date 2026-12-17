@@ -108,10 +108,34 @@ async function build(room: Record<string, unknown> | null = roomRow()) {
     query.orderBy ? { sortOrder: 4 } : room,
   );
   db.hotelRoomType.create.mockResolvedValue({ id: ROOM });
-  return { sut: mod.get(HotelRoomTypesService), db, notifications, transaction: prisma.$transaction };
+  return { sut: mod.get(HotelRoomTypesService), db, notifications, transaction: prisma.$transaction, prisma };
 }
 
 type Db = Awaited<ReturnType<typeof build>>['db'];
+
+/** The lock: the first statement of every change to a hotel. It only moves updatedAt. */
+const LOCK = { where: { id: HOTEL }, data: { updatedAt: expect.any(Date) }, select: { id: true } };
+
+type Spy = jest.Mock; // a jest test double
+
+/**
+ * The order in which the test double was called: "$transaction", then
+ * "activity.update" and so on. Proves what a transaction does first.
+ */
+function callOrder(prisma: { $transaction: Spy; _client: Record<string, Record<string, Spy>> }) {
+  const calls: [order: number, name: string][] = prisma.$transaction.mock.invocationCallOrder.map((order) => [order, '$transaction']); // reads the test double
+  for (const [model, methods] of Object.entries(prisma._client)) {
+    for (const [method, fn] of Object.entries(methods)) {
+      for (const order of fn.mock.invocationCallOrder) calls.push([order, `${model}.${method}`]); // reads the test double
+    }
+  }
+  return calls.sort((a, b) => a[0] - b[0]).map(([, name]) => name);
+}
+
+/** The room type is `first` when the request arrives and `then` once the lock is taken. */
+function changesMeanwhile(db: Db, first: Record<string, unknown>, then: Record<string, unknown> | null) {
+  db.hotelRoomType.findFirst.mockResolvedValueOnce(first).mockResolvedValue(then);
+}
 
 /** The price and capacity sync wrote the hotel's row. */
 function expectSynced(db: Db, data?: { pricePerPerson: string; capacity: number }) {
@@ -228,6 +252,25 @@ describe('HotelRoomTypesService: create', () => {
       status: 'PENDING',
       rates: { create: [] },
     });
+  });
+
+  it('stores each photo once', async () => {
+    const { sut, db } = await build();
+    await sut.create(AS_VENDOR, HOTEL, { ...CREATE, photos: ['/a.webp', '/b.webp', '/a.webp', '/b.webp', '/c.webp'] });
+    expect(argOf(db.hotelRoomType.create).data.photos).toEqual(['/a.webp', '/b.webp', '/c.webp']);
+  });
+
+  it('counts the room types and finds the last place after the lock', async () => {
+    const { sut, prisma } = await build();
+    await sut.create(AS_VENDOR, HOTEL, CREATE);
+    const order = callOrder(prisma);
+    const inside = order.slice(order.indexOf('$transaction') + 1);
+    expect(inside.slice(0, 4)).toEqual([
+      'activity.update',
+      'hotelRoomType.count',
+      'hotelRoomType.findFirst',
+      'hotelRoomType.create',
+    ]);
   });
 
   it('is PENDING for an admin too, and never approved at creation', async () => {
@@ -388,6 +431,36 @@ describe('HotelRoomTypesService: update', () => {
       expectSynced(db);
     }
   });
+
+  it('stores each photo once', async () => {
+    const { sut, db } = await build();
+    await sut.update(AS_ADMIN, HOTEL, ROOM, { photos: ['/a.webp', '/b.webp', '/a.webp'] });
+    expect(argOf(db.hotelRoomType.update).data).toEqual({ photos: ['/a.webp', '/b.webp'] });
+  });
+
+  it('tells nobody when the same photos are sent with a repeat', async () => {
+    const { sut, notifications } = await build(); // saved: ['/r1.webp']
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { photos: ['/r1.webp', '/r1.webp'] });
+    expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+  });
+
+  it('judges occupancy on the room as it is after the lock', async () => {
+    const { sut, db } = await build();
+    // One extra bed when the request arrived. None by the time the lock is taken.
+    changesMeanwhile(db, roomRow({ maxExtraBeds: 1 }), roomRow({ maxExtraBeds: 0 }));
+    await expect(sut.update(AS_ADMIN, HOTEL, ROOM, { maxAdults: 3 })).rejects.toMatchObject({
+      errorCode: 'HOTEL.ROOM_OCCUPANCY',
+    });
+    expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a room type that was removed a moment ago', async () => {
+    const { sut, db } = await build();
+    changesMeanwhile(db, roomRow(), null);
+    await expect(sut.update(AS_VENDOR, HOTEL, ROOM, { nameEn: 'X' })).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+    expect(db.hotelRoomRate.upsert).not.toHaveBeenCalled();
+  });
 });
 
 describe('HotelRoomTypesService: a vendor edits an approved room type', () => {
@@ -488,14 +561,63 @@ describe('HotelRoomTypesService: a vendor edits a room type that is not approved
     );
   });
 
-  it('leaves it refused when only a price or the room count changed', async () => {
-    const { sut, db, notifications } = await build(refused());
-    await sut.update(AS_VENDOR, HOTEL, ROOM, {
-      totalRooms: 4,
-      rates: { refundable: { pricePerNight: 500, isActive: true } },
-    });
-    expect(argOf(db.hotelRoomType.update).data).toEqual({ totalRooms: 4 });
-    expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+  it('sends it back on ANY save, a price or the room count included', async () => {
+    const saves = [
+      { totalRooms: 4 },
+      { minNights: 2 },
+      { rates: { refundable: { pricePerNight: 500, isActive: true } } },
+      { rates: { nonRefundable: { pricePerNight: 400, isActive: false } } },
+      // The same values again are a save too.
+      { nameEn: 'Deluxe King' },
+      { photos: ['/r1.webp'] },
+    ];
+    for (const dto of saves) {
+      const { sut, db, notifications } = await build(refused());
+      await sut.update(AS_VENDOR, HOTEL, ROOM, dto);
+      const { rates: _rates, ...columns } = dto as Record<string, unknown>;
+      expect(argOf(db.hotelRoomType.update)).toEqual({ where: { id: ROOM }, data: { ...columns, status: 'PENDING' } });
+      expect(notifications.notifyAdmins).toHaveBeenCalledTimes(1);
+      expect(notifications.notifyAdmins).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Room type to review again' }),
+      );
+    }
+  });
+
+  it('names no field when nothing a guest sees changed', async () => {
+    const { sut, notifications } = await build(refused());
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { rates: { refundable: { pricePerNight: 500, isActive: true } } });
+    expect(argOf(notifications.notifyAdmins).message).toBe(
+      'The vendor edited the refused room type "Deluxe King" of the hotel "Sea Hotel". It is waiting for review again.',
+    );
+  });
+
+  it('names the fields a guest sees that changed', async () => {
+    const { sut, notifications } = await build(refused());
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { nameEn: 'Deluxe Twin', totalRooms: 4 });
+    // The room count is not a field a guest sees, so it is not named.
+    expect(argOf(notifications.notifyAdmins).message).toMatch(
+      /of the hotel "Sea Hotel" \(English name\)\. It is waiting for review again\.$/,
+    );
+  });
+
+  it('leaves it refused when the save holds no field at all', async () => {
+    for (const dto of [{}, { rates: {} }]) {
+      const { sut, db, notifications } = await build(refused());
+      await sut.update(AS_VENDOR, HOTEL, ROOM, dto);
+      expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+      expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+    }
+  });
+
+  it('sends back a room type an admin refused a moment ago', async () => {
+    const { sut, db, notifications } = await build();
+    // Approved when the request arrived. Refused by the time the lock is taken.
+    changesMeanwhile(db, roomRow(), refused());
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { totalRooms: 4 });
+    expect(argOf(db.hotelRoomType.update).data).toEqual({ totalRooms: 4, status: 'PENDING' });
+    expect(notifications.notifyAdmins).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Room type to review again' }),
+    );
   });
 
   it('leaves it refused when an admin edits it', async () => {
@@ -503,6 +625,12 @@ describe('HotelRoomTypesService: a vendor edits a room type that is not approved
     await sut.update(AS_ADMIN, HOTEL, ROOM, { photos: ['/new.webp'] });
     expect(argOf(db.hotelRoomType.update).data).toEqual({ photos: ['/new.webp'] });
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+
+    // A price set by an admin writes the rate only.
+    const priced = await build(refused());
+    await priced.sut.update(AS_ADMIN, HOTEL, ROOM, { rates: { refundable: { pricePerNight: 500, isActive: true } } });
+    expect(priced.db.hotelRoomType.update).not.toHaveBeenCalled();
+    expect(priced.notifications.notifyAdmins).not.toHaveBeenCalled();
   });
 
   it('tells nobody while a new room type still waits', async () => {
@@ -510,6 +638,16 @@ describe('HotelRoomTypesService: a vendor edits a room type that is not approved
     await sut.update(AS_VENDOR, HOTEL, ROOM, { nameEn: 'Another name', maxKids: 3 });
     expect(argOf(db.hotelRoomType.update).data).not.toHaveProperty('status');
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
+  });
+
+  it('tells admins once: a second save finds it waiting already', async () => {
+    const { sut, db, notifications } = await build(refused());
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { totalRooms: 4 });
+    // The first save moved it to PENDING. The reason is still on the row.
+    db.hotelRoomType.findFirst.mockResolvedValue({ ...refused(), status: 'PENDING' });
+    await sut.update(AS_VENDOR, HOTEL, ROOM, { totalRooms: 5 });
+    expect(notifications.notifyAdmins).toHaveBeenCalledTimes(1);
+    expect(argOf(db.hotelRoomType.update, 1).data).toEqual({ totalRooms: 5 });
   });
 });
 
@@ -533,14 +671,29 @@ describe('HotelRoomTypesService: remove', () => {
     await expect(sut.remove(AS_VENDOR, HOTEL, ROOM)).rejects.toBeInstanceOf(NotFoundException);
     expect(db.hotelRoomType.update).not.toHaveBeenCalled();
   });
+
+  it('answers 404 for a room type that was removed a moment ago', async () => {
+    const { sut, db } = await build();
+    changesMeanwhile(db, roomRow(), null);
+    await expect(sut.remove(AS_VENDOR, HOTEL, ROOM)).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+  });
 });
 
 describe('HotelRoomTypesService: reorder', () => {
-  const three = () => [roomRow({ id: 'a' }), roomRow({ id: 'b' }), roomRow({ id: 'c' })];
+  /** Three room types at places 0, 1 and 2. */
+  const three = () => ['a', 'b', 'c'].map((id, sortOrder) => roomRow({ id, sortOrder }));
+
+  /** The hotel has `rooms` now. The read that answers the request gives them as `answer`. */
+  function withRooms(db: Db, rooms: Record<string, unknown>[], answer = rooms) {
+    db.hotelRoomType.findMany.mockImplementation(async (query: { orderBy?: unknown }) =>
+      query.orderBy ? answer : rooms,
+    );
+  }
 
   it('refuses a list that is not exactly the hotel room types', async () => {
     const { sut, db } = await build();
-    db.activity.findFirst.mockResolvedValue(hotelRow(three()));
+    withRooms(db, three());
     for (const ids of [['a', 'b'], ['a', 'b', 'x'], ['a', 'a', 'b'], ['a', 'b', 'c', 'd'], []]) {
       const attempt = sut.reorder(AS_VENDOR, HOTEL, ids);
       await expect(attempt).rejects.toBeInstanceOf(ConflictException);
@@ -551,8 +704,8 @@ describe('HotelRoomTypesService: reorder', () => {
 
   it('gives each room type its place in the list', async () => {
     const { sut, db } = await build();
-    db.activity.findFirst.mockResolvedValue(hotelRow(three()));
-    db.hotelRoomType.findMany.mockResolvedValue([roomRow({ id: 'c' }), roomRow({ id: 'a' }), roomRow({ id: 'b' })]);
+    const [a, b, c] = three();
+    withRooms(db, [a, b, c], [c, a, b]);
     const list = await sut.reorder(AS_VENDOR, HOTEL, ['c', 'a', 'b']);
 
     expect(db.hotelRoomType.updateMany).toHaveBeenCalledTimes(3);
@@ -565,8 +718,47 @@ describe('HotelRoomTypesService: reorder', () => {
     expect(list.map((room) => room.id)).toEqual(['c', 'a', 'b']);
   });
 
+  it('writes only the room types that moved', async () => {
+    const { sut, db } = await build();
+    withRooms(db, three());
+    await sut.reorder(AS_VENDOR, HOTEL, ['a', 'c', 'b']);
+    expect(db.hotelRoomType.updateMany.mock.calls.map(([write]) => [write.where.id, write.data.sortOrder])).toEqual([ // reads the test double
+      ['c', 1],
+      ['b', 2],
+    ]);
+  });
+
+  it('writes no room type when the order is the saved one', async () => {
+    const { sut, db } = await build();
+    withRooms(db, three());
+    const list = await sut.reorder(AS_VENDOR, HOTEL, ['a', 'b', 'c']);
+    expect(db.hotelRoomType.updateMany).not.toHaveBeenCalled();
+    expect(list.map((room) => room.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('compares the list with the room types the hotel has after the lock', async () => {
+    const { sut, db, prisma } = await build();
+    withRooms(db, three());
+    await sut.reorder(AS_VENDOR, HOTEL, ['b', 'a', 'c']);
+    const order = callOrder(prisma);
+    const inside = order.slice(order.indexOf('$transaction') + 1);
+    expect(inside).toEqual([
+      'activity.update',
+      'hotelRoomType.findMany',
+      'hotelRoomType.updateMany',
+      'hotelRoomType.updateMany',
+      'hotelRoomType.findMany',
+    ]);
+    // Removed room types are not part of the order.
+    expect(argOf(db.hotelRoomType.findMany)).toEqual({
+      where: { activityId: HOTEL, deletedAt: null },
+      select: { id: true, sortOrder: true },
+    });
+  });
+
   it('tells nobody', async () => {
-    const { sut, notifications } = await build();
+    const { sut, db, notifications } = await build();
+    withRooms(db, [roomRow()]);
     await sut.reorder(AS_VENDOR, HOTEL, [ROOM]);
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
   });
@@ -654,12 +846,49 @@ describe('HotelRoomTypesService: an admin sets the status', () => {
     await expect(sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'INACTIVE' })).resolves.toBeDefined();
   });
 
-  it('switches off without touching the reason or telling the vendor', async () => {
+  it('switches off without telling the vendor', async () => {
     const { sut, db, notifications } = await build();
     await sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'INACTIVE' });
-    expect(argOf(db.hotelRoomType.update).data).toEqual({ status: 'INACTIVE' });
+    expect(argOf(db.hotelRoomType.update).data).toEqual({ status: 'INACTIVE', statusReason: null });
     expect(notifications.send).not.toHaveBeenCalled();
     expectSynced(db);
+  });
+
+  it('clears the reason of a refused room type that is switched off', async () => {
+    // A reason left on the row would send it back to review on the next save.
+    const { sut, db } = await build(roomRow({ status: 'BLOCKED', statusReason: 'Photos are missing.' }));
+    await sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'INACTIVE', reason: 'A reason nobody asked for.' });
+    expect(db.hotelRoomType.update).toHaveBeenCalledWith({
+      where: { id: ROOM },
+      data: { status: 'INACTIVE', statusReason: null },
+    });
+  });
+
+  it('decides on the room type as it is after the lock', async () => {
+    const noRate = await build();
+    // A price on sale when the request arrived. None by the time the lock is taken.
+    changesMeanwhile(noRate.db, waiting(), roomRow({ status: 'PENDING', approvedAt: null, rates: [] }));
+    await expect(noRate.sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'ACTIVE' })).rejects.toMatchObject({
+      errorCode: 'HOTEL.ROOM_NEEDS_RATE',
+    });
+    expect(noRate.db.hotelRoomType.update).not.toHaveBeenCalled();
+
+    // Another admin approved it a moment ago: the first approval keeps its date and the vendor is told once.
+    const twice = await build();
+    changesMeanwhile(twice.db, waiting(), roomRow());
+    await twice.sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'ACTIVE' });
+    expect(argOf(twice.db.hotelRoomType.update).data).toEqual({ status: 'ACTIVE', statusReason: null });
+    expect(twice.notifications.send).not.toHaveBeenCalled();
+  });
+
+  it('gives the vendor the whole reason, however long the names are', async () => {
+    const reason = 'r'.repeat(500);
+    const { sut, db, notifications } = await build(waiting());
+    db.activity.findFirst.mockResolvedValue({ ...hotelRow([waiting()]), titleEn: 'H'.repeat(200) });
+    await sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'BLOCKED', reason });
+    const { message } = argOf(notifications.send);
+    expect(message.length).toBeLessThanOrEqual(500);
+    expect(message.endsWith(reason)).toBe(true);
   });
 
   it('tells the vendor about a decision once', async () => {
@@ -684,6 +913,25 @@ describe('HotelRoomTypesService: an admin sets the status', () => {
 // ─── Status: the hotel pauses and resumes ────────────────────────────────────
 
 describe('HotelRoomTypesService: a vendor sets the status', () => {
+  /** The service with a room type the guarded write finds and changes. */
+  async function buildToggle(room: Record<string, unknown> = roomRow()) {
+    const built = await build(room);
+    built.db.hotelRoomType.updateMany.mockResolvedValue({ count: 1 });
+    return built;
+  }
+
+  /** The write only reaches a room type that is approved and not refused or waiting. */
+  const toggleWrite = (status: 'ACTIVE' | 'INACTIVE') => ({
+    where: {
+      id: ROOM,
+      activityId: HOTEL,
+      deletedAt: null,
+      approvedAt: { not: null },
+      status: { in: ['ACTIVE', 'INACTIVE'] },
+    },
+    data: { status, statusReason: null },
+  });
+
   it('refuses a room type no admin approved yet', async () => {
     const notApproved = [
       roomRow({ status: 'PENDING', approvedAt: null }),
@@ -694,48 +942,138 @@ describe('HotelRoomTypesService: a vendor sets the status', () => {
       roomRow({ status: 'PENDING' }),
     ];
     for (const room of notApproved) {
-      const { sut, db } = await build(room);
+      const { sut, db } = await buildToggle(room);
       for (const status of ['ACTIVE', 'INACTIVE'] as const) {
         const attempt = sut.setStatusAsVendor(USER, HOTEL, ROOM, status);
         await expect(attempt).rejects.toBeInstanceOf(ConflictException);
         await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.ROOM_NOT_APPROVED' });
       }
       expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+      expect(db.hotelRoomType.updateMany).not.toHaveBeenCalled();
     }
   });
 
   it('pauses an approved room type', async () => {
-    const { sut, db, notifications } = await build();
+    const { sut, db, notifications } = await buildToggle();
     await sut.setStatusAsVendor(USER, HOTEL, ROOM, 'INACTIVE');
-    expect(db.hotelRoomType.update).toHaveBeenCalledWith({ where: { id: ROOM }, data: { status: 'INACTIVE' } });
+    expect(db.hotelRoomType.updateMany).toHaveBeenCalledTimes(1);
+    expect(db.hotelRoomType.updateMany).toHaveBeenCalledWith(toggleWrite('INACTIVE'));
     expectSynced(db);
     expect(notifications.notifyAdmins).not.toHaveBeenCalled();
     expect(notifications.send).not.toHaveBeenCalled();
   });
 
   it('puts a paused room type back on sale', async () => {
-    const { sut, db } = await build(roomRow({ status: 'INACTIVE' }));
+    const { sut, db } = await buildToggle(roomRow({ status: 'INACTIVE' }));
     await sut.setStatusAsVendor(USER, HOTEL, ROOM, 'ACTIVE');
-    expect(db.hotelRoomType.update).toHaveBeenCalledWith({ where: { id: ROOM }, data: { status: 'ACTIVE' } });
+    expect(db.hotelRoomType.updateMany).toHaveBeenCalledWith(toggleWrite('ACTIVE'));
     expectSynced(db);
   });
 
+  it('clears an old refusal reason on a pause and on a resume', async () => {
+    for (const status of ['ACTIVE', 'INACTIVE'] as const) {
+      const { sut, db } = await buildToggle(roomRow({ status: 'INACTIVE', statusReason: 'Photos are missing.' }));
+      await sut.setStatusAsVendor(USER, HOTEL, ROOM, status);
+      expect(argOf(db.hotelRoomType.updateMany).data).toEqual({ status, statusReason: null });
+    }
+  });
+
+  it('refuses a room type an admin refused a moment ago', async () => {
+    for (const now of [roomRow({ status: 'BLOCKED', statusReason: 'Not this room.' }), roomRow({ status: 'PENDING' })]) {
+      const { sut, db } = await buildToggle();
+      // Approved and paused when the request arrived. Refused by the time the lock is taken.
+      changesMeanwhile(db, roomRow({ status: 'INACTIVE' }), now);
+      const attempt = sut.setStatusAsVendor(USER, HOTEL, ROOM, 'ACTIVE');
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.ROOM_NOT_APPROVED' });
+      expect(db.hotelRoomType.updateMany).not.toHaveBeenCalled();
+      // Only the lock touched the hotel: no price was worked out.
+      expect(db.activity.update.mock.calls).toEqual([[LOCK]]); // reads the test double
+    }
+  });
+
+  it('refuses when the write itself finds the room type refused', async () => {
+    const { sut, db } = await build(); // the guarded write changes no row
+    const attempt = sut.setStatusAsVendor(USER, HOTEL, ROOM, 'INACTIVE');
+    await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+    await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.ROOM_NOT_APPROVED' });
+    expect(db.hotelRoomType.updateMany).toHaveBeenCalledWith(toggleWrite('INACTIVE'));
+    expect(db.activity.update.mock.calls).toEqual([[LOCK]]); // reads the test double
+  });
+
   it('refuses to put it back on sale without a price on sale', async () => {
-    const { sut, db } = await build(
+    const { sut, db } = await buildToggle(
       roomRow({ status: 'INACTIVE', rates: [{ kind: 'REFUNDABLE', pricePerNight: dec('650'), isActive: false }] }),
     );
     const attempt = sut.setStatusAsVendor(USER, HOTEL, ROOM, 'ACTIVE');
     await expect(attempt).rejects.toBeInstanceOf(ConflictException);
     await expect(attempt).rejects.toMatchObject({ errorCode: 'HOTEL.ROOM_NEEDS_RATE' });
-    expect(db.hotelRoomType.update).not.toHaveBeenCalled();
+    expect(db.hotelRoomType.updateMany).not.toHaveBeenCalled();
   });
 
   it('only reaches a hotel of the logged-in vendor', async () => {
-    const { sut, db } = await build();
+    const { sut, db } = await buildToggle();
     await sut.setStatusAsVendor(USER, HOTEL, ROOM, 'INACTIVE');
     expect(argOf(db.activity.findFirst).where).toMatchObject({ id: HOTEL, listingType: 'HOTEL', vendorId: 'vendor-1' });
 
     db.activity.findFirst.mockResolvedValue(null);
     await expect(sut.setStatusAsVendor(USER, HOTEL, ROOM, 'ACTIVE')).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.hotelRoomType.updateMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── One change to a hotel at a time ─────────────────────────────────────────
+
+describe('HotelRoomTypesService: one change to a hotel at a time', () => {
+  const price = { rates: { refundable: { pricePerNight: 700, isActive: true } } };
+  /** Each change, and the first statement it sends after the lock. */
+  const ROOM_WRITES: [string, (sut: HotelRoomTypesService) => Promise<unknown>, string][] = [
+    ['a new room type', (sut) => sut.create(AS_VENDOR, HOTEL, CREATE), 'hotelRoomType.count'],
+    ['an edit', (sut) => sut.update(AS_VENDOR, HOTEL, ROOM, { totalRooms: 8 }), 'hotelRoomType.findFirst'],
+    ['a new price', (sut) => sut.update(AS_ADMIN, HOTEL, ROOM, price), 'hotelRoomType.findFirst'],
+    ['a removal', (sut) => sut.remove(AS_VENDOR, HOTEL, ROOM), 'hotelRoomType.findFirst'],
+    ['a new order', (sut) => sut.reorder(AS_VENDOR, HOTEL, [ROOM]), 'hotelRoomType.findMany'],
+    ['an admin decision', (sut) => sut.setStatusAsAdmin(HOTEL, ROOM, { status: 'INACTIVE' }), 'hotelRoomType.findFirst'],
+    ['a pause by the hotel', (sut) => sut.setStatusAsVendor(USER, HOTEL, ROOM, 'INACTIVE'), 'hotelRoomType.findFirst'],
+  ];
+
+  it.each(ROOM_WRITES)('%s: the lock comes first, then the read it decides on', async (_name, write, firstRead) => {
+    const { sut, db, prisma } = await build();
+    db.hotelRoomType.findMany.mockResolvedValue([roomRow()]);
+    db.hotelRoomType.updateMany.mockResolvedValue({ count: 1 });
+    await write(sut);
+
+    const order = callOrder(prisma);
+    expect(order.filter((name) => name === '$transaction')).toHaveLength(1);
+    const inside = order.slice(order.indexOf('$transaction') + 1);
+    expect(inside.slice(0, 2)).toEqual(['activity.update', firstRead]);
+    expect(argOf(db.activity.update)).toEqual(LOCK);
+    // Nothing is written before the lock.
+    const before = order.slice(0, order.indexOf('$transaction'));
+    expect(before.filter((name) => !/\.(findFirst|findUnique|findMany|count)$/.test(name))).toEqual([]);
+  });
+
+  it('works out the hotel price under the same lock, as the last write', async () => {
+    for (const [name, write] of ROOM_WRITES) {
+      if (name === 'a new order') continue; // an order changes no price
+      const { sut, db } = await build();
+      db.hotelRoomType.updateMany.mockResolvedValue({ count: 1 });
+      await write(sut);
+      const rowWrites = db.activity.update.mock.calls.map(([sent]) => sent); // reads the test double
+      expect(rowWrites).toEqual([
+        LOCK,
+        { where: { id: HOTEL }, data: { pricePerPerson: expect.any(String), capacity: expect.any(Number) } },
+      ]);
+    }
+  });
+
+  it('does not lock a hotel the caller cannot reach', async () => {
+    const { sut, db, prisma } = await build();
+    db.activity.findFirst.mockResolvedValue(null);
+    for (const [, write] of ROOM_WRITES) {
+      await expect(write(sut)).rejects.toBeInstanceOf(NotFoundException);
+    }
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(db.activity.update).not.toHaveBeenCalled();
   });
 });

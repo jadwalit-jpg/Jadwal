@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminHotelsQueryDto, AdminStatusDto, CreateHotelDto } from './dto/admin-hotel.dto';
+import { AdminHotelsQueryDto, AdminHotelStatusDto, CreateHotelDto } from './dto/admin-hotel.dto';
 import { UpdateHotelDetailsDto } from './dto/hotel-details.dto';
-import { HotelAccessService, HotelScope, syncHotelRow } from './hotel-access.service';
+import { HotelAccessService, HotelScope, lockHotelRow, syncHotelRow } from './hotel-access.service';
 import {
   HOTEL_DEFAULT_CHECK_IN,
   HOTEL_DEFAULT_CHECK_OUT,
@@ -12,7 +12,7 @@ import {
   HOTELS_CATEGORY,
   HOTELS_CATEGORY_ID,
 } from './hotel-constants';
-import { hotelBadRequest } from './hotel-errors';
+import { hotelBadRequest, hotelConflict } from './hotel-errors';
 import {
   ADMIN_SUMMARY_SELECT,
   HotelDetailView,
@@ -26,12 +26,14 @@ import {
   assertHotelPhotoCount,
   changedFields,
   defined,
+  galleryWithoutRepeats,
   goLiveCheck,
   HOTEL_REVIEW_FIELDS,
   hotelEditOutcome,
   hotelSlugBase,
   isReservedSlug,
   missingHotelFields,
+  NO_EDIT_OUTCOME,
   notReady,
   slugCandidate,
   sortAmenities,
@@ -123,6 +125,7 @@ export class HotelsService {
     }
     const city = await this.access.assertCityInCountry(dto.cityId, vendor.countryId);
     if (dto.areaId) await this.access.assertAreaInCity(dto.areaId, dto.cityId);
+    await this.assertHotelsCategoryCanBeMade();
 
     const hotel = await db.$transaction(async (tx) => {
       // The one category all hotels share. It is made with the first hotel.
@@ -174,6 +177,32 @@ export class HotelsService {
   }
 
   /**
+   * The Hotels category is made with the first hotel. A category name and a
+   * slug are used once in the whole table, so another category that already
+   * has one of them would make the first hotel fail with an error nobody
+   * understands. Say what to do instead.
+   */
+  private async assertHotelsCategoryCanBeMade(): Promise<void> {
+    const rows = await this.prisma.client.category.findMany({
+      where: {
+        OR: [
+          { id: HOTELS_CATEGORY_ID },
+          { nameEn: HOTELS_CATEGORY.nameEn },
+          { nameAr: HOTELS_CATEGORY.nameAr },
+          { slug: HOTELS_CATEGORY.slug },
+        ],
+      },
+      select: { id: true },
+    });
+    // The Hotels category itself is there: nothing to make, nothing to clash with.
+    if (rows.length === 0 || rows.some((row) => row.id === HOTELS_CATEGORY_ID)) return;
+    throw hotelConflict(
+      'CATEGORY_NAME_TAKEN',
+      `Another category already uses the name or the slug of the Hotels category ("${HOTELS_CATEGORY.nameEn}"). Rename that category first.`,
+    );
+  }
+
+  /**
    * A slug nobody uses yet, made from the English name the way the web makes
    * an activity's slug. The unique index on activities.slug still has the
    * last word if two hotels are added at the same moment.
@@ -213,21 +242,11 @@ export class HotelsService {
     dto: UpdateHotelDetailsDto,
     starRating: number | null | undefined,
   ): Promise<HotelDetailView> {
-    const hotel = await this.access.loadHotel(scope, hotelId);
-    const policy = hotel.hotelDetails;
+    // 404 before anything is locked.
+    await this.access.assertHotel(scope, hotelId);
 
-    // The city must be in the vendor's country, the area in the city.
-    const cityChanged = dto.cityId !== undefined && dto.cityId !== hotel.cityId;
-    if (dto.cityId !== undefined && cityChanged) {
-      await this.access.assertCityInCountry(dto.cityId, hotel.countryId);
-    }
-    // A new city leaves the old area behind unless the request names a new one.
-    const areaId = dto.areaId !== undefined ? dto.areaId : cityChanged ? null : undefined;
-    if (areaId) await this.access.assertAreaInCity(areaId, dto.cityId ?? hotel.cityId);
-
-    if (dto.gallery !== undefined) assertHotelPhotoCount(dto.gallery);
-
-    const row = defined({
+    // What the request carries, before anything is worked out from the hotel.
+    const sentRow = defined({
       titleEn: dto.titleEn,
       titleAr: dto.titleAr,
       descriptionEn: dto.descriptionEn,
@@ -237,66 +256,104 @@ export class HotelsService {
       locationLat: dto.locationLat,
       locationLng: dto.locationLng,
       coverImage: dto.coverImage,
-      gallery: dto.gallery,
       checkInTime: dto.checkInTime,
       checkOutTime: dto.checkOutTime,
     });
-    const details = defined({
+    const sentDetails = defined({
       amenities: dto.amenities ? sortAmenities(dto.amenities) : undefined,
       kidsFreeUnderAge: dto.kidsFreeUnderAge,
       freeKidsDontCount: dto.freeKidsDontCount,
       extraBedPrice: dto.extraBedPrice,
       breakfastPrice: dto.breakfastPrice,
       freeCancelHours: dto.freeCancelHours,
-      areaId,
       starRating,
     });
+    const sent =
+      Object.keys(sentRow).length +
+      Object.keys(sentDetails).length +
+      (dto.gallery !== undefined ? 1 : 0) +
+      (dto.areaId !== undefined ? 1 : 0);
+    // An empty request changes nothing and tells nobody.
+    if (sent === 0) return this.access.readDetail(scope, hotelId);
 
-    // A live hotel must keep everything it needed to go live.
-    if (hotel.status === 'ACTIVE') {
-      const missing = missingHotelFields({
-        starRating: starRating !== undefined ? starRating : policy?.starRating,
-        descriptionEn: dto.descriptionEn ?? hotel.descriptionEn,
-        descriptionAr: dto.descriptionAr ?? hotel.descriptionAr,
-        locationAddress: dto.locationAddress ?? hotel.locationAddress,
-        coverImage: dto.coverImage !== undefined ? dto.coverImage : hotel.coverImage,
-      });
-      if (missing.length > 0) throw notReady(missing);
-    }
+    const saved = await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      // The hotel as it is now. Everything below is decided on this row: an
+      // admin may have put the hotel live, or refused it, a moment ago.
+      const hotel = await this.access.loadHotel(scope, hotelId, tx);
+      const policy = hotel.hotelDetails;
 
-    // Only a vendor's edit is reported: admins never notify admins.
-    const before = {
-      ...hotel,
-      areaId: policy?.areaId ?? null,
-      amenities: sortAmenities(policy?.amenities ?? []),
-    };
-    const changed =
-      scope.role === 'VENDOR' ? changedFields(before, { ...row, ...details }, HOTEL_REVIEW_FIELDS) : [];
-    const outcome = hotelEditOutcome(hotel.status, changed.length);
+      // The city must be in the vendor's country, the area in the city.
+      const cityChanged = dto.cityId !== undefined && dto.cityId !== hotel.cityId;
+      if (dto.cityId !== undefined && cityChanged) {
+        await this.access.assertCityInCountry(dto.cityId, hotel.countryId, tx);
+      }
+      // A new city leaves the old area behind unless the request names a new one.
+      const areaId = dto.areaId !== undefined ? dto.areaId : cityChanged ? null : undefined;
+      if (areaId) await this.access.assertAreaInCity(areaId, dto.cityId ?? hotel.cityId, tx);
 
-    const touchesDetails = Object.keys(details).length > 0;
-    if (touchesDetails || Object.keys(row).length > 0) {
-      await this.prisma.client.$transaction(async (tx) => {
-        if (touchesDetails) {
-          await tx.hotelDetails.upsert({
-            where: { activityId: hotelId },
-            update: details,
-            create: { activityId: hotelId, ...details },
-          });
-        }
-        // Written every time, so updatedAt also moves when only the settings changed.
-        await tx.activity.update({
-          where: { id: hotelId },
-          data: { ...row, ...(outcome.backToPending ? { status: 'PENDING' as const } : {}), updatedAt: new Date() },
+      // Each photo is stored once: no repeat in the gallery, and the cover is
+      // not in the gallery too. A new cover that was a gallery photo leaves
+      // the gallery, so the gallery is written then as well.
+      const coverImage = dto.coverImage !== undefined ? dto.coverImage : hotel.coverImage;
+      let gallery: string[] | undefined;
+      if (dto.gallery !== undefined || dto.coverImage !== undefined) {
+        const cleaned = galleryWithoutRepeats(dto.gallery ?? hotel.gallery, coverImage);
+        if (dto.gallery !== undefined || cleaned.length !== hotel.gallery.length) gallery = cleaned;
+      }
+      if (gallery !== undefined) assertHotelPhotoCount(gallery);
+
+      const row = defined({ ...sentRow, gallery });
+      const details = defined({ ...sentDetails, areaId });
+
+      // A live hotel must keep everything it needed to go live.
+      if (hotel.status === 'ACTIVE') {
+        const missing = missingHotelFields({
+          starRating: starRating !== undefined ? starRating : policy?.starRating,
+          descriptionEn: dto.descriptionEn ?? hotel.descriptionEn,
+          descriptionAr: dto.descriptionAr ?? hotel.descriptionAr,
+          locationAddress: dto.locationAddress ?? hotel.locationAddress,
+          coverImage,
         });
-        // The kids policy decides how many guests a room holds.
-        if (dto.freeKidsDontCount !== undefined || dto.kidsFreeUnderAge !== undefined) {
-          await syncHotelRow(tx, hotelId);
-        }
-      });
-    }
+        if (missing.length > 0) throw notReady(missing);
+      }
 
-    if (outcome.notifyAdmins) await this.notifier.hotelEdited(hotel, changed, outcome.backToPending);
+      // Only a vendor's edit is reported: admins never notify admins.
+      const before = {
+        ...hotel,
+        areaId: policy?.areaId ?? null,
+        amenities: sortAmenities(policy?.amenities ?? []),
+      };
+      const changed =
+        scope.role === 'VENDOR' ? changedFields(before, { ...row, ...details }, HOTEL_REVIEW_FIELDS) : [];
+      const outcome =
+        scope.role === 'VENDOR'
+          ? hotelEditOutcome(hotel.status, { sent, reviewChanged: changed.length })
+          : NO_EDIT_OUTCOME;
+
+      if (Object.keys(details).length > 0) {
+        await tx.hotelDetails.upsert({
+          where: { activityId: hotelId },
+          update: details,
+          create: { activityId: hotelId, ...details },
+        });
+      }
+      // A refused hotel goes back to the admin on any save by its vendor.
+      // updatedAt already moved with the lock, also when only the settings changed.
+      const rowData = { ...row, ...(outcome.backToPending ? { status: 'PENDING' as const } : {}) };
+      if (Object.keys(rowData).length > 0) {
+        await tx.activity.update({ where: { id: hotelId }, data: rowData });
+      }
+      // The kids policy decides how many guests a room holds.
+      if (dto.freeKidsDontCount !== undefined || dto.kidsFreeUnderAge !== undefined) {
+        await syncHotelRow(tx, hotelId);
+      }
+      return { hotel, changed, outcome };
+    });
+
+    if (saved.outcome.notifyAdmins) {
+      await this.notifier.hotelEdited(saved.hotel, saved.changed, saved.outcome.backToPending);
+    }
     return this.access.readDetail(scope, hotelId);
   }
 
@@ -305,38 +362,50 @@ export class HotelsService {
   /** null = use the vendor's usual commission. */
   async setCommission(hotelId: string, commissionPct: number | null): Promise<HotelDetailView> {
     await this.access.loadHotel(ADMIN, hotelId);
-    await this.prisma.client.hotelDetails.upsert({
-      where: { activityId: hotelId },
-      update: { commissionPct },
-      create: { activityId: hotelId, commissionPct },
+    await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      await tx.hotelDetails.upsert({
+        where: { activityId: hotelId },
+        update: { commissionPct },
+        create: { activityId: hotelId, commissionPct },
+      });
     });
     return this.access.readDetail(ADMIN, hotelId);
   }
 
-  async setStatus(hotelId: string, dto: AdminStatusDto): Promise<HotelDetailView> {
-    const hotel = await this.access.loadHotel(ADMIN, hotelId);
+  async setStatus(hotelId: string, dto: AdminHotelStatusDto): Promise<HotelDetailView> {
+    // 404 before anything is locked.
+    await this.access.assertHotel(ADMIN, hotelId);
     const reason = dto.reason?.trim();
     if (dto.status === 'BLOCKED' && !reason) {
       throw hotelBadRequest('REASON_REQUIRED', 'Write the reason. The vendor will read it.');
     }
-    if (dto.status === 'ACTIVE') {
-      const check = goLiveCheck({
-        starRating: hotel.hotelDetails?.starRating,
-        descriptionEn: hotel.descriptionEn,
-        descriptionAr: hotel.descriptionAr,
-        locationAddress: hotel.locationAddress,
-        coverImage: hotel.coverImage,
-        roomTypes: hotel.hotelRoomTypes,
-      });
-      if (!check.canGoLive) throw notReady(check.missing);
-    }
 
-    const changed = hotel.status !== dto.status;
-    if (changed) {
-      // PR 2: switching a hotel off must also settle its future bookings.
-      // Hotels have no bookings yet.
-      await this.prisma.client.activity.update({ where: { id: hotelId }, data: { status: dto.status } });
-    }
+    const { hotel, changed } = await this.prisma.client.$transaction(async (tx) => {
+      await lockHotelRow(tx, hotelId);
+      // Checked on the hotel as it is now: its vendor may have emptied a
+      // field a moment ago, and a live hotel must have them all.
+      const current = await this.access.loadHotel(ADMIN, hotelId, tx);
+      if (dto.status === 'ACTIVE') {
+        const check = goLiveCheck({
+          starRating: current.hotelDetails?.starRating,
+          descriptionEn: current.descriptionEn,
+          descriptionAr: current.descriptionAr,
+          locationAddress: current.locationAddress,
+          coverImage: current.coverImage,
+          roomTypes: current.hotelRoomTypes,
+        });
+        if (!check.canGoLive) throw notReady(check.missing);
+      }
+
+      const statusChanged = current.status !== dto.status;
+      if (statusChanged) {
+        // PR 2: switching a hotel off must also settle its future bookings.
+        // Hotels have no bookings yet.
+        await tx.activity.update({ where: { id: hotelId }, data: { status: dto.status } });
+      }
+      return { hotel: current, changed: statusChanged };
+    });
 
     // The vendor hears about an approval once, and about every refusal: the
     // reason is not stored, so the notification is where they read it.

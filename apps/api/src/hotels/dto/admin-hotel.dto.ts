@@ -13,16 +13,20 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ACTIVITY_TITLE_MESSAGE, ACTIVITY_TITLE_REGEX } from '../../common/validators/name-allowlist';
+import { HOTEL_REFUSAL_REASON_MAX, ROOM_REFUSAL_REASON_MAX } from '../hotel-constants';
 import { IsTwoDecimalNumber } from './validators';
 
 const HOTEL_STATUSES = ['PENDING', 'ACTIVE', 'INACTIVE', 'BLOCKED'] as const;
 
 /** GET /admin/hotels */
 export class AdminHotelsQueryDto {
+  // The upper bound keeps an absurd page number a 400. Without it the
+  // database is asked to skip more rows than it can count.
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100000)
   page?: number = 1;
 
   @IsOptional()
@@ -95,7 +99,6 @@ export class UpdateHotelCommissionDto {
 }
 
 /**
- * PATCH /admin/hotels/:id/status and
  * PATCH /admin/hotels/:id/room-types/:roomTypeId/status.
  * PENDING is not accepted: only a new or re-sent item is PENDING.
  */
@@ -106,6 +109,22 @@ export class AdminStatusDto {
   /** Needed for BLOCKED. The vendor reads it. */
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(ROOM_REFUSAL_REASON_MAX)
+  reason?: string;
+}
+
+/**
+ * PATCH /admin/hotels/:id/status. The same body with a shorter reason: a
+ * hotel's reason is stored nowhere, the vendor reads it in a notification,
+ * and it must fit there whole.
+ */
+export class AdminHotelStatusDto {
+  @IsIn(['ACTIVE', 'INACTIVE', 'BLOCKED'])
+  status!: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+
+  /** Needed for BLOCKED. The vendor reads it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(HOTEL_REFUSAL_REASON_MAX)
   reason?: string;
 }

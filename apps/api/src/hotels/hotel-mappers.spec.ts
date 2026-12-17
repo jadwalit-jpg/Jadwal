@@ -83,7 +83,7 @@ function adminRow(): AdminHotelRow {
     descriptionEn: 'A quiet hotel by the sea.',
     descriptionAr: 'فندق هادئ على البحر.',
     cityId: 'city-1',
-    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' },
+    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة', countryId: 'country-1', country: { currencyCode: 'QAR' } },
     locationAddress: 'Street 1, Doha',
     locationLat: 25.3,
     locationLng: 51.5,
@@ -154,11 +154,12 @@ describe('what a vendor is shown', () => {
   });
 
   it('does not pass unknown columns of a row through', () => {
-    const row = { ...adminRow(), vendorId: 'vendor-1', countryId: 'country-1', pricePerPerson: dec('650') };
+    const row = { ...adminRow(), vendorId: 'vendor-1', countryId: 'row-country', pricePerPerson: dec('650') };
     const detail = toVendorHotelDetail(row as VendorHotelRow);
     expect(allKeys(detail)).not.toContain('vendorId');
-    expect(allKeys(detail)).not.toContain('countryId');
     expect(allKeys(detail)).not.toContain('pricePerPerson');
+    // countryId is the country of the hotel's city, read through the city.
+    expect(detail.countryId).toBe('country-1');
   });
 });
 
@@ -198,6 +199,35 @@ describe('what an admin is shown', () => {
 
 // ─── Hotel detail ────────────────────────────────────────────────────────────
 
+describe('the country and the currency of a hotel', () => {
+  it('are read through the city, for the detail and for both lists', () => {
+    const city = { select: { id: true, nameEn: true, nameAr: true, countryId: true, country: { select: { currencyCode: true } } } };
+    for (const select of [VENDOR_HOTEL_SELECT, ADMIN_HOTEL_SELECT, HOTEL_WORK_SELECT, VENDOR_SUMMARY_SELECT, ADMIN_SUMMARY_SELECT]) {
+      expect(select.city).toEqual(city);
+    }
+  });
+
+  it('come from the city of the hotel, whatever the country of the row says', () => {
+    const row = adminRow();
+    row.city = { ...row.city, countryId: 'country-om', country: { currencyCode: 'OMR' } };
+    for (const detail of [toVendorHotelDetail(row), toAdminHotelDetail(row)]) {
+      expect(detail).toMatchObject({ countryId: 'country-om', currency: 'OMR' });
+      // The nested city keeps its three keys.
+      expect(detail.city).toEqual({ id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' });
+    }
+  });
+
+  it('give every list row its currency and leave the country out of "city"', () => {
+    const row = adminSummaryRow();
+    row.city = { ...row.city, country: { currencyCode: 'OMR' } };
+    for (const summary of [toVendorHotelSummary(row), toAdminHotelSummary(row)]) {
+      expect(summary.currency).toBe('OMR');
+      expect(summary.city).toEqual({ id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' });
+      expect(summary).not.toHaveProperty('countryId');
+    }
+  });
+});
+
 describe('toVendorHotelDetail', () => {
   it('answers with the shape the web expects', () => {
     expect(toVendorHotelDetail(adminRow())).toEqual({
@@ -209,7 +239,10 @@ describe('toVendorHotelDetail', () => {
       descriptionEn: 'A quiet hotel by the sea.',
       descriptionAr: 'فندق هادئ على البحر.',
       cityId: 'city-1',
+      // Exactly these three keys: the country of the row's city is not part of "city".
       city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' },
+      countryId: 'country-1',
+      currency: 'QAR',
       locationAddress: 'Street 1, Doha',
       locationLat: 25.3,
       locationLng: 51.5,
@@ -313,7 +346,7 @@ function adminSummaryRow(): AdminSummaryRow {
     titleEn: 'Sea Hotel',
     titleAr: 'فندق البحر',
     coverImage: null,
-    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة' },
+    city: { id: 'city-1', nameEn: 'Doha', nameAr: 'الدوحة', countryId: 'country-1', country: { currencyCode: 'QAR' } },
     pricePerPerson: dec('540.5'),
     createdAt: new Date('2027-01-01T08:00:00.000Z'),
     hotelRoomTypes: [{ status: 'ACTIVE' }, { status: 'PENDING' }, { status: 'PENDING' }, { status: 'BLOCKED' }],
@@ -341,6 +374,7 @@ describe('hotel list rows', () => {
       roomTypeCount: 4,
       pendingRoomTypes: 2,
       fromPrice: '540.50',
+      currency: 'QAR',
       createdAt: '2027-01-01T08:00:00.000Z',
     });
   });

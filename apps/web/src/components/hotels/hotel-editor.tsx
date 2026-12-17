@@ -15,11 +15,11 @@ import { useToast } from '@/components/toast';
 import { getApiError } from '@/lib/api-error';
 import i18n from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { adminHotelApi, catalogCities, catalogCountries, vendorHotelApi } from './hotel-api';
+import { adminHotelApi, catalogCities, vendorHotelApi } from './hotel-api';
 import HotelDetails from './hotel-details';
 import { hotelErrorText, type EditorMode } from './hotel-form';
 import HotelRooms from './hotel-rooms';
-import { Btn, HotelProvider, StatusBadge, byLang, cardCls, type DirtyPart, type HotelCtx, type TT } from './hotel-ui';
+import { Btn, HotelProvider, StatusBadge, byLang, cardCls, useCookieBannerRoom, type DirtyPart, type HotelCtx, type TT } from './hotel-ui';
 
 // The calendar is only needed once its tab is opened.
 const HotelPrices = dynamic(() => import('./hotel-prices'), {
@@ -63,33 +63,115 @@ function useEnglishStrings(needed: boolean): boolean {
   return ready;
 }
 
-/** Asks before unsaved changes are lost: closing or reloading the page, or following any link on it. */
-function useLeaveGuard(isDirty: () => boolean, question: string) {
+/** HTTP status of a failed call, if the server answered. */
+const httpStatus = (err: unknown) => (err as { response?: { status?: number } } | null)?.response?.status;
+/** 404 = no such hotel (or not this vendor's). 400 = the id in the address is not an id at all. */
+const isGone = (err: unknown) => httpStatus(err) === 404 || httpStatus(err) === 400;
+
+/** Marks the history entry that the leave guard adds. */
+const GUARD_ENTRY = 'hotelLeaveGuard';
+const onGuardEntry = () => !!(window.history.state as Record<string, unknown> | null)?.[GUARD_ENTRY];
+
+/**
+ * Asks before unsaved changes are lost. The app router has no "before leaving"
+ * hook, so each way out is watched here:
+ * - closing or reloading the page (the browser asks in its own words);
+ * - a click on any link of the page;
+ * - the language switch and Sign out, which send a `jadwal:before-leave` event
+ *   on the window first and stop when it is cancelled;
+ * - the browser's Back button (see below).
+ *
+ * Back cannot be stopped, only undone. So while there are unsaved changes the
+ * page keeps one extra history entry with the same address. Back then lands on
+ * the page's own entry and nothing is lost. There the user is asked: "stay"
+ * steps forward onto the extra entry again, "leave" goes back once more. With
+ * nothing unsaved, Back from the extra entry goes straight on, so one press
+ * always does something.
+ */
+export function useLeaveGuard(dirty: boolean, question: string) {
+  const guard = useRef({ dirty, question, url: '', extra: false, pushed: false, returning: false, leaving: false });
+
   useEffect(() => {
+    const g = guard.current;
+    g.dirty = dirty;
+    g.question = question;
+    // Once per editor: this also cuts off any entry ahead, so Forward cannot leave the page either.
+    if (dirty && !g.pushed) {
+      window.history.pushState({ [GUARD_ENTRY]: true }, '', window.location.href);
+      g.pushed = true;
+      g.extra = true;
+    }
+  }, [dirty, question]);
+
+  useEffect(() => {
+    const g = guard.current;
+    g.url = window.location.href;
+    // True after Back from another page onto an extra entry left by an earlier visit.
+    g.extra = g.pushed || onGuardEntry();
+
+    const stay = () => g.dirty && !window.confirm(g.question);
+    let leavingTimer = 0;
+
     const onUnload = (e: BeforeUnloadEvent) => {
-      if (!isDirty()) return;
+      if (!g.dirty || g.leaving) return;
       e.preventDefault();
       // Older browsers only ask when this is set.
       e.returnValue = '';
     };
-    // The app router has no "before leaving" hook. So a click on a link is
-    // caught here first; when the user stays, Next never sees it.
+    // A click on a link is caught here first; when the user stays, Next never sees it.
     const onClick = (e: MouseEvent) => {
-      if (!isDirty() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (!g.dirty || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
       if (!link || link.getAttribute('target') === '_blank') return;
-      if (!window.confirm(question)) {
+      if (stay()) {
         e.preventDefault();
         e.stopPropagation();
       }
     };
+    const onBeforeLeave = (e: Event) => {
+      if (stay()) e.preventDefault();
+    };
+    const onPop = () => {
+      if (g.leaving) {
+        // An extra entry of an earlier visit has the same address: keep going until the page changes.
+        if (window.location.href === g.url) window.history.back();
+        return;
+      }
+      if (g.returning) {
+        // Our own step forward after "stay".
+        g.returning = false;
+        g.extra = true;
+        return;
+      }
+      const fromExtra = g.extra;
+      g.extra = onGuardEntry();
+      // Only Back from the extra entry onto this same page is ours to answer.
+      if (!fromExtra || window.location.href !== g.url) return;
+      if (stay()) {
+        g.returning = true;
+        window.history.forward();
+        return;
+      }
+      g.leaving = true;
+      window.history.back();
+      // With no page behind this one, nothing happens and the editor stays open: watch it again.
+      leavingTimer = window.setTimeout(() => {
+        g.leaving = false;
+      }, 1000);
+    };
+
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
+    window.addEventListener('jadwal:before-leave', onBeforeLeave);
+    window.addEventListener('popstate', onPop);
     return () => {
+      window.clearTimeout(leavingTimer);
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
+      window.removeEventListener('jadwal:before-leave', onBeforeLeave);
+      window.removeEventListener('popstate', onPop);
     };
-  }, [isDirty, question]);
+  }, []);
 }
 
 export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: string; mode: EditorMode; backHref: string }) {
@@ -120,20 +202,25 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
     queryFn: () => api.detail(hotelId),
     // An editor must not open on an old copy: the other side may have changed the hotel.
     refetchOnMount: 'always',
+    // Asking again does not make a hotel appear that is not there.
+    retry: (failures, err) => failures < 1 && !isGone(err),
   });
 
+  // The hotel names its country and its currency. The city can only be changed
+  // inside that country, so the public city list is cut down to it.
   const { data: allCities } = useQuery({ queryKey: ['hotel-catalog-cities'], queryFn: catalogCities, staleTime: HOUR });
-  const { data: countries } = useQuery({ queryKey: ['public-countries'], queryFn: catalogCountries, staleTime: HOUR });
-  const countryId = allCities?.find((c) => c.id === hotel?.cityId)?.countryId;
+  const countryId = hotel?.countryId;
   const cities = useMemo(() => (allCities ?? []).filter((c) => !!countryId && c.countryId === countryId), [allCities, countryId]);
-  const currency = countries?.find((c) => c.id === countryId)?.currencyCode ?? 'QAR';
+  const currency = hotel?.currency ?? '';
 
   const dirtyParts = useRef<Record<DirtyPart, boolean>>({ details: false, room: false, prices: false, admin: false });
-  const isDirty = useCallback(() => Object.values(dirtyParts.current).some(Boolean), []);
-  const setDirty = useCallback<HotelCtx['setDirty']>((part, dirty) => {
-    dirtyParts.current[part] = dirty;
+  const [dirty, setAnyDirty] = useState(false);
+  const setDirty = useCallback<HotelCtx['setDirty']>((part, value) => {
+    dirtyParts.current[part] = value;
+    setAnyDirty(Object.values(dirtyParts.current).some(Boolean));
   }, []);
-  useLeaveGuard(isDirty, tt('unsaved'));
+  useLeaveGuard(dirty, tt('unsaved'));
+  const bannerRoom = useCookieBannerRoom();
 
   const ctx = useMemo<HotelCtx>(() => {
     // Hotel lists on both sides (and the vendor menu entry) show status, counts and prices.
@@ -149,7 +236,16 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
       hotelId,
       currency,
       setDirty,
-      fail: (err) => toast(hotelErrorText(err, tt, getApiError), 'error'),
+      fail: (err) => {
+        toast(hotelErrorText(err, tt, getApiError), 'error');
+        // 409: the hotel is not in the state this page shows (changed on the
+        // other side, or not ready). Load it again so the checklist, the
+        // statuses and the buttons are true.
+        if (httpStatus(err) === 409) {
+          qc.invalidateQueries({ queryKey });
+          lists();
+        }
+      },
       done: (key) => toast(tt(key), 'success'),
       reload: () => {
         qc.invalidateQueries({ queryKey });
@@ -189,7 +285,7 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
   }
 
   if (!hotel) {
-    const gone = (error as { response?: { status?: number } } | null)?.response?.status === 404;
+    const gone = isGone(error);
     return (
       <div className="mx-auto w-full max-w-4xl" dir={dir}>
         {back}
@@ -207,8 +303,8 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
 
   return (
     <HotelProvider value={ctx}>
-      {/* The empty space at the bottom keeps the last field clear of the floating save buttons. */}
-      <div className="mx-auto w-full max-w-4xl pb-28" dir={dir}>
+      {/* The empty space at the bottom keeps the last field clear of the floating save buttons, also while they sit above the cookie banner. */}
+      <div className="mx-auto w-full max-w-4xl pb-40" style={bannerRoom ? { paddingBottom: `calc(10rem + ${bannerRoom}px)` } : undefined} dir={dir}>
         {back}
         <div className="mt-1 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="min-w-0 break-words text-2xl font-bold text-gray-900 dark:text-white">{byLang(lang, hotel.titleEn, hotel.titleAr)}</h1>
@@ -221,7 +317,9 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
               key={id}
               type="button"
               role="tab"
+              id={`hotel-tab-${id}`}
               aria-selected={tab === id}
+              aria-controls={id !== 'prices' || pricesSeen ? `hotel-panel-${id}` : undefined}
               onClick={() => open(id)}
               className={cn(
                 'min-h-11 rounded-xl px-1 text-sm font-semibold transition-colors cursor-pointer',
@@ -237,14 +335,14 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
         </div>
 
         {/* Tabs stay in the page when hidden, so text typed on one is not lost by a look at another. */}
-        <div role="tabpanel" className={cn(tab !== 'details' && 'hidden')}>
+        <div role="tabpanel" id="hotel-panel-details" aria-labelledby="hotel-tab-details" className={cn(tab !== 'details' && 'hidden')}>
           <HotelDetails hotel={hotel} cities={cities} />
         </div>
-        <div role="tabpanel" className={cn(tab !== 'rooms' && 'hidden')}>
+        <div role="tabpanel" id="hotel-panel-rooms" aria-labelledby="hotel-tab-rooms" className={cn(tab !== 'rooms' && 'hidden')}>
           <HotelRooms hotel={hotel} />
         </div>
         {pricesSeen && (
-          <div role="tabpanel" className={cn(tab !== 'prices' && 'hidden')}>
+          <div role="tabpanel" id="hotel-panel-prices" aria-labelledby="hotel-tab-prices" className={cn(tab !== 'prices' && 'hidden')}>
             <HotelPrices hotel={hotel} />
           </div>
         )}

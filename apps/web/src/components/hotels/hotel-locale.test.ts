@@ -90,10 +90,26 @@ describe('vendor.hotels strings', () => {
       'ROOM_NOT_APPROVED',
       'CATEGORY_RESERVED',
       'CATEGORY_LOCKED',
+      'DATE_IN_PAST',
+      'DATE_TOO_FAR',
+      'INVALID_DATE',
+      'RANGE_INVALID',
+      'RANGE_TOO_LONG',
+      'REASON_REQUIRED',
     ];
     expect(codes.filter((code) => !(`errors.${code}` in enText))).toEqual([]);
     expect(enText['errors.generic']).toBeTruthy();
     expect(enText['errors.NOT_READY']).toContain('{{missing}}');
+  });
+
+  test('texts added for the calendar, the photos and the address search', () => {
+    const needed = ['form.datePast', 'form.photosUploading', 'rooms.offSale', 'details.addressSearch'];
+    expect(needed.filter((key) => !(key in enText))).toEqual([]);
+  });
+
+  test('the commission message says how many decimals are allowed', () => {
+    expect(enText['form.percent']).toContain('2 decimals');
+    expect(arText['form.percent']).toContain('خانتين عشريتين');
   });
 });
 

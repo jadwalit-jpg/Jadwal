@@ -4,7 +4,7 @@
  * The areas of one city (West Bay, The Pearl ...), in a window over the
  * cities page. Hotels pick one of these areas. Activities do not use them.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2, X } from 'lucide-react';
 import api from '@/lib/api';
@@ -146,6 +146,17 @@ export default function AreasManager({ city, onClose }: { city: { id: string; na
   function removeArea(area: HotelArea) {
     if (window.confirm(`Delete the area "${area.nameEn}"?`)) remove.mutate(area.id);
   }
+
+  // Escape leaves the rename boxes first, then the window, wherever the focus is.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (editingId) setEditingId(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editingId, onClose]);
 
   const list = areas ?? [];
 

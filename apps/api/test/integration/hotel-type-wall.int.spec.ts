@@ -10,7 +10,9 @@
  *   - never book a hotel through POST /bookings (no booking, no payment row);
  *   - keep working for a normal activity exactly as before.
  * Also pinned here: the admin pending counts, the hidden Hotels category and
- * the rules that keep that category for hotels only.
+ * the rules that keep that category for hotels only, and the few places that
+ * handle a hotel like any other listing on purpose (suspending or deleting
+ * its vendor, the delete guards of a city and a country).
  */
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
@@ -94,14 +96,17 @@ async function ensureHotelsCategory() {
  */
 async function seedHotel(
   seed: Seed,
-  opts: { titleEn?: string; status?: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'BLOCKED'; categoryId?: string; deletedAt?: Date; roomTypes?: RoomTypeSeed[] } = {},
+  opts: {
+    titleEn?: string; status?: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'BLOCKED'; categoryId?: string; deletedAt?: Date; roomTypes?: RoomTypeSeed[];
+    countryId?: string; cityId?: string;
+  } = {},
 ) {
   await ensureHotelsCategory();
   const titleEn = opts.titleEn ?? 'Pearl Bay Hotel';
   return ctx.prisma.activity.create({
     data: {
       ...HOTEL_ROW_FIXED,
-      vendorId: seed.vendor.id, countryId: seed.country.id, cityId: seed.city.id,
+      vendorId: seed.vendor.id, countryId: opts.countryId ?? seed.country.id, cityId: opts.cityId ?? seed.city.id,
       categoryId: opts.categoryId ?? HOTELS_CATEGORY_ID,
       titleEn, titleAr: 'فندق خليج اللؤلؤة',
       slug: `${titleEn.toLowerCase().replace(/\s+/g, '-')}-${crypto.randomUUID().slice(0, 6)}`,
@@ -258,6 +263,19 @@ function blockAndPriceProbes(base: '/vendor/activities' | '/admin/activities', r
 
 const listIds = (res: request.Response): string[] => res.body.data.map((a: { id: string }) => a.id);
 
+/** A second ACTIVE activity of the seeded vendor, in the seeded category, city and country. */
+async function seedSecondActivity() {
+  return ctx.prisma.activity.create({
+    data: {
+      vendorId: seed.vendor.id, categoryId: seed.category.id, countryId: seed.country.id, cityId: seed.city.id,
+      titleEn: 'Sibling Tour', titleAr: 'جولة أخرى', slug: 'sibling-tour-' + crypto.randomUUID().slice(0, 6),
+      descriptionEn: 'desc', descriptionAr: 'وصف', locationAddress: 'Doha', locationLat: 25.28, locationLng: 51.53,
+      bookingType: 'HOURLY', pricingModel: 'PER_PERSON', pricePerPerson: 100, capacity: 10, durationValue: 2,
+      checkInTime: '09:00', checkOutTime: '21:00', coverImage: '/p.webp', status: 'ACTIVE',
+    },
+  });
+}
+
 function newActivityBody(overrides: Record<string, unknown> = {}) {
   return {
     categoryId: seed.category.id, cityId: seed.city.id,
@@ -316,15 +334,7 @@ describe('public catalog', () => {
     // activity's category on purpose: it must still stay out of "related"
     // and out of the category list.
     const misfiled = await seedHotel(seed, { titleEn: 'Misfiled Hotel', categoryId: seed.category.id });
-    const sibling = await ctx.prisma.activity.create({
-      data: {
-        vendorId: seed.vendor.id, categoryId: seed.category.id, countryId: seed.country.id, cityId: seed.city.id,
-        titleEn: 'Sibling Tour', titleAr: 'جولة أخرى', slug: 'sibling-tour-' + crypto.randomUUID().slice(0, 6),
-        descriptionEn: 'desc', descriptionAr: 'وصف', locationAddress: 'Doha', locationLat: 25.28, locationLng: 51.53,
-        bookingType: 'HOURLY', pricingModel: 'PER_PERSON', pricePerPerson: 100, capacity: 10, durationValue: 2,
-        checkInTime: '09:00', checkOutTime: '21:00', coverImage: '/p.webp', status: 'ACTIVE',
-      },
-    });
+    const sibling = await seedSecondActivity();
     const related = await http().get(`/catalog/activities/${seed.activity.slug}/related`).expect(200);
     expect(related.body.map((a: { id: string }) => a.id)).toEqual([sibling.id]);
 
@@ -383,6 +393,17 @@ describe('POST /bookings and the customer routes', () => {
     await as(customer).post('/customer/likes/toggle').send({ activityId: seed.activity.id }).expect(201);
     const mine = await as(customer).get('/customer/likes').expect(200);
     expect(mine.body.map((a: { id: string }) => a.id)).toEqual([seed.activity.id]);
+  });
+
+  test('the like status of a hotel id is "0 likes, not liked", like an id that does not exist', async () => {
+    // This route has no type filter. It can only answer 0 because the toggle
+    // refuses a hotel, so a like on a hotel is never stored.
+    await as(customer).post('/customer/likes/toggle').send({ activityId: hotel.id }).expect(404);
+    await expectSameAsMissing(customer, [
+      { name: 'GET /customer/likes/:activityId', status: 200, send: ({ id }) => http().get(`/customer/likes/${id}`) },
+    ]);
+    const status = await as(customer).get(`/customer/likes/${hotel.id}`).expect(200);
+    expect(status.body).toEqual({ count: 0, liked: false });
   });
 
   test('a coupon cannot be checked against, or scoped to, a hotel', async () => {
@@ -514,9 +535,42 @@ describe('/admin/activities/* with a hotel id', () => {
     expect(stats.body).toMatchObject({ totalActivities: 1, pendingActivities: 0 });
   });
 
+  test('the "Activities" numbers of a vendor, a country, a city and a category do not count hotels', async () => {
+    // Two activities and two hotels, all of the seeded vendor, country and
+    // city. The second hotel is filed under the activity's category on purpose
+    // (a hotel row never is), so that category has two activities and a hotel.
+    await seedSecondActivity();
+    await seedHotel(seed, { titleEn: 'Misfiled Hotel', categoryId: seed.category.id });
+    expect(await ctx.prisma.activity.count({ where: { vendorId: seed.vendor.id, cityId: seed.city.id, countryId: seed.country.id } })).toBe(4);
+
+    const vendors = await as(admin).get('/admin/vendors').expect(200);
+    expect(vendors.body.data.map((v: any) => ({ id: v.id, count: v._count })))
+      .toEqual([{ id: seed.vendor.id, count: { activities: 2, bookings: 0 } }]);
+    const exported = await as(admin).get('/admin/export/vendors').expect(200);
+    expect(exported.body.map((v: any) => ({ id: v.id, count: v._count })))
+      .toEqual([{ id: seed.vendor.id, count: { activities: 2, bookings: 0 } }]);
+
+    const countries = await as(admin).get('/admin/settings/countries').expect(200);
+    expect(countries.body.map((c: any) => ({ id: c.id, count: c._count })))
+      .toEqual([{ id: seed.country.id, count: { cities: 1, vendors: 1, activities: 2 } }]);
+    const cities = await as(admin).get('/admin/settings/cities').expect(200);
+    expect(cities.body.map((c: any) => ({ id: c.id, count: c._count })))
+      .toEqual([{ id: seed.city.id, count: { activities: 2 } }]);
+
+    // Sorted by English name: Adventure, then Hotels (Stays). The Hotels
+    // category holds a hotel and no activity.
+    const categories = await as(admin).get('/admin/settings/categories').expect(200);
+    expect(categories.body.map((c: any) => ({ id: c.id, count: c._count }))).toEqual([
+      { id: seed.category.id, count: { activities: 2, children: 0 } },
+      { id: HOTELS_CATEGORY_ID, count: { activities: 0, children: 0 } },
+    ]);
+  });
+
   test('featured: a starred hotel row is not in the list and does not block "Save order"', async () => {
     await ctx.prisma.activity.update({ where: { id: hotel.id }, data: { isFeatured: true, featuredOrder: 1 } });
-    await as(admin).patch(`/admin/activities/${seed.activity.id}/feature`).expect(200);
+    // The first starred activity takes place 1: the hotel's number is not counted.
+    const starred = await as(admin).patch(`/admin/activities/${seed.activity.id}/feature`).expect(200);
+    expect(starred.body).toMatchObject({ id: seed.activity.id, isFeatured: true, featuredOrder: 1 });
 
     const featured = await as(admin).get('/admin/activities/featured').expect(200);
     expect(featured.body.data.map((a: { id: string }) => a.id)).toEqual([seed.activity.id]);
@@ -556,7 +610,10 @@ describe('/admin/activities/* with a hotel id', () => {
 describe('a normal activity, with a hotel in the same database', () => {
   test('public: detail, related, availability, booking and likes work as before', async () => {
     const detail = await http().get(`/catalog/activities/${seed.activity.slug}`).expect(200);
-    expect(detail.body).toMatchObject({ id: seed.activity.id, listingType: 'ACTIVITY' });
+    expect(detail.body).toMatchObject({ id: seed.activity.id, slug: seed.activity.slug, titleEn: 'Sample Tour' });
+    // The public answer has the keys it had before hotels: the type is not one of them.
+    expect(detail.body).not.toHaveProperty('listingType');
+    expect(JSON.stringify(detail.body)).not.toContain('listingType');
     const related = await http().get(`/catalog/activities/${seed.activity.slug}/related`).expect(200);
     expect(related.body).toEqual([]);
 
@@ -642,6 +699,73 @@ describe('a normal activity, with a hotel in the same database', () => {
     const price = await as(admin).post(`${base}/special-prices`).send({ date, price: 150 }).expect(201);
     expect((await as(admin).get(`${base}/special-prices`).expect(200)).body).toHaveLength(1);
     await as(admin).delete(`${base}/special-prices/${price.body.id}`).expect(200);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Where a hotel is handled like any other listing, on purpose
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('a hotel is a listing of its vendor, its city and its country', () => {
+  test('suspending the vendor switches off the hotel together with the activities', async () => {
+    const waiting = await seedHotel(seed, { titleEn: 'Waiting Hotel', status: 'PENDING', roomTypes: [{ status: 'PENDING' }] });
+    const refused = await seedHotel(seed, { titleEn: 'Refused Hotel', status: 'BLOCKED' });
+
+    const res = await as(admin).patch(`/admin/vendors/${seed.vendor.id}/status`).send({ status: 'SUSPENDED' }).expect(200);
+    expect(res.body).toMatchObject({ id: seed.vendor.id, status: 'SUSPENDED' });
+
+    // ACTIVE and PENDING listings go INACTIVE, hotels included. A refused one stays refused.
+    const rows = await ctx.prisma.activity.findMany({ select: { id: true, status: true } });
+    const statusOf = (id: string) => rows.find((r) => r.id === id)!.status;
+    expect({
+      activity: statusOf(seed.activity.id), hotel: statusOf(hotel.id), waiting: statusOf(waiting.id), refused: statusOf(refused.id),
+    }).toEqual({ activity: 'INACTIVE', hotel: 'INACTIVE', waiting: 'INACTIVE', refused: 'BLOCKED' });
+
+    // Only the hotel row changes: its room types keep their own status.
+    const roomTypes = await ctx.prisma.hotelRoomType.findMany({ where: { activityId: { in: [hotel.id, waiting.id] } }, select: { activityId: true, status: true } });
+    expect(roomTypes.sort((a, b) => a.status.localeCompare(b.status))).toEqual([
+      { activityId: hotel.id, status: 'ACTIVE' },
+      { activityId: waiting.id, status: 'PENDING' },
+    ]);
+  });
+
+  test('deleting the vendor removes the hotel together with the activities and frees its slug', async () => {
+    await as(admin).delete(`/admin/vendors/${seed.vendor.id}`).expect(200);
+
+    const rows = await ctx.prisma.activity.findMany({ select: { id: true, status: true, slug: true, deletedAt: true }, orderBy: { listingType: 'asc' } });
+    expect(rows.map((r) => ({ id: r.id, status: r.status, slug: r.slug, removed: r.deletedAt !== null }))).toEqual([
+      { id: seed.activity.id, status: 'INACTIVE', slug: `deleted-${seed.activity.id}`, removed: true },
+      { id: hotel.id, status: 'INACTIVE', slug: `deleted-${hotel.id}`, removed: true },
+    ]);
+    // The rows of the hotel are kept, as the activity's are.
+    expect(await ctx.prisma.hotelDetails.count({ where: { activityId: hotel.id } })).toBe(1);
+    expect(await ctx.prisma.hotelRoomType.count({ where: { activityId: hotel.id, deletedAt: null } })).toBe(1);
+  });
+
+  test('a city or a country whose only listing is a hotel cannot be deleted', async () => {
+    const country = await ctx.prisma.country.create({
+      data: { nameEn: 'Oman', nameAr: 'عُمان', isoCode: 'OM', currencyCode: 'OMR', defaultTimezone: 'Asia/Muscat', status: 'ACTIVE' },
+    });
+    const city = await ctx.prisma.city.create({ data: { countryId: country.id, nameEn: 'Muscat', nameAr: 'مسقط' } });
+    const only = await seedHotel(seed, { titleEn: 'Muscat Hotel', countryId: country.id, cityId: city.id });
+    expect(await ctx.prisma.activity.count({ where: { cityId: city.id, listingType: 'ACTIVITY' } })).toBe(0);
+
+    // The same refusals as for a city or a country that has an activity.
+    const cityRes = await as(admin).delete(`/admin/settings/cities/${city.id}`);
+    expect({ status: cityRes.status, message: cityRes.body.message }).toEqual({ status: 404, message: 'Cannot delete city with activities' });
+    const countryRes = await as(admin).delete(`/admin/settings/countries/${country.id}`);
+    expect({ status: countryRes.status, message: countryRes.body.message })
+      .toEqual({ status: 403, message: 'Cannot delete a country that still has active vendors or activities. Remove them first.' });
+    expect(await ctx.prisma.city.findUnique({ where: { id: city.id } })).not.toBeNull();
+    expect((await ctx.prisma.country.findUniqueOrThrow({ where: { id: country.id } })).deletedAt).toBeNull();
+    expect((await ctx.prisma.activity.findUniqueOrThrow({ where: { id: only.id } })).cityId).toBe(city.id);
+
+    // Only the hotel stood in the way: without it both deletes go through.
+    await ctx.prisma.activity.delete({ where: { id: only.id } });
+    await as(admin).delete(`/admin/settings/cities/${city.id}`).expect(200);
+    await as(admin).delete(`/admin/settings/countries/${country.id}`).expect(200);
+    expect(await ctx.prisma.city.findUnique({ where: { id: city.id } })).toBeNull();
+    expect((await ctx.prisma.country.findUniqueOrThrow({ where: { id: country.id } })).deletedAt).not.toBeNull();
   });
 });
 

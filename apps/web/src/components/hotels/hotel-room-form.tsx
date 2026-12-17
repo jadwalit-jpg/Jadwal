@@ -19,6 +19,8 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
   const [start] = useState(() => roomToForm(room));
   const [form, setForm] = useState(start);
   const [errors, setErrors] = useState<Errors>({});
+  // A photo is still uploading. A save now would leave it out.
+  const [uploading, setUploading] = useState(false);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
   useEffect(() => {
@@ -52,6 +54,7 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
   });
 
   const submit = () => {
+    if (uploading) return;
     const found = validateRoom(form);
     setErrors(found);
     if (Object.keys(found).length) showFirstError();
@@ -109,62 +112,65 @@ export default function HotelRoomForm({ room, onClose }: { room?: HotelRoomType;
   );
 
   return (
-    <div className="space-y-4">
-      <Card title={room ? tt('rooms.editTitle', { name: byLang(lang, room.nameEn, room.nameAr) }) : tt('rooms.add')} hint={room ? undefined : tt('rooms.newNote')}>
-        <div className={grid}>
-          {text('nameEn')}
-          {text('nameAr', true)}
-          {area('descriptionEn')}
-          {area('descriptionAr', true)}
-        </div>
-      </Card>
+    <div>
+      {/* Nothing can be changed while a save is on its way: the form closes when the answer comes. */}
+      <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
+        <Card title={room ? tt('rooms.editTitle', { name: byLang(lang, room.nameEn, room.nameAr) }) : tt('rooms.add')} hint={room ? undefined : tt('rooms.newNote')}>
+          <div className={grid}>
+            {text('nameEn')}
+            {text('nameAr', true)}
+            {area('descriptionEn')}
+            {area('descriptionAr', true)}
+          </div>
+        </Card>
 
-      <Card title={tt('details.photos')} hint={tt('rooms.photosHint', { max: HOTEL_LIMITS.maxPhotos })}>
-        <HotelPhotos value={form.photos} onChange={(photos) => set({ photos })} />
-      </Card>
+        <Card title={tt('details.photos')} hint={tt('rooms.photosHint', { max: HOTEL_LIMITS.maxPhotos })}>
+          <HotelPhotos value={form.photos} onChange={(photos) => set({ photos })} onBusy={setUploading} />
+        </Card>
 
-      <Card title={tt('rooms.theRoom')}>
-        <div className={grid}>
-          <Field label={tt('rooms.bedType')} required error={errors.bedType}>
-            <CustomSelect
-              required
-              className="[&>button]:min-h-11"
-              options={HOTEL_BED_TYPES.map((b) => ({ value: b.code, label: byLang(lang, b.en, b.ar) }))}
-              value={form.bedType}
-              onChange={(bedType) => set({ bedType })}
-              placeholder={tt('rooms.choose')}
-            />
-          </Field>
-          {num('sizeSqm', false, false)}
-          {num('totalRooms')}
-          {num('minNights')}
-        </div>
-      </Card>
+        <Card title={tt('rooms.theRoom')}>
+          <div className={grid}>
+            <Field label={tt('rooms.bedType')} required error={errors.bedType}>
+              <CustomSelect
+                required
+                className="[&>button]:min-h-11"
+                options={HOTEL_BED_TYPES.map((b) => ({ value: b.code, label: byLang(lang, b.en, b.ar) }))}
+                value={form.bedType}
+                onChange={(bedType) => set({ bedType })}
+                placeholder={tt('rooms.choose')}
+              />
+            </Field>
+            {num('sizeSqm', false, false)}
+            {num('totalRooms')}
+            {num('minNights')}
+          </div>
+        </Card>
 
-      <Card title={tt('rooms.guests')} hint={tt('rooms.guestsHint')}>
-        <div className={grid}>
-          {num('baseAdults')}
-          {num('maxAdults', true, false)}
-          {num('maxKids', true, false)}
-          {num('maxExtraBeds')}
-        </div>
-      </Card>
+        <Card title={tt('rooms.guests')} hint={tt('rooms.guestsHint')}>
+          <div className={grid}>
+            {num('baseAdults')}
+            {num('maxAdults', true, false)}
+            {num('maxKids', true, false)}
+            {num('maxExtraBeds')}
+          </div>
+        </Card>
 
-      <Card title={tt('rooms.rates')} hint={tt('rooms.ratesHint')}>
-        <div className={grid}>
-          {rate('refundable')}
-          {rate('nonRefundable')}
-        </div>
-        {!form.refundable.on && !form.nonRefundable.on && (
-          <p className="mt-3 text-sm text-amber-600 dark:text-amber-400">{tt('rooms.noRateOn')}</p>
-        )}
-      </Card>
+        <Card title={tt('rooms.rates')} hint={tt('rooms.ratesHint')}>
+          <div className={grid}>
+            {rate('refundable')}
+            {rate('nonRefundable')}
+          </div>
+          {!form.refundable.on && !form.nonRefundable.on && (
+            <p className="mt-3 text-sm text-amber-600 dark:text-amber-400">{tt('rooms.noRateOn')}</p>
+          )}
+        </Card>
+      </fieldset>
 
-      <SaveBar note={room ? undefined : tt('rooms.newNote')}>
+      <SaveBar note={room ? undefined : tt('rooms.newNote')} wait={uploading ? tt('form.photosUploading') : undefined}>
         <Btn onClick={close} disabled={save.isPending}>
           {tt('cancel')}
         </Btn>
-        <Btn kind="primary" busy={save.isPending} onClick={submit}>
+        <Btn kind="primary" busy={save.isPending} disabled={uploading} onClick={submit}>
           {tt('save')}
         </Btn>
       </SaveBar>

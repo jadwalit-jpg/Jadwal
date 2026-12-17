@@ -17,7 +17,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { HOTEL_BED_TYPES, HOTEL_LIMITS } from '../hotel-constants';
-import { IsHotelImageUrl, IsOptionalNotNull, IsTwoDecimalNumber } from './validators';
+import { DropRepeats, IsHotelImageUrl, IsOptionalNotNull, IsTwoDecimalNumber } from './validators';
 
 const BED_TYPES = HOTEL_BED_TYPES as readonly string[];
 
@@ -75,6 +75,7 @@ export class CreateRoomTypeDto {
   @MaxLength(HOTEL_LIMITS.roomDescriptionMax)
   descriptionAr?: string;
 
+  @DropRepeats()
   @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(HOTEL_LIMITS.maxPhotos)
@@ -156,6 +157,7 @@ export class UpdateRoomTypeDto {
   @MaxLength(HOTEL_LIMITS.roomDescriptionMax)
   descriptionAr?: string;
 
+  @DropRepeats()
   @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(HOTEL_LIMITS.maxPhotos)

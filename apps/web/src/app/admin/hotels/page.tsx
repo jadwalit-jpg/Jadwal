@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, Star } from 'lucide-react';
@@ -8,7 +8,7 @@ import api from '@/lib/api';
 import CustomSelect from '@/components/custom-select';
 import type { HotelListResponse, HotelStatus, HotelSummary } from '@/lib/hotel-types';
 import AdminLayout from '../_components/admin-layout';
-import { HOTEL_STATUS_LABEL, commissionLabel, currencyByCity, fromPriceLabel } from './_components/hotel-admin';
+import { HOTEL_STATUS_LABEL, commissionLabel, fromPriceLabel } from './_components/hotel-admin';
 
 const STATUS_CLS: Record<HotelStatus, string> = {
   ACTIVE: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -27,7 +27,12 @@ const th = 'text-start px-4 py-4 text-xs font-semibold text-gray-500 dark:text-s
 const td = 'px-4 py-4 text-gray-600 dark:text-slate-300';
 const openBtn =
   'inline-flex min-h-11 xl:min-h-0 items-center justify-center px-4 py-2 rounded-xl text-sm font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors';
-const pageBtn = 'p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 disabled:opacity-30 transition-all';
+// 16 px text on phones: iOS zooms the page when a smaller input gets focus.
+const searchCls =
+  'w-full ps-10 pe-4 py-2.5 bg-white dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 rounded-xl text-base sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all';
+// Below the widest screens the list is made for touch: the arrows get a 44 px target, like "Open".
+const pageBtn =
+  'inline-flex min-h-11 min-w-11 xl:min-h-0 xl:min-w-0 items-center justify-center p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 disabled:opacity-30 transition-all';
 
 function StatusBadge({ status }: { status: HotelStatus }) {
   // An unknown status from a newer API must not break the list.
@@ -129,18 +134,9 @@ export function HotelsList() {
     queryFn: async () => { const { data } = await api.get('/admin/settings/platform'); return data; },
   });
 
-  // The list has no currency of its own: see currencyByCity().
-  const { data: cities } = useQuery<{ id: string; countryId: string }[]>({
-    queryKey: ['admin', 'cities'],
-    queryFn: () => api.get('/admin/settings/cities').then((r) => r.data),
-  });
-  const { data: countries } = useQuery<{ id: string; currencyCode: string }[]>({
-    queryKey: ['admin', 'settings', 'countries'],
-    queryFn: () => api.get('/admin/settings/countries').then((r) => r.data),
-  });
-  const currency = useMemo(() => currencyByCity(cities ?? [], countries ?? []), [cities, countries]);
+  // Each row carries the currency of its own country.
   const price = (hotel: HotelSummary) =>
-    fromPriceLabel(hotel.fromPrice, currency.get(hotel.city.id)) ?? <span className={muted}>No price yet</span>;
+    fromPriceLabel(hotel.fromPrice, hotel.currency) ?? <span className={muted}>No price yet</span>;
 
   // The page asked for no longer exists (hotels were removed): show the last one.
   if (data && data.totalPages > 0 && page > data.totalPages) setPage(data.totalPages);
@@ -173,7 +169,7 @@ export function HotelsList() {
               placeholder="Search by hotel or vendor name..."
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full ps-10 pe-4 py-2.5 bg-white dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+              className={searchCls}
             />
           </div>
           <CustomSelect

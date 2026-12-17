@@ -1,10 +1,15 @@
 import type { HotelDatePrice, HotelRoomBlock } from '@/lib/hotel-types';
 import {
+  BLANK_BLOCK,
+  DATE_TOO_FAR,
   addDays,
+  blockStarted,
   cellState,
   closedRooms,
   datePriceForm,
+  datePriceTyped,
   datePriceValues,
+  isClearedBox,
   monthCells,
   monthRange,
   nightsBetween,
@@ -159,6 +164,63 @@ describe('date prices', () => {
     expect(errors).toEqual({ refundable: ['price'], nonRefundable: ['price'], minNights: ['number', { min: 1, max: 30 }] });
     expect(datePriceValues({ refundable: '', nonRefundable: '', minNights: '0' }).errors.minNights).toEqual(['number', { min: 1, max: 30 }]);
   });
+
+  // One date is selected: `own` is what its boxes started with (720, 600, 3 nights).
+  const own = datePriceForm({ date: '2026-12-22', refundablePrice: '720.00', nonRefundablePrice: '600.00', minNights: 3 });
+
+  test('one date: an emptied box that held the date\'s own value sends null, the others stay as they are', () => {
+    expect(datePriceValues({ ...own, refundable: '' }, own)).toEqual({
+      values: { refundablePrice: null, nonRefundablePrice: 600, minNights: 3 },
+      errors: {},
+    });
+    expect(datePriceValues({ ...own, minNights: ' ' }, own).values).toEqual({ refundablePrice: 720, nonRefundablePrice: 600, minNights: null });
+  });
+
+  test('one date: emptying every box puts the whole date back to the usual values', () => {
+    expect(datePriceValues(datePriceForm(), own)).toEqual({
+      values: { refundablePrice: null, nonRefundablePrice: null, minNights: null },
+      errors: {},
+    });
+  });
+
+  test('one date: a box that started empty and stays empty is not sent', () => {
+    const start = datePriceForm({ date: '2026-12-20', refundablePrice: '700.00', nonRefundablePrice: null, minNights: null });
+    expect(datePriceValues({ ...start, refundable: '750' }, start).values).toEqual({ refundablePrice: 750 });
+    expect(datePriceValues({ ...start, refundable: '' }, start).values).toEqual({ refundablePrice: null });
+    // A date with no own values: nothing was typed, so there is nothing to send.
+    expect(datePriceValues(datePriceForm(), datePriceForm()).errors).toEqual({ form: ['nothingToSet'] });
+  });
+
+  test('several dates: an empty box still means "not changed", whatever the boxes held before', () => {
+    // No `own`: the boxes may still hold what the first date had when more dates were added.
+    expect(datePriceValues({ ...own, refundable: '' })).toEqual({ values: { nonRefundablePrice: 600, minNights: 3 }, errors: {} });
+    expect(datePriceValues(datePriceForm()).errors).toEqual({ form: ['nothingToSet'] });
+  });
+
+  test('one date: a bad value next to an emptied box is still an error', () => {
+    const { values, errors } = datePriceValues({ refundable: '0', nonRefundable: '', minNights: '31' }, own);
+    expect(errors).toEqual({ refundable: ['price'], minNights: ['number', { min: 1, max: 30 }] });
+    expect(values).toEqual({ nonRefundablePrice: null });
+  });
+
+  test('isClearedBox names the boxes that go back to the usual value', () => {
+    const form = { ...own, refundable: '', minNights: '4' };
+    expect(isClearedBox(form, own, 'refundable')).toBe(true);
+    expect(isClearedBox(form, own, 'nonRefundable')).toBe(false);
+    expect(isClearedBox(form, own, 'minNights')).toBe(false);
+    // Several dates selected: no box is ever "cleared".
+    expect(isClearedBox(form, undefined, 'refundable')).toBe(false);
+    // The date had no own value for the box.
+    expect(isClearedBox(datePriceForm(), datePriceForm(), 'refundable')).toBe(false);
+  });
+
+  test('datePriceTyped is true only while the boxes differ from what the screen put into them', () => {
+    expect(datePriceTyped(own, own)).toBe(false);
+    expect(datePriceTyped({ ...own }, own)).toBe(false);
+    expect(datePriceTyped({ ...own, nonRefundable: '610' }, own)).toBe(true);
+    expect(datePriceTyped({ ...own, minNights: '' }, own)).toBe(true);
+    expect(datePriceTyped(datePriceForm(), datePriceForm())).toBe(false);
+  });
 });
 
 describe('validateBlock', () => {
@@ -179,10 +241,20 @@ describe('validateBlock', () => {
     expect(validateBlock(form({ allRooms: false, rooms: '10' }), 10, today, last)).toEqual({});
   });
 
-  test('both dates are needed and must be in range', () => {
+  test('both dates are needed', () => {
     expect(validateBlock(form({ startDate: '', endDate: '' }), 10, today, last)).toEqual({ startDate: ['required'], endDate: ['required'] });
-    expect(validateBlock(form({ startDate: '2026-12-16' }), 10, today, last).startDate).toEqual(['required']);
-    expect(validateBlock(form({ endDate: '2028-12-17' }), 10, today, last).endDate).toEqual(['required']);
+    expect(validateBlock(form({ endDate: '' }), 10, today, last)).toEqual({ endDate: ['required'] });
+  });
+
+  test('a first night in the past says so, not "required"', () => {
+    expect(validateBlock(form({ startDate: '2026-12-16' }), 10, today, last)).toEqual({ startDate: ['datePast'] });
+    expect(validateBlock(form({ startDate: '2026-12-01', endDate: '2026-12-05' }), 10, today, last).startDate).toEqual(['datePast']);
+    expect(validateBlock(form({ startDate: today }), 10, today, last)).toEqual({});
+  });
+
+  test('a last night past the last day that can be closed says so, not "required"', () => {
+    expect(validateBlock(form({ endDate: '2028-12-17' }), 10, today, last)).toEqual({ endDate: [DATE_TOO_FAR] });
+    expect(validateBlock(form({ startDate: last, endDate: last }), 10, today, last)).toEqual({});
   });
 
   test('the last night cannot be before the first, and a block has a longest length', () => {
@@ -195,5 +267,17 @@ describe('validateBlock', () => {
     for (const rooms of ['', '0', '11', '2.5']) {
       expect(validateBlock(form({ allRooms: false, rooms }), 10, today, last).rooms).toEqual(['number', { min: 1, max: 10 }]);
     }
+  });
+
+  test('blockStarted is true once the form holds something a save would send', () => {
+    expect(blockStarted(BLANK_BLOCK)).toBe(false);
+    expect(blockStarted({ ...BLANK_BLOCK, startDate: '2026-12-20' })).toBe(true);
+    expect(blockStarted({ ...BLANK_BLOCK, endDate: '2026-12-20' })).toBe(true);
+    expect(blockStarted({ ...BLANK_BLOCK, note: 'Repairs' })).toBe(true);
+    expect(blockStarted({ ...BLANK_BLOCK, note: '  ' })).toBe(false);
+    expect(blockStarted({ ...BLANK_BLOCK, allRooms: false, rooms: '2' })).toBe(true);
+    // Only the choice "Some rooms", or a number left behind after going back to "All rooms": nothing to lose.
+    expect(blockStarted({ ...BLANK_BLOCK, allRooms: false })).toBe(false);
+    expect(blockStarted({ ...BLANK_BLOCK, allRooms: true, rooms: '2' })).toBe(false);
   });
 });

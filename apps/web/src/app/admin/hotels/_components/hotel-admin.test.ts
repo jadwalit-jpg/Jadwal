@@ -5,7 +5,6 @@ import {
   areaChanges,
   areaNameTaken,
   commissionLabel,
-  currencyByCity,
   fromPriceLabel,
   hotelCountLabel,
   hotelErrorWords,
@@ -56,13 +55,21 @@ describe('commissionLabel', () => {
 });
 
 describe('fromPriceLabel', () => {
-  it('prints the lowest price with its currency', () => {
+  it("prints the lowest price with the hotel's currency", () => {
     expect(fromPriceLabel('450.00', 'QAR')).toBe('450 QAR');
-    expect(fromPriceLabel('1250.50', 'QAR')).toBe('1,250.5 QAR');
+    expect(fromPriceLabel('450.00', 'AED')).toBe('450 AED');
   });
 
-  it('prints the number alone while the currency is not known', () => {
+  it('prints whole amounts without decimals and the others with two', () => {
+    expect(fromPriceLabel('12500.00', 'QAR')).toBe('12,500 QAR');
+    expect(fromPriceLabel('540.50', 'QAR')).toBe('540.50 QAR');
+    expect(fromPriceLabel('1250.05', 'QAR')).toBe('1,250.05 QAR');
+    expect(fromPriceLabel('0.5', 'QAR')).toBe('0.50 QAR');
+  });
+
+  it('prints the number alone when an older API sends no currency', () => {
     expect(fromPriceLabel('450.00')).toBe('450');
+    expect(fromPriceLabel('540.50', '')).toBe('540.50');
   });
 
   it('gives nothing when no room is on sale yet', () => {
@@ -153,6 +160,14 @@ describe('areaNameTaken', () => {
     expect(areaNameTaken(areas, 'Lusail')).toBe(false);
   });
 
+  it('reads a run of spaces as one space, as the server saves it', () => {
+    expect(areaNameTaken(areas, 'West  Bay')).toBe(true);
+    expect(areaNameTaken(areas, ' the   pearl ')).toBe(true);
+    expect(areaNameTaken([area({ nameEn: 'West  Bay' })], 'West Bay')).toBe(true);
+    // Without the space it is another name.
+    expect(areaNameTaken(areas, 'WestBay')).toBe(false);
+  });
+
   it('does not count the area that is being renamed', () => {
     expect(areaNameTaken(areas, 'West Bay', 'area-1')).toBe(false);
     expect(areaNameTaken(areas, 'The Pearl', 'area-1')).toBe(true);
@@ -179,29 +194,6 @@ describe('hotelCountLabel', () => {
     expect(hotelCountLabel(undefined)).toBe('No hotels');
     expect(hotelCountLabel(1)).toBe('Used by 1 hotel');
     expect(hotelCountLabel(3)).toBe('Used by 3 hotels');
-  });
-});
-
-describe('currencyByCity', () => {
-  it("gives each city the currency of its country", () => {
-    const byCity = currencyByCity(
-      [
-        { id: 'doha', countryId: 'qa' },
-        { id: 'dubai', countryId: 'ae' },
-        { id: 'lost', countryId: 'gone' },
-      ],
-      [
-        { id: 'qa', currencyCode: 'QAR' },
-        { id: 'ae', currencyCode: 'AED' },
-      ],
-    );
-    expect(byCity.get('doha')).toBe('QAR');
-    expect(byCity.get('dubai')).toBe('AED');
-    expect(byCity.has('lost')).toBe(false);
-  });
-
-  it('is empty while the lists are still loading', () => {
-    expect(currencyByCity([], []).size).toBe(0);
   });
 });
 
@@ -236,6 +228,35 @@ describe('hotelErrorWords', () => {
   it('says how many areas a city may have', () => {
     expect(hotelErrorWords(refused('HOTEL.TOO_MANY_AREAS', { max: 100 }))).toBe('A city can have up to 100 areas.');
     expect(hotelErrorWords(refused('HOTEL.TOO_MANY_AREAS'))).toBe('This city has reached the limit of areas.');
+  });
+
+  it('says what to do when another category has the name of the Hotels category', () => {
+    expect(hotelErrorWords(refused('HOTEL.CATEGORY_NAME_TAKEN'))).toBe(
+      'Another category already uses the name or slug of the Hotels category. Rename that category first, then add the hotel.',
+    );
+  });
+
+  it('asks for the reason of a refusal', () => {
+    expect(hotelErrorWords(refused('HOTEL.REASON_REQUIRED'))).toBe('Write the reason.');
+  });
+
+  it('has its own words for every hotel rule the list, "New hotel", the areas and the Stays switch can meet', () => {
+    // POST /admin/hotels, and POST / PATCH / DELETE /admin/areas. The list and the switch meet no hotel rule.
+    const codes = [
+      'VENDOR_NOT_ACTIVE',
+      'CITY_NOT_IN_COUNTRY',
+      'AREA_NOT_IN_CITY',
+      'CATEGORY_NAME_TAKEN',
+      'AREA_EXISTS',
+      'AREA_IN_USE',
+      'TOO_MANY_AREAS',
+      'REASON_REQUIRED',
+    ];
+    for (const code of codes) {
+      const words = hotelErrorWords(refused(`HOTEL.${code}`));
+      expect(words).toEqual(expect.any(String));
+      expect(words).not.toBe('Server words');
+    }
   });
 
   it("leaves every other error to the server's own message", () => {

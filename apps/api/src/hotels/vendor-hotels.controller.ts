@@ -40,6 +40,11 @@ const asVendor = (user: RequestUser): HotelCaller => ({ role: 'VENDOR', userId: 
  * admin adds the hotel and decides when it is live. Every route checks in the
  * service that the hotel belongs to the logged-in vendor; another vendor's
  * hotel reads as 404.
+ *
+ * A form save uses the write limit. The three routes a vendor taps many
+ * times in a row (moving a room type one place, pausing room types,
+ * removing closed periods) stay on the vendor limit: the write limit of 10 a
+ * minute would stop a normal session.
  */
 @Controller('vendor/hotels')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -91,8 +96,8 @@ export class VendorHotelsController {
   }
 
   // Declared before the ':roomTypeId' routes so "order" is never read as an id.
+  // One request per step, so no write limit here: the class limit applies.
   @Put(':id/room-types/order')
-  @Throttle(RATE_LIMIT_WRITE)
   reorderRoomTypes(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -122,9 +127,8 @@ export class VendorHotelsController {
     return this.roomTypes.remove(asVendor(user), id, roomTypeId);
   }
 
-  /** Pause or resume a room type an admin approved before. */
+  /** Pause or resume a room type an admin approved before. No write limit: the class limit applies. */
   @Patch(':id/room-types/:roomTypeId/status')
-  @Throttle(RATE_LIMIT_WRITE)
   setRoomTypeStatus(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -178,8 +182,8 @@ export class VendorHotelsController {
     return this.calendar.createBlock(asVendor(user), id, roomTypeId, dto);
   }
 
+  // One request per closed period, so no write limit here: the class limit applies.
   @Delete(':id/room-types/:roomTypeId/blocks/:blockId')
-  @Throttle(RATE_LIMIT_WRITE)
   deleteBlock(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,

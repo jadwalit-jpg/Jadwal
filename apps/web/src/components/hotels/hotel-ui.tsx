@@ -5,10 +5,11 @@
  * that tells every part which side it runs on (vendor or admin), which
  * language to print and which API routes to call.
  */
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 // CircleCheckBig, not CheckCircle2: the map picker's chunk carries that one, and
 // having it here too makes the build write a second copy of that chunk.
 import { Circle, CircleCheckBig, Loader2, Star } from 'lucide-react';
+import { useCookieConsent } from '@/context/cookie-consent';
 import { cn } from '@/lib/utils';
 import type { HotelDetail, HotelMissing, HotelStatus } from '@/lib/hotel-types';
 import type { HotelApi } from './hotel-api';
@@ -161,14 +162,32 @@ export function Field({
   children: ReactNode;
 }) {
   const { tt } = useHotel();
+  const id = useId();
+  const texts = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
-    <div className={className} data-invalid={error ? '' : undefined}>
-      <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5">
+    // The control can be a plain box or one of the shared pickers, so the
+    // group around it carries the label, the hint and the error for screen readers.
+    <div
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={texts || undefined}
+      className={className}
+      data-invalid={error ? '' : undefined}
+    >
+      <label id={`${id}-label`} className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5">
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       {children}
-      {hint && <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{hint}</p>}
-      {error && <p className="text-xs text-red-500 mt-1">{tt(`form.${error[0]}`, error[1])}</p>}
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-xs text-red-500 mt-1">
+          {tt(`form.${error[0]}`, error[1])}
+        </p>
+      )}
     </div>
   );
 }
@@ -269,7 +288,7 @@ export function Stars({ value, onChange, label }: { value: number | null; onChan
   if (!onChange) {
     if (!value) return null;
     return (
-      <span className="inline-flex items-center gap-0.5" role="img" aria-label={label}>
+      <span className="inline-flex items-center gap-0.5" role="img" aria-label={`${label}: ${value}`}>
         {Array.from({ length: value }, (_, i) => (
           <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
         ))}
@@ -345,6 +364,14 @@ export function Confirm({
 }) {
   const { tt } = useHotel();
   const [text, setText] = useState('');
+  // Escape answers like Cancel, wherever the focus is.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl">
@@ -362,7 +389,10 @@ export function Confirm({
           />
         )}
         <div className="mt-5 flex justify-end gap-3">
-          <Btn onClick={onClose}>{tt('cancel')}</Btn>
+          {/* Without a reason box the focus starts on Cancel, so Enter never confirms by accident. */}
+          <Btn onClick={onClose} autoFocus={!reason}>
+            {tt('cancel')}
+          </Btn>
           <Btn kind={danger ? 'danger' : 'primary'} busy={busy} disabled={reason && !text.trim()} onClick={() => onYes(text.trim())}>
             {yes}
           </Btn>
@@ -372,16 +402,65 @@ export function Confirm({
   );
 }
 
+const BANNER_ROOM = 224;
+
+/**
+ * How much room, in px, the cookie banner takes at the bottom of the screen.
+ * 0 while it is closed. The banner lies above everything else, so until a new
+ * visitor answers it the save buttons must sit higher than it.
+ */
+export function useCookieBannerRoom(): number {
+  const { bannerOpen } = useCookieConsent();
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    if (!bannerOpen) return;
+    const measure = () => {
+      // The banner is the only dialog on the site that is also a live region.
+      const banner = document.querySelector<HTMLElement>('[role="dialog"][aria-live="polite"]');
+      // Not found (its markup changed): assume a tall banner, as on a phone.
+      if (!banner) return setRoom(BANNER_ROOM);
+      const gap = parseFloat(getComputedStyle(banner).bottom) || 0;
+      setRoom(Math.ceil(banner.offsetHeight + gap));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [bannerOpen]);
+  return bannerOpen ? room : 0;
+}
+
 /**
  * Save buttons that float at the bottom of the screen. They sit at the end
- * side, clear of the sidebar, and the editor keeps empty space under its last
- * field (see HotelEditor), so they never hide one.
+ * side of the page, clear of the sidebar, and above the corner where toasts
+ * show. The editor keeps empty space under its last field (see HotelEditor),
+ * so they never hide one.
+ *
+ * `wait` is a reason why saving is not possible right now. It is shown on
+ * every screen size; `note` is left out on phones.
  */
-export function SaveBar({ note, children }: { note?: string; children: ReactNode }) {
+export function SaveBar({ note, wait, children }: { note?: string; wait?: string; children: ReactNode }) {
+  const { mode } = useHotel();
+  const bannerRoom = useCookieBannerRoom();
+  // The admin editor is always left to right, but the page around it follows
+  // the admin's own language. The bar is placed by the page: on a right-to-left
+  // page its end side is the left, away from the sidebar on the right.
+  const pageDir = typeof document === 'undefined' ? '' : document.documentElement.dir;
   return (
-    <div className="fixed z-20 end-4 max-sm:start-4 bottom-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-end gap-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2 shadow-xl">
-      {note && <p className={cn(mutedCls, 'px-2 max-sm:hidden')}>{note}</p>}
-      {children}
+    <div
+      dir={pageDir || undefined}
+      style={bannerRoom ? { bottom: bannerRoom + 12 } : undefined}
+      className="fixed z-20 end-4 max-sm:start-4 bottom-[max(5rem,env(safe-area-inset-bottom))] rounded-2xl border border-gray-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2 shadow-xl"
+    >
+      <div dir={mode === 'admin' ? 'ltr' : undefined} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+        {wait ? (
+          <p role="status" className="px-2 text-sm text-amber-600 dark:text-amber-400 max-sm:w-full">
+            {wait}
+          </p>
+        ) : (
+          note && <p className={cn(mutedCls, 'px-2 max-sm:hidden')}>{note}</p>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

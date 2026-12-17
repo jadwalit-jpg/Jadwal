@@ -75,6 +75,29 @@ describe('StaysSwitch', () => {
     expect(screen.getByRole('switch', { name: LABEL })).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('closes the question on Escape, wherever the focus is, and saves nothing', async () => {
+    const { patch } = open(false);
+    fireEvent.click(await loaded());
+    expect(screen.getByRole('dialog', { name: 'Show Stays to customers?' })).toBeInTheDocument();
+
+    // Another key does nothing.
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: LABEL })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('gives the two answers a 44 px target on phones', async () => {
+    open(false);
+    fireEvent.click(await loaded());
+    // jsdom applies no CSS, so the class is what can be checked here.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('max-sm:min-h-11');
+    expect(screen.getByRole('button', { name: 'Turn on' })).toHaveClass('max-sm:min-h-11');
+  });
+
   it('turns Stays on after the admin agrees', async () => {
     const { patch } = open(false);
     fireEvent.click(await loaded());

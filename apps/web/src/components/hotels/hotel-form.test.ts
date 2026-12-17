@@ -6,11 +6,11 @@ import {
   hotelErrorText,
   hotelToForm,
   latinDigits,
-  mergePhotos,
   missingWords,
   moveId,
   parseCommission,
   parseMoney,
+  rebaseHotelForm,
   roomFromPrice,
   roomInput,
   roomToForm,
@@ -56,6 +56,8 @@ const fresh: HotelDetail = {
   descriptionAr: '',
   cityId: 'city-doha',
   city: { id: 'city-doha', nameEn: 'Doha', nameAr: 'الدوحة' },
+  countryId: 'country-qa',
+  currency: 'QAR',
   locationAddress: '',
   locationLat: 25.2854,
   locationLng: 51.531,
@@ -113,25 +115,6 @@ describe('numbers typed on a phone', () => {
     expect(parseCommission('100.01')).toBeUndefined();
     expect(parseCommission('1.234')).toBeUndefined();
     expect(parseCommission('abc')).toBeUndefined();
-  });
-});
-
-describe('mergePhotos', () => {
-  test('two uploads that started from the same list both stay', () => {
-    // Each upload reports "the list I started with + my photo".
-    const afterFirst = mergePhotos([photo(1)], [photo(1), photo(2)]);
-    const afterSecond = mergePhotos(afterFirst, [photo(1), photo(3)]);
-    expect(afterSecond).toEqual([photo(1), photo(2), photo(3)]);
-  });
-
-  test('a report with nothing new is a removal or a new order', () => {
-    expect(mergePhotos([photo(1), photo(2), photo(3)], [photo(1), photo(3)])).toEqual([photo(1), photo(3)]);
-    expect(mergePhotos([photo(1), photo(2)], [photo(2), photo(1)])).toEqual([photo(2), photo(1)]);
-  });
-
-  test('never more than 10 photos', () => {
-    const ten = Array.from({ length: 10 }, (_, i) => photo(i));
-    expect(mergePhotos(ten, [...ten, photo(99)])).toHaveLength(10);
   });
 });
 
@@ -195,6 +178,27 @@ describe('hotel form <-> API', () => {
     expect(body).toEqual({ extraBedPrice: null, breakfastPrice: 45.5, freeCancelHours: 72 });
   });
 
+  test('amenities are compared and sent in the order of the fixed list', () => {
+    const saved = hotelToForm({ ...fresh, hotel: { ...fresh.hotel, amenities: ['WIFI', 'PARKING', 'POOL'] } });
+    // WIFI switched off and on again lands at the end of the list in the form.
+    expect(hotelChanges({ ...saved, amenities: ['PARKING', 'POOL', 'WIFI'] }, saved, 'vendor')).toEqual({});
+    expect(hotelChanges({ ...saved, amenities: ['GYM', 'POOL', 'WIFI'] }, saved, 'vendor')).toEqual({
+      amenities: ['WIFI', 'POOL', 'GYM'],
+    });
+  });
+
+  test('a price that cannot be read is a change, also in a box that was empty', () => {
+    const saved = hotelToForm(fresh);
+    for (const typed of ['0', '5.', '1.234']) {
+      const body = hotelChanges({ ...saved, extraBedPrice: typed }, saved, 'vendor');
+      expect([typed, Object.keys(body)]).toEqual([typed, ['extraBedPrice']]);
+      expect([typed, validateHotel({ ...saved, extraBedPrice: typed }, saved, false).extraBedPrice]).toEqual([typed, ['price']]);
+    }
+    // The same text in both forms is still a change, so the bar stays until it is fixed.
+    const bad = { ...saved, breakfastPrice: '0' };
+    expect(Object.keys(hotelChanges(bad, bad, 'vendor'))).toEqual(['breakfastPrice']);
+  });
+
   test('"free children do not take a place" is saved as off when no child stays free', () => {
     const saved = hotelToForm(fresh);
     expect(hotelChanges({ ...saved, freeKidsDontCount: true }, saved, 'vendor')).toEqual({});
@@ -205,45 +209,91 @@ describe('hotel form <-> API', () => {
   });
 });
 
+describe('rebaseHotelForm: the hotel was loaded again while the form has changes', () => {
+  const seen = hotelToForm({ ...fresh, hotel: { ...fresh.hotel, areaId: 'area-1' } });
+
+  test('keeps what the user changed and takes the rest from the loaded hotel', () => {
+    const form = { ...seen, descriptionEn: 'A quiet hotel by the sea.', amenities: ['WIFI'] };
+    const loaded = { ...seen, titleEn: 'Pearl Hotel Doha', starRating: 5, checkInTime: '14:00' };
+    const next = rebaseHotelForm(form, seen, loaded);
+    expect(next).toEqual({ ...loaded, descriptionEn: 'A quiet hotel by the sea.', amenities: ['WIFI'] });
+    // The next save sends the user's two fields only, not the old title or stars.
+    expect(hotelChanges(next, loaded, 'admin')).toEqual({ descriptionEn: 'A quiet hotel by the sea.', amenities: ['WIFI'] });
+  });
+
+  test('a field both sides changed keeps what the user typed', () => {
+    const next = rebaseHotelForm({ ...seen, titleEn: 'Mine' }, seen, { ...seen, titleEn: 'Theirs' });
+    expect(next.titleEn).toBe('Mine');
+  });
+
+  test('an untouched form becomes the loaded hotel', () => {
+    const loaded = { ...seen, titleAr: 'فندق اللؤلؤة الدوحة', photos: [photo(1)] };
+    expect(rebaseHotelForm(seen, seen, loaded)).toEqual(loaded);
+  });
+
+  test('the area comes from the side the city comes from', () => {
+    // The other side moved the hotel to another city: the area the user picked belongs to the old one.
+    const theirs = rebaseHotelForm({ ...seen, areaId: 'area-2' }, seen, { ...seen, cityId: 'city-wakra', areaId: '' });
+    expect([theirs.cityId, theirs.areaId]).toEqual(['city-wakra', '']);
+    // The user moved it: the user's city and area stay together.
+    const mine = rebaseHotelForm({ ...seen, cityId: 'city-khor', areaId: '' }, seen, { ...seen, areaId: 'area-3' });
+    expect([mine.cityId, mine.areaId]).toEqual(['city-khor', '']);
+    // Nobody changed the city: the user's area stays.
+    expect(rebaseHotelForm({ ...seen, areaId: 'area-2' }, seen, { ...seen, titleEn: 'New' }).areaId).toBe('area-2');
+  });
+
+  test('the pin moves as a pair', () => {
+    const next = rebaseHotelForm({ ...seen, locationLat: 25.3 }, seen, { ...seen, locationLat: 25.1, locationLng: 51.2 });
+    expect([next.locationLat, next.locationLng]).toEqual([25.3, 51.531]);
+  });
+});
+
 describe('validateHotel', () => {
   const saved = hotelToForm(fresh);
 
   test('a new hotel with empty description and address passes', () => {
-    expect(validateHotel(saved, saved)).toEqual({});
+    expect(validateHotel(saved, saved, false)).toEqual({});
+    expect(validateHotel(saved, saved, true)).toEqual({});
   });
 
   test('names are needed and take only title characters', () => {
-    const errors = validateHotel({ ...saved, titleEn: ' ', titleAr: 'فندق <b>' }, saved);
+    const errors = validateHotel({ ...saved, titleEn: ' ', titleAr: 'فندق <b>' }, saved, false);
     expect(errors.titleEn).toEqual(['required']);
     expect(errors.titleAr).toEqual(['titleChars']);
-    expect(validateHotel({ ...saved, titleEn: 'x'.repeat(201) }, saved).titleEn).toEqual(['tooLong', { max: 200 }]);
+    expect(validateHotel({ ...saved, titleEn: 'x'.repeat(201) }, saved, false).titleEn).toEqual(['tooLong', { max: 200 }]);
   });
 
-  test('a saved description or address cannot be emptied again', () => {
+  test('a live hotel cannot lose its description or address', () => {
     const filled = { ...saved, descriptionEn: 'A quiet hotel by the sea.', locationAddress: 'Corniche Street' };
-    const errors = validateHotel({ ...filled, descriptionEn: '', locationAddress: '  ' }, filled);
+    const errors = validateHotel({ ...filled, descriptionEn: '', locationAddress: '  ' }, filled, true);
     expect(errors.descriptionEn).toEqual(['required']);
     expect(errors.locationAddress).toEqual(['required']);
     expect(errors.descriptionAr).toBeUndefined();
+  });
+
+  test('a hotel that is not live may empty them again, as the server allows', () => {
+    const filled = { ...saved, descriptionEn: 'A quiet hotel by the sea.', locationAddress: 'Corniche Street' };
+    expect(validateHotel({ ...filled, descriptionEn: '', locationAddress: '  ' }, filled, false)).toEqual({});
   });
 
   test('numbers must be inside their limits', () => {
     const errors = validateHotel(
       { ...saved, kidsFreeUnderAge: '18', freeCancelHours: '2161', extraBedPrice: '0', breakfastPrice: '12.345' },
       saved,
+      false,
     );
     expect(errors.kidsFreeUnderAge).toEqual(['number', { min: 0, max: 17 }]);
     expect(errors.freeCancelHours).toEqual(['number', { min: 0, max: 2160 }]);
     expect(errors.extraBedPrice).toEqual(['price']);
     expect(errors.breakfastPrice).toEqual(['price']);
-    expect(validateHotel({ ...saved, kidsFreeUnderAge: '', freeCancelHours: '' }, saved)).toMatchObject({
+    expect(validateHotel({ ...saved, kidsFreeUnderAge: '', freeCancelHours: '' }, saved, false)).toMatchObject({
       kidsFreeUnderAge: ['number', { min: 0, max: 17 }],
       freeCancelHours: ['number', { min: 0, max: 2160 }],
     });
   });
 
   test('city and times are needed', () => {
-    const errors = validateHotel({ ...saved, cityId: '', checkInTime: '', checkOutTime: '' }, saved);
+    const errors = validateHotel({ ...saved, cityId: '', checkInTime: '', checkOutTime: '' }, saved, false);
     expect(Object.keys(errors).sort()).toEqual(['checkInTime', 'checkOutTime', 'cityId']);
   });
 });

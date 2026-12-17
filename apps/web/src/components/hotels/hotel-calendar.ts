@@ -124,24 +124,42 @@ export function datePriceForm(row?: HotelDatePrice): DatePriceForm {
   return { refundable: text(row?.refundablePrice), nonRefundable: text(row?.nonRefundablePrice), minNights: text(row?.minNights) };
 }
 
+/** True when the boxes hold something else than what the screen put into them (`start`). */
+export function datePriceTyped(form: DatePriceForm, start: DatePriceForm): boolean {
+  return form.refundable !== start.refundable || form.nonRefundable !== start.nonRefundable || form.minNights !== start.minNights;
+}
+
+/** null puts a value back to the usual one of the room type. */
 export interface DatePriceValues {
-  refundablePrice?: number;
-  nonRefundablePrice?: number;
-  minNights?: number;
+  refundablePrice?: number | null;
+  nonRefundablePrice?: number | null;
+  minNights?: number | null;
 }
 
 /**
- * What "Save" sends for the selected dates: only the boxes that were filled
- * in, so an empty box leaves that value as it is. `errors.form` is set when
- * every box is empty.
+ * True for a box that started with the one selected date's own value and was
+ * emptied. `own` is what the boxes started with; it is only given when exactly
+ * one date is selected.
  */
-export function datePriceValues(form: DatePriceForm): { values: DatePriceValues; errors: Errors } {
+export function isClearedBox(form: DatePriceForm, own: DatePriceForm | undefined, field: keyof DatePriceForm): boolean {
+  return !!own?.[field].trim() && !form[field].trim();
+}
+
+/**
+ * What "Save" sends for the selected dates. A filled box sets its value. An
+ * empty box leaves the value as it is, with one exception: on a single date, a
+ * box that started with that date's own value and was emptied sends null,
+ * which puts the date back on the usual price or minimum (see isClearedBox).
+ * `errors.form` is set when there is nothing to send.
+ */
+export function datePriceValues(form: DatePriceForm, own?: DatePriceForm): { values: DatePriceValues; errors: Errors } {
   const values: DatePriceValues = {};
   const errors: Errors = {};
   for (const [field, key] of [['refundable', 'refundablePrice'], ['nonRefundable', 'nonRefundablePrice']] as const) {
     const n = parseMoney(form[field]);
     if (Number.isNaN(n)) errors[field] = ['price'];
     else if (n != null) values[key] = n;
+    else if (isClearedBox(form, own, field)) values[key] = null;
   }
   const nights = form.minNights.trim();
   if (nights) {
@@ -149,6 +167,8 @@ export function datePriceValues(form: DatePriceForm): { values: DatePriceValues;
     const max = HOTEL_LIMITS.maxMinNights;
     if (!Number.isInteger(n) || n < 1 || n > max) errors.minNights = ['number', { min: 1, max }];
     else values.minNights = n;
+  } else if (isClearedBox(form, own, 'minNights')) {
+    values.minNights = null;
   }
   if (!Object.keys(errors).length && !Object.keys(values).length) errors.form = ['nothingToSet'];
   return { values, errors };
@@ -165,10 +185,26 @@ export interface BlockForm {
   note: string;
 }
 
+/**
+ * Marks a last night after the last day that can be closed. Unlike the other
+ * marks it is not a key under form: the screen prints the sentence the server
+ * gives for the same mistake (errors.DATE_TOO_FAR).
+ */
+export const DATE_TOO_FAR = 'DATE_TOO_FAR';
+
+export const BLANK_BLOCK: BlockForm = { startDate: '', endDate: '', allRooms: true, rooms: '', note: '' };
+
+/** True once something was put into the closed-dates form that a save would send. */
+export function blockStarted(form: BlockForm): boolean {
+  return !!(form.startDate || form.endDate || form.note.trim() || (!form.allRooms && form.rooms.trim()));
+}
+
 export function validateBlock(form: BlockForm, totalRooms: number, today: string, last: string): Errors {
   const errors: Errors = {};
-  if (!form.startDate || form.startDate < today) errors.startDate = ['required'];
-  if (!form.endDate || form.endDate > last) errors.endDate = ['required'];
+  if (!form.startDate) errors.startDate = ['required'];
+  else if (form.startDate < today) errors.startDate = ['datePast'];
+  if (!form.endDate) errors.endDate = ['required'];
+  else if (form.endDate > last) errors.endDate = [DATE_TOO_FAR];
   else if (form.startDate && form.endDate < form.startDate) errors.endDate = ['dateOrder'];
   else if (form.startDate && nightsBetween(form.startDate, form.endDate) > HOTEL_LIMITS.maxBlockNights) {
     errors.endDate = ['blockTooLong', { max: HOTEL_LIMITS.maxBlockNights }];

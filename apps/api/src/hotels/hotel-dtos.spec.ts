@@ -12,6 +12,7 @@ import { getMetadataStorage } from 'class-validator';
 import { UpdatePlatformSettingsDto } from '../admin/dto/platform-settings.dto';
 import {
   AdminHotelsQueryDto,
+  AdminHotelStatusDto,
   AdminStatusDto,
   CreateHotelDto,
   UpdateHotelCommissionDto,
@@ -26,7 +27,13 @@ import {
   VendorRoomTypeStatusDto,
 } from './dto/room-type.dto';
 import { isHotelImageUrl, isTwoDecimalNumber } from './dto/validators';
-import { HOTEL_AMENITIES, HOTEL_BED_TYPES, HOTEL_LIMITS } from './hotel-constants';
+import {
+  HOTEL_AMENITIES,
+  HOTEL_BED_TYPES,
+  HOTEL_LIMITS,
+  HOTEL_REFUSAL_REASON_MAX,
+  ROOM_REFUSAL_REASON_MAX,
+} from './hotel-constants';
 
 // The same options as main.ts.
 const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
@@ -169,6 +176,19 @@ describe('UpdateHotelDetailsDto (PATCH /vendor/hotels/:id)', () => {
     await expectRefused(UpdateHotelDetailsDto, { gallery: [42] }, 'gallery');
   });
 
+  it('keeps a photo that is sent twice once, the first time it appears', async () => {
+    const photo = (n: number) => `/uploads/${n}.webp`;
+    const body = await read(UpdateHotelDetailsDto, { gallery: [photo(1), photo(2), photo(1), photo(3), photo(2)] });
+    expect(body.gallery).toEqual([photo(1), photo(2), photo(3)]);
+
+    // A repeat is not counted against the size of the request.
+    const fifty = Array.from({ length: 50 }, (_, n) => photo(n));
+    await expectAccepted(UpdateHotelDetailsDto, { gallery: [...fifty, ...fifty] });
+    await expectRefused(UpdateHotelDetailsDto, { gallery: [...fifty, photo(50)] }, 'gallery');
+    // What is not a list is still refused, not turned into one.
+    await expectRefused(UpdateHotelDetailsDto, { gallery: null }, 'gallery');
+  });
+
   it('checks the times', async () => {
     await expectAccepted(UpdateHotelDetailsDto, { checkInTime: '00:00', checkOutTime: '23:59' });
     for (const time of ['24:00', '9:00', '12:60', '12', 'noon']) {
@@ -278,18 +298,35 @@ describe('CreateHotelDto (POST /admin/hotels)', () => {
   });
 });
 
-describe('AdminStatusDto (hotel and room type status)', () => {
-  it('accepts the three decisions', async () => {
-    for (const status of ['ACTIVE', 'INACTIVE', 'BLOCKED']) {
-      await expectAccepted(AdminStatusDto, { status, reason: 'The photos are not of this hotel.' });
+describe('AdminHotelStatusDto and AdminStatusDto (hotel and room type status)', () => {
+  it('accept the three decisions', async () => {
+    for (const dto of [AdminHotelStatusDto, AdminStatusDto]) {
+      for (const status of ['ACTIVE', 'INACTIVE', 'BLOCKED']) {
+        await expectAccepted(dto, { status, reason: 'The photos are not of this hotel.' });
+      }
+      await expectAccepted(dto, { status: 'ACTIVE' });
     }
-    await expectAccepted(AdminStatusDto, { status: 'ACTIVE' });
   });
 
-  it('refuses PENDING, other words and a very long reason', async () => {
-    await expectRefused(AdminStatusDto, { status: 'PENDING' }, 'status');
-    await expectRefused(AdminStatusDto, { status: 'DELETED' }, 'status');
-    await expectRefused(AdminStatusDto, {}, 'status');
+  it('refuse PENDING, other words and no status', async () => {
+    for (const dto of [AdminHotelStatusDto, AdminStatusDto]) {
+      await expectRefused(dto, { status: 'PENDING' }, 'status');
+      await expectRefused(dto, { status: 'DELETED' }, 'status');
+      await expectRefused(dto, {}, 'status');
+    }
+  });
+
+  it('take a reason of up to 300 characters for a hotel', async () => {
+    // With the hotel's name it must fit in one notification of 500 characters.
+    expect(HOTEL_REFUSAL_REASON_MAX).toBe(300);
+    await expectAccepted(AdminHotelStatusDto, { status: 'BLOCKED', reason: 'x'.repeat(300) });
+    await expectRefused(AdminHotelStatusDto, { status: 'BLOCKED', reason: 'x'.repeat(301) }, 'reason');
+    await expectRefused(AdminHotelStatusDto, { status: 'INACTIVE', reason: 'x'.repeat(301) }, 'reason');
+  });
+
+  it('take a reason of up to 500 characters for a room type', async () => {
+    expect(ROOM_REFUSAL_REASON_MAX).toBe(500);
+    await expectAccepted(AdminStatusDto, { status: 'BLOCKED', reason: 'x'.repeat(500) });
     await expectRefused(AdminStatusDto, { status: 'BLOCKED', reason: 'x'.repeat(501) }, 'reason');
   });
 });
@@ -310,12 +347,28 @@ describe('AdminHotelsQueryDto (GET /admin/hotels)', () => {
   it('checks the limit, the status and the vendor id', async () => {
     expect(await problems(AdminHotelsQueryDto, { limit: '101' }, 'query')).not.toEqual([]);
     expect(await problems(AdminHotelsQueryDto, { page: '0' }, 'query')).not.toEqual([]);
+    expect(await problems(AdminHotelsQueryDto, { page: '1.5' }, 'query')).not.toEqual([]);
     expect(await problems(AdminHotelsQueryDto, { status: 'DELETED' }, 'query')).not.toEqual([]);
     expect(await problems(AdminHotelsQueryDto, { vendorId: 'abc' }, 'query')).not.toEqual([]);
     expect(await problems(AdminHotelsQueryDto, { search: 'x'.repeat(201) }, 'query')).not.toEqual([]);
     expect(
       await problems(AdminHotelsQueryDto, { status: 'PENDING', vendorId: uuid(1), search: 'sea' }, 'query'),
     ).toEqual([]);
+  });
+});
+
+describe('AdminHotelsQueryDto: a page far past the end', () => {
+  it('accepts page 100000 and refuses the next one', async () => {
+    expect(await problems(AdminHotelsQueryDto, { page: '100000' }, 'query')).toEqual([]);
+    expect(await problems(AdminHotelsQueryDto, { page: '100001' }, 'query')).not.toEqual([]);
+  });
+
+  it('refuses a page so large that the database could not skip to it', async () => {
+    // Before the limit this number reached the database and the answer was a 500.
+    for (const page of ['9999999999999999999999', '1e30', 'Infinity']) {
+      const messages = await problems(AdminHotelsQueryDto, { page }, 'query');
+      expect(messages.join(' | ')).toContain('page');
+    }
   });
 });
 
@@ -435,6 +488,24 @@ describe('CreateRoomTypeDto', () => {
     for (const key of ['status', 'statusReason', 'approvedAt', 'sortOrder', 'deletedAt', 'activityId']) {
       await expectRefused(CreateRoomTypeDto, { ...body, [key]: 'x' }, `property ${key} should not exist`);
     }
+  });
+});
+
+describe('room type photos', () => {
+  const photo = (n: number) => `/uploads/room-${n}.webp`;
+  const create = { nameEn: 'Family Suite', nameAr: 'جناح عائلي', bedType: 'MIXED', baseAdults: 2, maxAdults: 2, totalRooms: 6 };
+
+  it('keep a photo that is sent twice once, on a new room type and on an edit', async () => {
+    const sent = [photo(1), photo(2), photo(1)];
+    expect((await read(CreateRoomTypeDto, { ...create, photos: sent })).photos).toEqual([photo(1), photo(2)]);
+    expect((await read(UpdateRoomTypeDto, { photos: sent })).photos).toEqual([photo(1), photo(2)]);
+  });
+
+  it('count the photos after the repeats are dropped', async () => {
+    const full = Array.from({ length: HOTEL_LIMITS.maxPhotos }, (_, n) => photo(n));
+    await expectAccepted(UpdateRoomTypeDto, { photos: [...full, photo(0)] });
+    await expectAccepted(CreateRoomTypeDto, { ...create, photos: [...full, ...full] });
+    await expectRefused(UpdateRoomTypeDto, { photos: [...full, photo(HOTEL_LIMITS.maxPhotos)] }, 'photos');
   });
 });
 
@@ -578,6 +649,27 @@ describe('area bodies', () => {
     await expectRefused(UpdateAreaDto, { cityId: uuid(2) }, 'property cityId should not exist');
   });
 
+  it('save a name with single spaces and no space at either end', async () => {
+    const created = await read(CreateAreaDto, { cityId: uuid(1), nameEn: '  West   Bay ', nameAr: 'الخليج \t الغربي' });
+    expect(created.nameEn).toBe('West Bay');
+    expect(created.nameAr).toBe('الخليج الغربي');
+
+    const renamed = await read(UpdateAreaDto, { nameEn: 'The  Pearl', nameAr: ' اللؤلؤة ' });
+    expect(renamed.nameEn).toBe('The Pearl');
+    expect(renamed.nameAr).toBe('اللؤلؤة');
+    // A name left out stays left out.
+    expect(await read(UpdateAreaDto, { sortOrder: 2 })).toEqual({ sortOrder: 2 });
+  });
+
+  it('refuse a name of spaces only, and count the length after the spaces are joined', async () => {
+    const body = { cityId: uuid(1), nameEn: 'The Pearl', nameAr: 'اللؤلؤة' };
+    await expectRefused(CreateAreaDto, { ...body, nameEn: '    ' }, 'nameEn');
+    await expectRefused(UpdateAreaDto, { nameAr: '  ' }, 'nameAr');
+    const longest = 'x'.repeat(HOTEL_LIMITS.areaNameMax - 2);
+    await expectAccepted(CreateAreaDto, { ...body, nameEn: `a      ${longest}` });
+    await expectRefused(CreateAreaDto, { ...body, nameEn: `ab ${longest}` }, 'nameEn');
+  });
+
   it('filter the list by city', async () => {
     expect(await problems(AreasQueryDto, {}, 'query')).toEqual([]);
     expect(await problems(AreasQueryDto, { cityId: uuid(1) }, 'query')).toEqual([]);
@@ -592,6 +684,18 @@ describe('UpdatePlatformSettingsDto', () => {
     await expectAccepted(UpdatePlatformSettingsDto, {});
     await expectRefused(UpdatePlatformSettingsDto, { staysEnabled: 'yes' }, 'staysEnabled');
     await expectRefused(UpdatePlatformSettingsDto, { staysEnabled: 1 }, 'staysEnabled');
+  });
+
+  it('refuses null for the Stays switch: the column cannot hold it', async () => {
+    await expectRefused(UpdatePlatformSettingsDto, { staysEnabled: null }, 'staysEnabled must be a boolean value');
+    await expectRefused(UpdatePlatformSettingsDto, { platformName: 'Jadwal', staysEnabled: null }, 'staysEnabled');
+    // Left out, or sent as undefined, changes nothing and is accepted.
+    await expectAccepted(UpdatePlatformSettingsDto, { staysEnabled: undefined });
+    await expectAccepted(UpdatePlatformSettingsDto, { platformName: 'Jadwal' });
+  });
+
+  it('still lets the older settings be cleared with null', async () => {
+    await expectAccepted(UpdatePlatformSettingsDto, { aboutText: null, supportPhone: null });
   });
 });
 

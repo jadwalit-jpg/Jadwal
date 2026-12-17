@@ -14,7 +14,7 @@ export const HOTEL_AMENITIES: readonly HotelOption[] = [
   { code: 'WIFI', en: 'Wi-Fi', ar: 'واي فاي' },
   { code: 'PARKING', en: 'Parking', ar: 'مواقف سيارات' },
   { code: 'POOL', en: 'Swimming pool', ar: 'مسبح' },
-  { code: 'GYM', en: 'Gym', ar: 'نادي رياضي' },
+  { code: 'GYM', en: 'Gym', ar: 'صالة رياضية' },
   { code: 'SPA', en: 'Spa', ar: 'سبا' },
   { code: 'RESTAURANT', en: 'Restaurant', ar: 'مطعم' },
   { code: 'ROOM_SERVICE', en: 'Room service', ar: 'خدمة الغرف' },

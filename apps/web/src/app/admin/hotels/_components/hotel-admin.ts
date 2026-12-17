@@ -21,11 +21,16 @@ export function commissionLabel(pct: string | null | undefined): string {
   return Number.isFinite(n) ? `${n}%` : USUAL_COMMISSION;
 }
 
-/** "450.00" + "QAR" -> "450 QAR". Nothing on sale yet ("0.00") -> null. */
+/**
+ * "12500.00" + "QAR" -> "12,500 QAR" and "540.50" -> "540.50 QAR": whole
+ * amounts without decimals, the others with two, as in the hotel editor.
+ * Nothing on sale yet ("0.00") -> null. `currency` is the hotel's own.
+ */
 export function fromPriceLabel(fromPrice: string, currency?: string): string | null {
   const n = Number(fromPrice);
   if (!Number.isFinite(n) || n <= 0) return null;
-  const amount = n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const digits = Number.isInteger(n) ? 0 : 2;
+  const amount = n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return currency ? `${amount} ${currency}` : amount;
 }
 
@@ -67,10 +72,15 @@ export function nameProblem(value: string, kind: keyof typeof NAME_RULES): strin
   return null;
 }
 
-/** One English name per city, whatever the capitals. `exceptId` is the area being renamed. */
+/**
+ * One English name per city, whatever the capitals. The server saves a run of
+ * spaces as one space, so "West  Bay" is "West Bay". `exceptId` is the area
+ * being renamed.
+ */
 export function areaNameTaken(areas: readonly HotelArea[], nameEn: string, exceptId?: string): boolean {
-  const wanted = nameEn.trim().toLowerCase();
-  return areas.some((a) => a.id !== exceptId && a.nameEn.trim().toLowerCase() === wanted);
+  const same = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const wanted = same(nameEn);
+  return areas.some((a) => a.id !== exceptId && same(a.nameEn) === wanted);
 }
 
 export interface AreaForm {
@@ -92,23 +102,6 @@ export function areaChanges(saved: HotelArea, next: AreaForm): Partial<AreaForm>
 export function hotelCountLabel(count: number | undefined): string {
   if (!count) return 'No hotels';
   return `Used by ${count} ${count === 1 ? 'hotel' : 'hotels'}`;
-}
-
-/**
- * The hotel list does not carry a currency. A hotel's currency is the one of
- * its city's country, so it is looked up in the admin cities and countries lists.
- */
-export function currencyByCity(
-  cities: readonly { id: string; countryId: string }[],
-  countries: readonly { id: string; currencyCode: string }[],
-): Map<string, string> {
-  const byCountry = new Map(countries.map((c) => [c.id, c.currencyCode]));
-  const byCity = new Map<string, string>();
-  for (const city of cities) {
-    const currency = byCountry.get(city.countryId);
-    if (currency) byCity.set(city.id, currency);
-  }
-  return byCity;
 }
 
 /**
@@ -137,6 +130,10 @@ export function hotelErrorWords(err: unknown): string | null {
       const max = data.params?.max;
       return typeof max === 'number' ? `A city can have up to ${max} areas.` : 'This city has reached the limit of areas.';
     }
+    case 'HOTEL.CATEGORY_NAME_TAKEN':
+      return 'Another category already uses the name or slug of the Hotels category. Rename that category first, then add the hotel.';
+    case 'HOTEL.REASON_REQUIRED':
+      return 'Write the reason.';
     default:
       return null;
   }

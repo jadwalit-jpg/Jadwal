@@ -63,6 +63,9 @@ export function VendorSidebar() {
   // Delegate to the shared switcher (i18n-provider): flips the language and
   // shows the blur + spinner mask while the RSC refresh settles.
   const toggleLanguage = useCallback(() => {
+    // A switch redraws the whole page. The hotel editor cancels this event
+    // when it has unsaved changes and the vendor chooses to stay.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
     switchLanguage(isAr ? 'en' : 'ar');
   }, [switchLanguage, isAr]);
 
@@ -84,16 +87,23 @@ export function VendorSidebar() {
   // Same key as the hotels list, so the two share one request. Called here
   // directly: this sidebar is built into every vendor page, and importing the
   // hotel client would put a copy of it in each of them.
+  // Jadwal's team can add a vendor's first hotel at any time. So the list is
+  // asked for again when a vendor page opens or the tab is looked at again,
+  // once it is a minute old, and the entry shows without a full reload.
   const { data: hotels } = useQuery({
     queryKey: ['vendor-hotels', user?.id],
     queryFn: () => api.get('/vendor/hotels').then((res) => res.data as unknown[]),
     enabled: !!user,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const items = hotels?.length ? [...navItems.slice(0, 2), hotelsItem, ...navItems.slice(2)] : navItems;
 
   const handleLogout = async () => {
+    // The hotel editor cancels this event when it has unsaved changes and the vendor chooses to stay.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
     await logout();
   };
 

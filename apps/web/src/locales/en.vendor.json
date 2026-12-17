@@ -938,6 +938,7 @@
       "noArea": "No area",
       "address": "Address",
       "addressHint": "Street and building, as guests should read it.",
+      "addressSearch": "Search for the hotel's address",
       "pin": "Pin on the map",
       "pinAt": "The pin is at {{lat}}, {{lon}}. Search for a place or use the map to move it.",
       "photos": "Photos",
@@ -951,7 +952,7 @@
       "kidsAge": "Children stay free under age",
       "kidsAgeHint": "0 = no free children. Example: 6 means children aged 0 to 5 stay free.",
       "kidsNoPlace": "Free children do not take a place",
-      "kidsNoPlaceHint": "When on, a free child is not counted in the room's maximum guests.",
+      "kidsNoPlaceHint": "When on, a free child does not count toward the room's maximum number of children.",
       "extraBed": "Extra bed price per night",
       "extraBedHint": "Leave it empty if you do not offer extra beds.",
       "breakfast": "Breakfast price per room per night",
@@ -1047,7 +1048,8 @@
       "nonRefundable": "Non-refundable rate",
       "nonRefundableHint": "No money back after booking. Usually cheaper.",
       "pricePerNight": "Price per night",
-      "noRateOn": "No rate is on. Guests cannot book this room type."
+      "noRateOn": "No rate is on. Guests cannot book this room type.",
+      "offSale": "Not on sale"
     },
     "prices": {
       "title": "Prices and closed dates",
@@ -1060,6 +1062,7 @@
       "usual": "Usual price: {{price}} {{currency}}",
       "usualNights": "Usual minimum: {{count}}",
       "emptyKeeps": "A box you leave empty is not changed.",
+      "emptyUsual": "An empty box means the usual price or minimum for this date.",
       "save": "Save for these dates",
       "reset": "Back to the usual price",
       "prevMonth": "Previous month",
@@ -1092,13 +1095,15 @@
       "titleChars": "Use letters and numbers. These signs are fine: - ' ( ) , . + & :",
       "number": "Enter a whole number from {{min}} to {{max}}.",
       "price": "Enter a price above 0 with at most 2 decimals.",
-      "percent": "Enter a percentage from 0 to 100.",
+      "percent": "Enter a percentage from 0 to 100 with at most 2 decimals.",
       "baseAdults": "This cannot be more than max adults.",
       "occupancy": "Max adults cannot be more than the adults the price covers plus the extra beds.",
       "dateOrder": "The last night cannot be before the first night.",
       "blockTooLong": "Close at most {{max}} nights at a time.",
       "nothingToSet": "Fill in at least one box.",
-      "tooManyDates": "You can change up to {{max}} dates at a time."
+      "tooManyDates": "You can change up to {{max}} dates at a time.",
+      "datePast": "Choose today or a later date.",
+      "photosUploading": "Wait until the photos have finished uploading."
     },
     "errors": {
       "generic": "Something went wrong. Please try again.",
@@ -1119,7 +1124,13 @@
       "ROOM_NEEDS_RATE": "Switch on a rate with a price before this room type goes on sale.",
       "ROOM_NOT_APPROVED": "AL Jadwal has to approve this room type first.",
       "CATEGORY_RESERVED": "This category is only for hotels.",
-      "CATEGORY_LOCKED": "This category is used for hotels. Only its commission can be changed."
+      "CATEGORY_LOCKED": "This category is used for hotels. Only its commission can be changed.",
+      "DATE_IN_PAST": "Dates must be today or later.",
+      "DATE_TOO_FAR": "These dates are too far ahead.",
+      "INVALID_DATE": "One of the dates is not valid.",
+      "RANGE_INVALID": "The last night cannot be before the first night.",
+      "RANGE_TOO_LONG": "This period is too long. Close fewer nights at a time.",
+      "REASON_REQUIRED": "Write the reason."
     }
   }
 }
