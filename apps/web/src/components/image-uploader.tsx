@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { ImagePlus, X, Upload, AlertCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/lib/api';
@@ -14,6 +14,12 @@ interface ImageUploaderProps {
   value: string[];
   onChange: (urls: string[]) => void;
   error?: string;
+  /**
+   * Optional. Called after every change of the tiles with the finished photos
+   * in the order shown, and how many are still uploading. A form that does not
+   * pass it is not affected in any way.
+   */
+  onTiles?: (tiles: { urls: string[]; uploading: number }) => void;
 }
 
 interface FileEntry {
@@ -24,12 +30,23 @@ interface FileEntry {
   errorMsg?: string;
 }
 
-export default function ImageUploader({ value, onChange, error }: ImageUploaderProps) {
+export default function ImageUploader({ value, onChange, error, onTiles }: ImageUploaderProps) {
   const [entries, setEntries] = useState<FileEntry[]>(() =>
     value.map(url => ({ id: url, previewUrl: url, finalUrl: url, status: 'done' }))
   );
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const onTilesRef = useRef(onTiles);
+  useEffect(() => {
+    onTilesRef.current = onTiles;
+  }, [onTiles]);
+  useEffect(() => {
+    onTilesRef.current?.({
+      urls: entries.filter(e => e.status === 'done' && e.finalUrl).map(e => e.finalUrl!),
+      uploading: entries.filter(e => e.status === 'uploading').length,
+    });
+  }, [entries]);
 
   const uploadFile = useCallback(async (file: File) => {
     // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_insecure_random_generator

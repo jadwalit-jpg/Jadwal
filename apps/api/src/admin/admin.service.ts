@@ -41,9 +41,8 @@ import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage, addMonthsClamped } from '../bookings/bookings.service';
 import { assignMissingUnits } from '../bookings/assign-missing-units';
 import { envNumber } from '../common/env';
-import { BusinessBadRequestException } from '../common/exceptions/business-exception';
 import { HOTELS_CATEGORY_ID } from '../hotels/hotel-constants';
-import { assertNotHotelsCategory } from '../vendor/vendor.service';
+import { assertNotHotelsCategory, hotelsCategoryLocked } from '../hotels/hotel-category';
 
 export type FeaturedHiddenReason = 'INACTIVE' | 'VENDOR_NOT_ACTIVE' | 'VENDOR_DELETED';
 
@@ -65,17 +64,6 @@ export function isSerializationFailure(err: unknown): boolean {
   if (!e || typeof e !== 'object') return false;
   const kind = e.cause && typeof e.cause === 'object' ? e.cause.kind : undefined;
   return e.name === 'DriverAdapterError' && (kind === 'TransactionWriteConflict' || /TransactionWriteConflict/.test(String(e.message ?? '')));
-}
-
-/**
- * The Hotels category row is kept as it is: every hotel points at it. Only
- * its commission may be changed.
- */
-function hotelsCategoryLocked() {
-  return new BusinessBadRequestException(
-    'HOTEL.CATEGORY_LOCKED',
-    'The Hotels category cannot be changed here. Only its commission can be edited.',
-  );
 }
 
 @Injectable()

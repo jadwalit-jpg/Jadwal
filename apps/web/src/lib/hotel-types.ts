@@ -91,6 +91,10 @@ export interface HotelDetail {
   descriptionAr: string;
   cityId: string;
   city: HotelPlace;
+  /** Country of the hotel's city. The city can only be changed inside it. */
+  countryId: string;
+  /** Currency code of that country, for example "QAR". All the hotel's prices are in it. */
+  currency: string;
   locationAddress: string;
   locationLat: number;
   locationLng: number;
@@ -123,6 +127,8 @@ export interface HotelSummary {
   pendingRoomTypes: number;
   /** Lowest nightly price on sale; "0.00" when nothing is on sale yet. */
   fromPrice: string;
+  /** Currency code of the hotel's country, for example "QAR". */
+  currency: string;
   createdAt: string;
   /** Admin list only. */
   vendor?: HotelVendorRef;

@@ -23,21 +23,7 @@ import { createActivityBlockCore } from './activity-blocks.logic';
 import { createSpecialPriceCore, bulkCreateSpecialPricesCore } from './activity-special-prices.logic';
 import { BulkSpecialPriceDto } from './dto/bulk-special-price.dto';
 import { envNumber } from '../common/env';
-import { BusinessBadRequestException } from '../common/exceptions/business-exception';
-import { HOTELS_CATEGORY_ID } from '../hotels/hotel-constants';
-
-/**
- * The Hotels category is kept for hotel rows: an activity may not use it as
- * its category or sub-category. Shared with the admin edit of an activity.
- */
-export function assertNotHotelsCategory(...categoryIds: Array<string | null | undefined>) {
-  if (categoryIds.includes(HOTELS_CATEGORY_ID)) {
-    throw new BusinessBadRequestException(
-      'HOTEL.CATEGORY_RESERVED',
-      'This category is for hotels only. Choose another category.',
-    );
-  }
-}
+import { assertNotHotelsCategory } from '../hotels/hotel-category';
 
 @Injectable()
 export class VendorService {

@@ -19,7 +19,7 @@ import { adminHotelApi, catalogCities, catalogCountries, vendorHotelApi } from '
 import HotelDetails from './hotel-details';
 import { hotelErrorText, type EditorMode } from './hotel-form';
 import HotelRooms from './hotel-rooms';
-import { Btn, HotelProvider, StatusBadge, byLang, cardCls, type HotelCtx, type TT } from './hotel-ui';
+import { Btn, HotelProvider, StatusBadge, byLang, cardCls, type DirtyPart, type HotelCtx, type TT } from './hotel-ui';
 
 // The calendar is only needed once its tab is opened.
 const HotelPrices = dynamic(() => import('./hotel-prices'), {
@@ -128,8 +128,8 @@ export default function HotelEditor({ hotelId, mode, backHref }: { hotelId: stri
   const cities = useMemo(() => (allCities ?? []).filter((c) => !!countryId && c.countryId === countryId), [allCities, countryId]);
   const currency = countries?.find((c) => c.id === countryId)?.currencyCode ?? 'QAR';
 
-  const dirtyParts = useRef({ details: false, room: false });
-  const isDirty = useCallback(() => dirtyParts.current.details || dirtyParts.current.room, []);
+  const dirtyParts = useRef<Record<DirtyPart, boolean>>({ details: false, room: false, prices: false, admin: false });
+  const isDirty = useCallback(() => Object.values(dirtyParts.current).some(Boolean), []);
   const setDirty = useCallback<HotelCtx['setDirty']>((part, dirty) => {
     dirtyParts.current[part] = dirty;
   }, []);

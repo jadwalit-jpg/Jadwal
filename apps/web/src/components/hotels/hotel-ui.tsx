@@ -17,6 +17,9 @@ import { cleanNumber, type EditorMode, type FieldError } from './hotel-form';
 /** Translator for keys under vendor.hotels. */
 export type TT = (key: string, options?: Record<string, unknown>) => string;
 
+/** The parts of the editor that can hold unsaved changes. */
+export type DirtyPart = 'details' | 'room' | 'prices' | 'admin';
+
 export interface HotelCtx {
   mode: EditorMode;
   /** Always 'en' on the admin side. */
@@ -34,7 +37,7 @@ export interface HotelCtx {
   /** Put a hotel the server just returned on screen without another request. */
   setHotel: (hotel: HotelDetail) => void;
   /** Tell the editor that a part has unsaved changes. */
-  setDirty: (part: 'details' | 'room', dirty: boolean) => void;
+  setDirty: (part: DirtyPart, dirty: boolean) => void;
 }
 
 const Ctx = createContext<HotelCtx | null>(null);
@@ -49,8 +52,16 @@ export function useHotel(): HotelCtx {
 /** The Arabic text when the screen is in Arabic and one was written, else the English one. */
 export const byLang = (lang: string, en: string, ar?: string | null) => (lang === 'ar' && ar?.trim() ? ar : en);
 
-/** "QAR 450" / "450 QAR" is left to the translation; this only trims ".00". */
-export const money = (value: string | number) => String(Number(value));
+/**
+ * A price for reading: "12,500" or "540.50". Whole amounts have no decimals,
+ * all others have two. Where the currency goes is left to the translation.
+ * Never used for what is typed into a box or sent to the server.
+ */
+export function money(value: string | number): string {
+  const n = Number(value);
+  const digits = Number.isInteger(n) ? 0 : 2;
+  return n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 
 /** After a failed check: bring the first field with an error into view (it may be far up on a phone). */
 export function showFirstError() {
@@ -316,6 +327,7 @@ export function Confirm({
   yes,
   danger,
   reason,
+  reasonMax = 500,
   busy,
   onYes,
   onClose,
@@ -325,6 +337,8 @@ export function Confirm({
   yes: string;
   danger?: boolean;
   reason?: boolean;
+  /** Longest reason that can be typed. A hotel's refusal allows 300, a room type's 500. */
+  reasonMax?: number;
   busy?: boolean;
   onYes: (reason: string) => void;
   onClose: () => void;
@@ -340,7 +354,7 @@ export function Confirm({
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            maxLength={500}
+            maxLength={reasonMax}
             rows={3}
             autoFocus
             placeholder={tt('reasonPlaceholder')}
