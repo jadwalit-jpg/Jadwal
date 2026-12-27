@@ -13,6 +13,8 @@ export interface CalendarDay {
   dayOfWeek: string;  // MON, TUE, ...
   price: number;
   isSpecialPrice?: boolean;  // true when a per-date special-price override applies
+  /** Kids prices: per guest type special price on this date (guest type id → price). */
+  guestTypePrices?: Record<string, number>;
   isActiveDay: boolean;
   isPast: boolean;
   capacity: number | null;

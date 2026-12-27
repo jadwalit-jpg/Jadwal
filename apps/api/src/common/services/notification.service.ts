@@ -35,6 +35,26 @@ export class NotificationService {
     return trimmed;
   }
 
+  /**
+   * What a browser push opens: the safe link without a link token (the `t`
+   * parameter). A push also reaches browsers the user has signed out of, so a
+   * token stays in the signed-in notification list and never goes into a push.
+   */
+  private pushUrl(link?: string): string | undefined {
+    const safe = this.safeLink(link);
+    if (!safe) return undefined;
+    let url: URL;
+    try {
+      url = new URL(safe, 'http://push.invalid');
+    } catch {
+      // Not a path a browser can open: the push goes out without a link.
+      return undefined;
+    }
+    if (!url.searchParams.has('t')) return safe;
+    url.searchParams.delete('t');
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+
   /** Send a notification to a single user */
   async send(params: {
     userId: string;
@@ -59,7 +79,7 @@ export class NotificationService {
     this.webPush.sendToUser(params.userId, {
       title: params.title.slice(0, 100),
       body: params.message.slice(0, 200),
-      url: this.safeLink(params.link) ?? undefined,
+      url: this.pushUrl(params.link),
     }).catch(() => { /* silent — push is best-effort */ });
   }
 
@@ -87,11 +107,12 @@ export class NotificationService {
     });
 
     // Also send browser push to each user (fire-and-forget)
+    const pushUrl = this.pushUrl(params.link);
     for (const userId of params.userIds) {
       this.webPush.sendToUser(userId, {
         title: params.title.slice(0, 100),
         body: params.message.slice(0, 200),
-        url: safeLink ?? undefined,
+        url: pushUrl,
       }).catch(() => { /* silent */ });
     }
   }

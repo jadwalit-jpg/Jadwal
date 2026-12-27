@@ -1,12 +1,10 @@
 import {
   Controller, Post, Get, Param, Body, ParseUUIDPipe,
-  UseGuards, ForbiddenException, BadRequestException, NotFoundException,
+  UseGuards, ForbiddenException, NotFoundException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Prisma } from '@prisma/client';
 import { RATE_LIMIT_INTERACTION, RATE_LIMIT_VENDOR, RATE_LIMIT_AUTH } from '../common/throttle-config';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationService } from '../common/services/notification.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequestUser } from '../auth/interfaces/request-user.interface';
@@ -14,6 +12,7 @@ import { CreateReviewDto } from './dto/create-review.dto';
 import { ToggleLikeDto } from './dto/toggle-like.dto';
 import { DismissReviewPromptDto } from './dto/dismiss-review-prompt.dto';
 import { BOOKING_REF_PATTERN, ReviewRequestService } from './review-request.service';
+import { ReviewsService } from './reviews.service';
 
 /**
  * Customer interactions — authenticated endpoints for likes, reviews.
@@ -24,8 +23,8 @@ import { BOOKING_REF_PATTERN, ReviewRequestService } from './review-request.serv
 export class CustomerInteractionController {
   constructor(
     private prisma: PrismaService,
-    private notificationService: NotificationService,
     private reviewRequests: ReviewRequestService,
+    private reviews: ReviewsService,
   ) {}
 
   // ─── Likes ─────────────────────────────────────────────────
@@ -108,7 +107,10 @@ export class CustomerInteractionController {
 
   // ─── Reviews ───────────────────────────────────────────────
 
-  /** Submit a review — customer must have a completed booking for this activity */
+  /**
+   * Submit a review (stars, optional comment) — the customer must have a
+   * confirmed or completed booking for this activity. Rate limited.
+   */
   @Post('reviews')
   @Throttle(RATE_LIMIT_AUTH)
   async createReview(
@@ -116,75 +118,15 @@ export class CustomerInteractionController {
     @Body() dto: CreateReviewDto,
   ) {
     if (user.role !== 'CUSTOMER') throw new ForbiddenException('Only customers can write reviews');
+    return this.reviews.create(user.id, { activityId: dto.activityId, rating: dto.rating, comment: dto.comment });
+  }
 
-    // §B9 — exclude soft-deleted activities (a deleted activity can't
-    // accept new reviews even if the customer's old completed booking
-    // would otherwise authorise it).
-    const activity = await this.prisma.client.activity.findFirst({
-      where: { id: dto.activityId, deletedAt: null },
-      select: { id: true, status: true },
-    });
-    if (!activity || activity.status !== 'ACTIVE') throw new NotFoundException('Activity not found');
-
-    // Check the customer has a completed booking for this activity
-    const hasBooking = await this.prisma.client.booking.findFirst({
-      where: {
-        customerId: user.id,
-        activityId: dto.activityId,
-        status: { in: ['CONFIRMED', 'COMPLETED'] },
-      },
-      select: { id: true },
-    });
-    if (!hasBooking) throw new BadRequestException('You can only review activities you have booked');
-
-    // Check they haven't already reviewed this activity. This is the fast
-    // path / friendly message; the @@unique([activityId, customerId]) DB
-    // constraint is the real backstop — two near-simultaneous submits both
-    // pass this read, so the constraint (caught below) is what actually
-    // prevents the duplicate row.
-    const existingReview = await this.prisma.client.review.findFirst({
-      where: { customerId: user.id, activityId: dto.activityId },
-      select: { id: true },
-    });
-    if (existingReview) throw new BadRequestException('You have already reviewed this activity');
-
-    let review;
-    try {
-      review = await this.prisma.client.review.create({
-        data: {
-          activityId: dto.activityId,
-          customerId: user.id,
-          rating: dto.rating,
-          // Rating-only: no customer free text is collected or stored.
-        },
-        include: {
-          customer: { select: { fullName: true } },
-          activity: { select: { titleEn: true, vendor: { select: { userId: true } } } },
-        },
-      });
-    } catch (err) {
-      // P2002 = unique-constraint violation → a concurrent request won the
-      // race and created the review first. Same response as the pre-check.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new BadRequestException('You have already reviewed this activity');
-      }
-      throw err;
-    }
-
-    // Close every open review ask for this customer and activity.
-    await this.reviewRequests.markReviewed(user.id, dto.activityId);
-
-    // Notify vendor: new review received
-    if (review.activity?.vendor) {
-      this.notificationService.send({
-        userId: review.activity.vendor.userId,
-        type: 'REVIEW_RECEIVED',
-        title: 'New Review',
-        message: `${dto.rating}-star review on "${review.activity.titleEn}"`,
-      });
-    }
-
-    return review;
+  /** My Bookings: which finished bookings can still be rated, and the stars already given. */
+  @Get('review-status')
+  @Throttle(RATE_LIMIT_INTERACTION)
+  async reviewStatus(@CurrentUser() user: RequestUser) {
+    if (user.role !== 'CUSTOMER') return { items: [] };
+    return this.reviews.statusForCustomer(user.id);
   }
 
   // ─── Review asks (pop-up + /review/<ref> page) ───────────────────

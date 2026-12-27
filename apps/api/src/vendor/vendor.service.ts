@@ -14,6 +14,8 @@ import { SessionDenylistService } from '../redis/session-denylist.service';
 import { assertHourlyTimesConsistent } from '../common/validators/hourly-activity';
 import { assertUnitConfigConsistent } from '../common/validators/unit-config';
 import { assertMinGuestsConsistent } from '../common/validators/min-guests';
+import { guestTypeFields } from '../bookings/guest-types';
+import { publicComment } from '../catalog/review-comment';
 import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage } from '../bookings/bookings.service';
 import { assignMissingUnits } from '../bookings/assign-missing-units';
@@ -289,7 +291,7 @@ export class VendorService {
     // Strip DTO-only fields before spreading into Prisma create. `blocks` and
     // `specialPrices` are nested sub-resources (not Activity columns) — pull them
     // out here so they don't leak into activity.create, then create them below.
-    const { capacity: _cap, extraServices, blocks, specialPrices, ...restData } = activityData;
+    const { capacity: _cap, extraServices, blocks, specialPrices, guestTypes: _gt, adultLabel: _al, adultLabelAr: _alAr, ...restData } = activityData;
 
     // Create the activity AND its initial locks + special prices atomically, so
     // "set them while creating" behaves exactly like every other field — all or
@@ -302,6 +304,7 @@ export class VendorService {
         data: {
           ...restData,
           extraServices: extraServices ? JSON.parse(JSON.stringify(extraServices)) : undefined,
+          ...(guestTypeFields(dto) as Record<string, unknown>),
           vendorId: vendor.id,
           countryId: vendor.countryId,
           status: 'PENDING',
@@ -422,7 +425,7 @@ export class VendorService {
     });
 
     // Strip DTO-only fields before spreading into Prisma update
-    const { capacity: _c, categoryId, cityId, extraServices, ...restUpdateData } = activityData;
+    const { capacity: _c, categoryId, cityId, extraServices, guestTypes: _gt, adultLabel: _al, adultLabelAr: _alAr, ...restUpdateData } = activityData;
 
     // The unit option may be switching ON (or its count growing) in this very
     // update. A booking taken while units were off carries unitNumber = null,
@@ -437,6 +440,7 @@ export class VendorService {
         data: {
           ...restUpdateData,
           ...(extraServices !== undefined ? { extraServices: JSON.parse(JSON.stringify(extraServices)) } : {}),
+          ...(guestTypeFields(dto) as Record<string, unknown>),
           ...(categoryId ? { category: { connect: { id: categoryId } } } : {}),
           ...(cityId ? { city: { connect: { id: cityId } } } : {}),
           ...(hasUnits !== undefined ? { hasUnits } : {}),
@@ -895,7 +899,27 @@ export class VendorService {
       db.review.count({ where: { activity: { vendorId: vendor.id } } }),
     ]);
 
-    return { data: reviews, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const data = reviews.map((review) => VendorService.vendorReviewRow(review));
+
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
+  /**
+   * A review as the vendor may see it: the comment only once an admin approved
+   * it, like the public. The moderation fields (state, who decided)
+   * stay with admin.
+   */
+  private static vendorReviewRow<
+    T extends {
+      text: string | null;
+      commentStatus: string | null;
+      commentModeratedAt: Date | null;
+      commentModeratedById: string | null;
+    },
+  >(review: T) {
+    const { commentStatus, commentModeratedAt: _at, commentModeratedById: _by, ...row } = review;
+    void _at; void _by;
+    return { ...row, text: publicComment({ text: review.text, commentStatus }) };
   }
 
   async replyToReview(userId: string, reviewId: string, reply: string) {
@@ -910,7 +934,8 @@ export class VendorService {
     });
     if (!review) throw new NotFoundException('Review not found');
 
-    return db.review.update({ where: { id: reviewId }, data: { vendorReply: reply } });
+    const updated = await db.review.update({ where: { id: reviewId }, data: { vendorReply: reply } });
+    return VendorService.vendorReviewRow(updated);
   }
 
   // ─── Earnings ─────────────────────────────────────────────
@@ -1203,7 +1228,7 @@ export class VendorService {
     return db.activitySpecialPrice.findMany({
       where: { activityId, deletedAt: null, date: { gte: todayUtc } },
       orderBy: { date: 'asc' },
-      select: { id: true, date: true, price: true, createdAt: true },
+      select: { id: true, date: true, price: true, guestTypePrices: true, createdAt: true },
     });
   }
 
@@ -1212,7 +1237,7 @@ export class VendorService {
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
       where: { id: activityId, vendorId: vendor.id },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
 
@@ -1226,7 +1251,7 @@ export class VendorService {
     const db = this.prisma.client;
     const activity = await db.activity.findFirst({
       where: { id: activityId, vendorId: vendor.id },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
 

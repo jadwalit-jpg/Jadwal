@@ -27,7 +27,8 @@ import {
   unassignedOverlapping,
   weekdayOf,
 } from '../bookings/bookings.service';
-import { dailyBaseCents, hourlyBaseCents } from '../bookings/pricing';
+import { dailyBaseCents, hourlyBaseCents, dailyGuestTypesBaseCents, hourlyGuestTypesBaseCents, guestRatesFor } from '../bookings/pricing';
+import { ADULTS_KEY, activeGuestTypes, readGuestLines } from '../bookings/guest-types';
 import type { RescheduleBookingDto, ReschedulePreviewQueryDto } from './dto/reschedule-booking.dto';
 import {
   bookingWindowTexts,
@@ -447,13 +448,23 @@ export class BookingRescheduleService {
   private async priceCentsFor(db: Client, booking: LoadedBooking, target: Target): Promise<number> {
     const activity = booking.activity;
     const baseCents = Math.round(Number(activity.pricePerPerson) * 100);
+    const guests = this.guestCountsOf(booking);
     if (activity.bookingType === 'DAILY') {
       const checkIn = Date.parse(`${target.checkInDate}T00:00:00Z`);
       const nightDates = Array.from({ length: target.nights ?? 1 }, (_, i) => new Date(checkIn + i * DAY_MS));
       const specials = await db.activitySpecialPrice.findMany({
         where: { activityId: activity.id, deletedAt: null, date: { in: nightDates } },
-        select: { date: true, price: true },
+        select: { date: true, price: true, guestTypePrices: true },
       });
+      if (guests) {
+        // Kids prices: each new night with that night's adult and guest type prices.
+        const byDay = new Map(specials.map((sp) => [sp.date.toISOString().slice(0, 10), sp]));
+        return dailyGuestTypesBaseCents(
+          nightDates.map((d) => guestRatesFor(baseCents, guests.types, byDay.get(d.toISOString().slice(0, 10)))),
+          guests.adults,
+          guests.typeCounts,
+        );
+      }
       const byDate = new Map<string, number>();
       for (const s of specials) byDate.set(s.date.toISOString().slice(0, 10), Math.round(Number(s.price) * 100));
       return dailyBaseCents(
@@ -465,11 +476,36 @@ export class BookingRescheduleService {
     }
     const special = await db.activitySpecialPrice.findFirst({
       where: { activityId: activity.id, deletedAt: null, date: new Date(`${target.checkInDate}T00:00:00.000Z`) },
-      select: { price: true },
+      select: { price: true, guestTypePrices: true },
     });
     const effectiveCents = special ? Math.round(Number(special.price) * 100) : baseCents;
     const durationHours = activity.durationValue && activity.durationValue > 0 ? activity.durationValue : (target.hours ?? 1);
+    if (guests) {
+      return hourlyGuestTypesBaseCents(
+        guestRatesFor(baseCents, guests.types, special), target.hours ?? durationHours, durationHours, guests.adults, guests.typeCounts,
+      );
+    }
     return hourlyBaseCents(effectiveCents, target.hours ?? durationHours, durationHours, activity.pricingModel, booking.guests, activity.minGuests);
+  }
+
+  /**
+   * Adults and guest type counts of a booking made with kids prices (its
+   * stored lines), or null for every other booking, which keeps pricing by
+   * `guests` as before. A line whose guest type has since been removed from
+   * the listing is priced at the adult price: never below what it may cost.
+   */
+  private guestCountsOf(booking: LoadedBooking) {
+    const lines = readGuestLines(booking.guestBreakdown);
+    const types = activeGuestTypes(booking.activity);
+    if (!lines || types.length === 0) return null;
+    const known = new Set(types.map((t) => t.id));
+    let adults = 0;
+    const typeCounts: Record<string, number> = {};
+    for (const line of lines) {
+      if (line.key === ADULTS_KEY || !known.has(line.key)) adults += line.count;
+      else if (line.count > 0) typeCounts[line.key] = (typeCounts[line.key] ?? 0) + line.count;
+    }
+    return { adults, typeCounts, types };
   }
 
   /**
@@ -710,6 +746,7 @@ export class BookingRescheduleService {
               customerName: booking.customer.fullName,
               customerPhone: booking.bookingPhone,
               guests: booking.guests,
+              ...(readGuestLines(booking.guestBreakdown) ? { guestBreakdown: booking.guestBreakdown } : {}),
             },
           },
         });

@@ -11,6 +11,7 @@ import { publishedGuides, tr } from '@/lib/seo-guides';
 import type { LandingLang } from '@/lib/seo-landings';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localePath, localeAlternates } from '@/lib/locale-path';
+import { DEFAULT_SOCIAL_IMAGE, defaultSocialImage } from '@/lib/social-image';
 
 export const revalidate = 3600;
 
@@ -36,9 +37,9 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       siteName: 'AL Jadwal',
       locale: lang === 'ar' ? 'ar_QA' : 'en_US',
-      images: [{ url: '/images/login-bg.webp', width: 1920, height: 1080, alt: title }],
+      images: [defaultSocialImage(lang)],
     },
-    twitter: { card: 'summary_large_image', title, description, images: ['/images/login-bg.webp'] },
+    twitter: { card: 'summary_large_image', title, description, images: [DEFAULT_SOCIAL_IMAGE.url] },
   };
 }
 

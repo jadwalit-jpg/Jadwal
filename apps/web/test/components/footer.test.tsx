@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+let mockLang = 'en';
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: any) => opts?.defaultValue ?? key,
-    i18n: { language: 'en' },
+    i18n: { language: mockLang },
   }),
 }));
 
@@ -15,11 +16,28 @@ jest.mock('@/lib/api', () => ({
 }));
 
 import Footer from '@/components/footer';
+import { LandingNavProvider, type LandingNavItem } from '@/context/landing-nav-context';
+import { landingNavItems } from '@/lib/landing-nav';
+import { __mock as navigation } from '../__mocks__/next-navigation';
 
-function wrap(children: React.ReactNode) {
+const LANDINGS: LandingNavItem[] = [
+  { slug: 'desert-safari-qatar', h1: { en: 'Desert Safari in Qatar', ar: 'سفاري الصحراء في قطر' } },
+  { slug: 'yacht-rental-qatar', h1: { en: 'Yacht Rental in Qatar', ar: 'تأجير يخت في قطر' } },
+];
+
+function wrap(children: React.ReactNode, landings: LandingNavItem[] = LANDINGS) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={qc}>
+      <LandingNavProvider items={landings}>{children}</LandingNavProvider>
+    </QueryClientProvider>
+  );
 }
+
+afterEach(() => {
+  mockLang = 'en';
+  navigation.pathname = '/';
+});
 
 describe('<Footer />', () => {
   it('renders without crashing (smoke)', () => {
@@ -44,5 +62,65 @@ describe('<Footer />', () => {
     // footer's main section is within a <footer> landmark
     const footer = screen.getByRole('contentinfo');
     expect(footer).toBeInTheDocument();
+  });
+
+  describe('Explore column', () => {
+    const explore = () => screen.getByRole('heading', { name: 'footer.explore' }).parentElement as HTMLElement;
+    const linksIn = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')]);
+
+    it('lists every launched landing page by its H1 after All Activities, then Featured and Trending anchors', () => {
+      render(wrap(<Footer />));
+      expect(linksIn(explore())).toEqual([
+        ['footer.allActivities', '/explore'],
+        ['Desert Safari in Qatar', '/desert-safari-qatar'],
+        ['Yacht Rental in Qatar', '/yacht-rental-qatar'],
+        ['footer.featured', '/#featured'],
+        ['footer.trending', '/#trending'],
+      ]);
+    });
+
+    it('Featured and Trending are real links, not buttons', () => {
+      render(wrap(<Footer />));
+      expect(screen.queryByRole('button', { name: 'footer.featured' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'footer.trending' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'footer.featured' })).toHaveAttribute('href', '/#featured');
+    });
+
+    it('Arabic: Arabic H1 labels and /ar links, anchors stay on the Arabic home page', () => {
+      mockLang = 'ar';
+      navigation.pathname = '/ar/explore';
+      render(wrap(<Footer />));
+      expect(linksIn(explore())).toEqual([
+        ['footer.allActivities', '/ar/explore'],
+        ['سفاري الصحراء في قطر', '/ar/desert-safari-qatar'],
+        ['تأجير يخت في قطر', '/ar/yacht-rental-qatar'],
+        ['footer.featured', '/ar#featured'],
+        ['footer.trending', '/ar#trending'],
+      ]);
+    });
+
+    // The real list the root layout hands to the footer (lib/landing-nav.ts).
+    describe('with the launched landing pages from the registry', () => {
+      it('links "Dhow Cruise in Doha" to /dhow-cruise-doha, right after "Boat Tours in Doha"', () => {
+        render(wrap(<Footer />, landingNavItems()));
+        const links = linksIn(explore());
+        const boat = links.findIndex(([, href]) => href === '/doha-boat-tour');
+        expect(links[boat]).toEqual(['Boat Tours in Doha', '/doha-boat-tour']);
+        expect(links[boat + 1]).toEqual(['Dhow Cruise in Doha', '/dhow-cruise-doha']);
+        expect(screen.getByRole('link', { name: 'Dhow Cruise in Doha' })).toHaveAttribute('href', '/dhow-cruise-doha');
+      });
+
+      it('Arabic: links "رحلات السنبوك في الدوحة" to /ar/dhow-cruise-doha, right after the boat tours link', () => {
+        mockLang = 'ar';
+        navigation.pathname = '/ar/dhow-cruise-doha';
+        render(wrap(<Footer />, landingNavItems()));
+        const links = linksIn(explore());
+        const boat = links.findIndex(([, href]) => href === '/ar/doha-boat-tour');
+        expect(links[boat]).toEqual(['جولات القوارب في الدوحة', '/ar/doha-boat-tour']);
+        expect(links[boat + 1]).toEqual(['رحلات السنبوك في الدوحة', '/ar/dhow-cruise-doha']);
+        expect(screen.getByRole('link', { name: 'رحلات السنبوك في الدوحة' })).toHaveAttribute('href', '/ar/dhow-cruise-doha');
+      });
+    });
   });
 });

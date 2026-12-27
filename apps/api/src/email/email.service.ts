@@ -147,6 +147,8 @@ export class EmailService {
       locationAddress?: string;
       mapsLink?: string;
       pointsToEarn?: number;
+      /** Guest lines (kids prices); the template shows them instead of the count. */
+      guestBreakdown?: unknown;
     },
     locale?: EmailLanguage,
   ) {

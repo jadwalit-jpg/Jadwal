@@ -1,10 +1,12 @@
 import { baseTemplate, escapeHtml, ctaButton, type RenderedEmail } from './base';
 import type { EmailLanguage } from '../../common/utils/locale';
+import { GOOGLE_REVIEW_URL } from '../../common/google-review';
 
 /**
- * Review ask: "How was <activity>? Rate your experience." Sent the morning
- * after the activity ends and, as a reminder, three days later. The button
- * opens the review form for that booking (/review/<ref>, Arabic under /ar).
+ * Review ask: "How was <activity>? Rate your experience." Sent about three
+ * hours after the activity ends and, as a reminder, three days later. The
+ * button opens the review form for that booking (/review/<ref>, Arabic under
+ * /ar); with the booking's signed token (?t=) it opens without sign-in.
  */
 export interface ReviewRequestData {
   customerName: string;
@@ -15,6 +17,8 @@ export interface ReviewRequestData {
   bookingRef: string;
   /** True for the second ask. */
   reminder?: boolean;
+  /** Signed token for this one booking: the link then needs no sign-in. */
+  reviewToken?: string;
 }
 
 const STRINGS: Record<
@@ -29,6 +33,9 @@ const STRINGS: Record<
     reminderBody: (activity: string) => string;
     button: string;
     helps: string;
+    /** One line for everyone, whatever they rate: Google forbids asking only happy customers. */
+    google: string;
+    googleLink: string;
     optOut: string;
     preview: (activity: string) => string;
     labels: { reference: string; activity: string; date: string };
@@ -44,6 +51,8 @@ const STRINGS: Record<
     reminderBody: (a) => `A few days ago we asked how ${a} went. If you have ten seconds, a star rating would mean a lot.`,
     button: 'Rate your experience',
     helps: 'It takes a few seconds: pick 1 to 5 stars and you are done.',
+    google: 'Enjoyed it? A Google review helps other families find us.',
+    googleLink: 'Review us on Google',
     optOut: 'Prefer not to be asked about this booking? Choose "Don’t ask again" on the rating page.',
     preview: (a) => `Rate ${a} in a few seconds.`,
     labels: { reference: 'Reference', activity: 'Activity', date: 'Date' },
@@ -58,6 +67,8 @@ const STRINGS: Record<
     reminderBody: (a) => `قبل أيام سألناك عن ${a}. إن كان لديك عشر ثوانٍ، فتقييمك بالنجوم يعني لنا الكثير.`,
     button: 'قيّم تجربتك',
     helps: 'يستغرق الأمر ثوانٍ قليلة: اختر من نجمة إلى خمس نجوم وانتهى.',
+    google: 'استمتعت بالتجربة؟ تقييمك على Google يساعد العائلات الأخرى في العثور علينا.',
+    googleLink: 'قيّمنا على Google',
     optOut: 'لا تريد أن نسألك عن هذا الحجز؟ اختر «لا تسألني مرة أخرى» في صفحة التقييم.',
     preview: (a) => `قيّم ${a} في ثوانٍ قليلة.`,
     labels: { reference: 'المرجع', activity: 'النشاط', date: 'التاريخ' },
@@ -78,7 +89,8 @@ export function reviewRequestTemplate(data: ReviewRequestData, locale: EmailLang
   const activity = escapeHtml(rawTitle);
   const date = formatEndDate(data.endDate, locale);
   const ref = escapeHtml(data.bookingRef);
-  const reviewUrl = `{{APP_URL}}${locale === 'AR' ? '/ar' : ''}/review/${encodeURIComponent(data.bookingRef)}`;
+  const tokenQuery = data.reviewToken ? `?t=${encodeURIComponent(data.reviewToken)}` : '';
+  const reviewUrl = `{{APP_URL}}${locale === 'AR' ? '/ar' : ''}/review/${encodeURIComponent(data.bookingRef)}${tokenQuery}`;
   const heading = data.reminder ? t.reminderHeading : t.heading;
   const body = data.reminder ? t.reminderBody(activity) : t.body(activity, escapeHtml(date));
 
@@ -125,6 +137,12 @@ export function reviewRequestTemplate(data: ReviewRequestData, locale: EmailLang
         </td>
       </tr>
       <tr>
+        <td style="font-family: Arial, sans-serif; font-size: 14px; color: #374151; text-align: center; padding-top: 16px; line-height: 21px;">
+          ${t.google}
+          <a href="${escapeHtml(GOOGLE_REVIEW_URL)}" target="_blank" rel="noopener noreferrer" style="color: #0284c7; font-weight: bold; text-decoration: underline;">${t.googleLink}</a>
+        </td>
+      </tr>
+      <tr>
         <td style="font-family: Arial, sans-serif; font-size: 12px; color: #9ca3af; text-align: center; padding-top: 12px;">
           ${t.optOut}
         </td>
@@ -143,6 +161,9 @@ export function reviewRequestTemplate(data: ReviewRequestData, locale: EmailLang
     `${t.button}: ${reviewUrl}`,
     '',
     t.helps,
+    '',
+    `${t.google} ${t.googleLink}: ${GOOGLE_REVIEW_URL}`,
+    '',
     t.optOut,
   ].join('\n');
 

@@ -14,6 +14,7 @@ import {
   type PriceDifferenceSettlement,
 } from '@/lib/booking-reschedule';
 import { bookingHasStarted } from './cancel-booking-modal';
+import { formatGuestLines } from '@/lib/guest-types';
 
 /**
  * Admin "Change date" dialog.
@@ -35,6 +36,8 @@ import { bookingHasStarted } from './cancel-booking-modal';
  */
 
 export type ReschedulableBooking = {
+  /** Kids prices: stored guest lines, null for bookings without guest types. */
+  guestBreakdown?: unknown;
   id: string;
   ref: string;
   status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
@@ -211,7 +214,7 @@ export function RescheduleBookingModal({
             <div className="flex justify-between gap-4">
               <dt className="text-gray-500 dark:text-slate-400">Length kept</dt>
               <dd className="font-medium text-gray-900 dark:text-white text-end">
-                {bookingLengthLabel(booking.startDatetime, booking.endDatetime, booking.activity.bookingType)} · {booking.guests} guest{booking.guests === 1 ? '' : 's'}
+                {bookingLengthLabel(booking.startDatetime, booking.endDatetime, booking.activity.bookingType)} · {formatGuestLines(booking.guestBreakdown, 'en') ?? `${booking.guests} guest${booking.guests === 1 ? '' : 's'}`}
               </dd>
             </div>
           </dl>

@@ -1,8 +1,10 @@
-import { IsUUID, IsInt, Min, Max } from 'class-validator';
+import { IsUUID, IsInt, Min, Max, IsOptional, IsString, MaxLength } from 'class-validator';
+import { REVIEW_COMMENT_MAX } from '../review-comment';
 
-// Reviews are RATING-ONLY by product decision — no customer free text. The
-// global ValidationPipe (forbidNonWhitelisted) rejects any `text` a client tries
-// to POST directly, so there is no customer-generated text to moderate.
+// A review is the stars plus an optional plain-text comment (500 characters at
+// most). The comment is stored as PENDING and shown publicly only after an
+// admin approves it. The global ValidationPipe (forbidNonWhitelisted) rejects
+// any other field, so a client cannot set `text` or the moderation state.
 export class CreateReviewDto {
   @IsUUID('4')
   activityId!: string;
@@ -11,4 +13,9 @@ export class CreateReviewDto {
   @Min(1)
   @Max(5)
   rating!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(REVIEW_COMMENT_MAX)
+  comment?: string;
 }

@@ -2,6 +2,10 @@ import { Injectable, ForbiddenException, NotFoundException, BadRequestException,
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationDto } from './dto/query-params.dto';
+import { AdminReviewsQueryDto } from './dto/review-moderation.dto';
+import {
+  COMMENT_APPROVED, COMMENT_HIDDEN, COMMENT_PENDING, effectiveCommentStatus, reviewCommentFlags,
+} from '../catalog/review-comment';
 import { ExportPaginationDto } from '../common/dto/pagination.dto';
 import { LoyaltyUserQueryDto } from './dto/loyalty-user-query.dto';
 import { Prisma, type TrendingEvent } from '@prisma/client';
@@ -31,6 +35,7 @@ import {
   externalRefundNote, refundedOnAsDate,
 } from '../common/refunds/external-refund';
 import { assertMinGuestsConsistent } from '../common/validators/min-guests';
+import { guestTypeFields } from '../bookings/guest-types';
 import { HOMEPAGE_FEATURED_LIMIT } from './dto/featured-order.dto';
 import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage, addMonthsClamped } from '../bookings/bookings.service';
@@ -1018,7 +1023,7 @@ export class AdminService {
     return db.activitySpecialPrice.findMany({
       where: { activityId, deletedAt: null, date: { gte: todayUtc } },
       orderBy: { date: 'asc' },
-      select: { id: true, date: true, price: true, createdAt: true },
+      select: { id: true, date: true, price: true, guestTypePrices: true, createdAt: true },
     });
   }
 
@@ -1026,7 +1031,7 @@ export class AdminService {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
       where: { id: activityId },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
     const result = await createSpecialPriceCore(db, activity, dto);
@@ -1038,7 +1043,7 @@ export class AdminService {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
       where: { id: activityId },
-      select: { id: true, vendorId: true },
+      select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
     const result = await db.$transaction(
@@ -1522,7 +1527,7 @@ export class AdminService {
       db.booking.findMany({
         where,
         select: {
-          id: true, ref: true, guests: true, bookingPhone: true, totalPrice: true, serviceFee: true,
+          id: true, ref: true, guests: true, guestBreakdown: true, bookingPhone: true, totalPrice: true, serviceFee: true,
           commissionPct: true, commissionAmount: true, couponCode: true, couponDiscount: true,
           // Loyalty redemption — surfaces Wanasa points used. Without these,
           // a points-funded booking renders as QAR 0 with no indication of the
@@ -2545,34 +2550,93 @@ export class AdminService {
   }
 
   // ─── Reviews Moderation ─────────────────────────────────────
-  async getReviews(query: PaginationDto) {
+  /** Comments waiting for a decision (a comment saved before moderation existed waits too). */
+  private static readonly PENDING_COMMENT: Prisma.ReviewWhereInput = {
+    AND: [
+      { text: { not: null } },
+      { NOT: { text: '' } },
+      { OR: [{ commentStatus: null }, { commentStatus: COMMENT_PENDING }] },
+    ],
+  };
+
+  private static readonly REVIEW_ROW_INCLUDE = {
+    customer: { select: { fullName: true, email: true } },
+    activity: { select: { titleEn: true } },
+  } satisfies Prisma.ReviewInclude;
+
+  /** A review as the admin table shows it: the comment's state and what it was flagged for. */
+  private static adminReviewRow<T extends { text: string | null; commentStatus: string | null }>(review: T) {
+    // Blank text saved before moderation existed still counts as a comment
+    // here (it is in the pending queue), so the admin can clear it with Hide.
+    const blankLegacy = !!review.text && review.text.trim().length === 0;
+    const commentStatus = blankLegacy
+      ? (review.commentStatus === COMMENT_APPROVED || review.commentStatus === COMMENT_HIDDEN ? review.commentStatus : COMMENT_PENDING)
+      : effectiveCommentStatus(review);
+    // The flags are worked out from the text each time, so a comment saved
+    // before moderation existed is flagged like a new one.
+    const commentFlags = review.text ? reviewCommentFlags(review.text) : [];
+    return { ...review, commentStatus, commentFlags };
+  }
+
+  async getReviews(query: AdminReviewsQueryDto) {
     const db = this.prisma.client;
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, comment } = query;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ReviewWhereInput = {};
+    const and: Prisma.ReviewWhereInput[] = [];
     if (search) {
-      where.OR = [
-        { text: { contains: search, mode: 'insensitive' } },
-        { customer: { fullName: { contains: search, mode: 'insensitive' } } },
-      ];
+      and.push({
+        OR: [
+          { text: { contains: search, mode: 'insensitive' } },
+          { customer: { fullName: { contains: search, mode: 'insensitive' } } },
+        ],
+      });
     }
+    // "Pending comments": only reviews whose comment waits for Approve or Hide.
+    if (comment === 'pending') and.push(AdminService.PENDING_COMMENT);
+    const where: Prisma.ReviewWhereInput = and.length > 0 ? { AND: and } : {};
 
-    const [reviews, total] = await Promise.all([
+    const [reviews, total, pendingComments] = await Promise.all([
       db.review.findMany({
         where,
-        include: {
-          customer: { select: { fullName: true, email: true } },
-          activity: { select: { titleEn: true } },
-        },
+        include: AdminService.REVIEW_ROW_INCLUDE,
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
       db.review.count({ where }),
+      db.review.count({ where: AdminService.PENDING_COMMENT }),
     ]);
 
-    return { data: reviews, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return {
+      data: reviews.map((r) => AdminService.adminReviewRow(r)),
+      total, page, limit, totalPages: Math.ceil(total / limit),
+      // Always the whole queue, whatever the search or filter, for the badge on the filter.
+      pendingComments,
+    };
+  }
+
+  /**
+   * Approve or hide a review's comment. Only an approved comment is shown on
+   * the listing; a hidden one never is. The stars count either way, and the
+   * customer cannot edit the comment afterwards. An admin can change the
+   * decision later (hide an approved comment, approve a hidden one).
+   */
+  async moderateReviewComment(id: string, action: 'approve' | 'hide', adminId: string) {
+    const db = this.prisma.client;
+    const review = await db.review.findUnique({ where: { id }, select: { id: true, text: true } });
+    if (!review) throw new NotFoundException('Review not found');
+    if (!review.text) throw new BadRequestException('This review has no comment');
+    const updated = await db.review.update({
+      where: { id },
+      data: {
+        commentStatus: action === 'approve' ? COMMENT_APPROVED : COMMENT_HIDDEN,
+        commentModeratedAt: new Date(),
+        commentModeratedById: adminId,
+      },
+      include: AdminService.REVIEW_ROW_INCLUDE,
+    });
+    return AdminService.adminReviewRow(updated);
   }
 
   async deleteReview(id: string) {
@@ -2649,8 +2713,8 @@ export class AdminService {
       throw new BadRequestException('Capacity is required when units are not enabled');
     }
 
-    const { categoryId, subCategoryId, cityId, ...rest } = dto;
-    const data: any = { ...rest };
+    const { categoryId, subCategoryId, cityId, guestTypes: _gt, adultLabel: _al, adultLabelAr: _alAr, ...rest } = dto;
+    const data: any = { ...rest, ...guestTypeFields(dto) };
 
     // Derive capacity from the units, exactly as the vendor path does. Admin
     // previously spread the DTO straight through, so a PATCH setting unitCount

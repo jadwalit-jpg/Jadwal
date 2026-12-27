@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { DEFAULT_SOCIAL_IMAGE, defaultSocialImage } from '@/lib/social-image';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localeAlternates } from '@/lib/locale-path';
 import Image from 'next/image';
@@ -88,17 +89,8 @@ export async function generateMetadata(): Promise<Metadata> {
       // most-shared url on the site — so it was the worst place to have a
       // square. NOTE: Next REPLACES openGraph rather than deep-merging it, so
       // fixing the root layout alone did NOT reach this page; both had to
-      // change. A purpose-built 1200x630 brand asset is still the ideal.
-      images: [
-        {
-          url: '/images/login-bg.webp',
-          width: 1920,
-          height: 1080,
-          alt: ar
-            ? 'الجدول — احجز التجارب في قطر والخليج'
-            : 'AL Jadwal — book experiences across Qatar and the GCC',
-        },
-      ],
+      // change. A real 1200x630 activity photo (lib/social-image.ts).
+      images: [defaultSocialImage(ar ? 'ar' : 'en')],
     },
     twitter: {
       // summary_large_image to match the landscape image above.
@@ -107,7 +99,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: ar
         ? 'احجز الأنشطة والجولات والتجارب في قطر ودول الخليج من مزوّدين محليين موثوقين.'
         : 'Book activities, tours and experiences across Qatar and the GCC, from trusted local vendors.',
-      images: ['/images/login-bg.webp'],
+      images: [DEFAULT_SOCIAL_IMAGE.url],
     },
   };
 }

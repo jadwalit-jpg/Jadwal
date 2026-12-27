@@ -102,7 +102,9 @@ export default function VendorReviewsPage() {
 
                 {/* Review text */}
                 {review.text && (
-                  <p className="text-sm text-gray-700 dark:text-slate-300 mb-4 leading-relaxed">{review.text}</p>
+                  // Plain text, as the customer wrote it: line breaks kept, a long
+                  // word wraps, and an Arabic comment reads right to left.
+                  <p dir="auto" className="text-sm text-gray-700 dark:text-slate-300 mb-4 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">{review.text}</p>
                 )}
 
                 {/* Existing reply */}

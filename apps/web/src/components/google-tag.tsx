@@ -31,6 +31,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCookieConsent } from '@/context/cookie-consent';
 import { onIdle, type IdleDisposer } from '@/lib/defer-idle';
 import { GA4_MEASUREMENT_ID, GOOGLE_ADS_ID } from '@/lib/gtag';
+import { addressHasReviewToken } from '@/lib/review-link';
 
 function loadGtag(ids: string[]): IdleDisposer {
   if (window.gtag || ids.length === 0) return () => false;
@@ -105,6 +106,13 @@ export default function GoogleTag() {
   // fires the FIRST one as well as every client-side navigation after it.
   useEffect(() => {
     if (!allowed || !isTrackablePath(pathname) || !loaded.current) return;
+    // A review link's signed token must not go out in a page view. The review
+    // page removes it from the address at once, which changes searchParams and
+    // runs this again, so the page is still counted, once, without the token.
+    // Checked on the address AND on the router's copy of it: the page cleans
+    // the address first and the router follows a moment later, and a page
+    // view between the two would be counted again when the router catches up.
+    if (addressHasReviewToken(pathname, window.location.search) || addressHasReviewToken(pathname, searchParams?.toString())) return;
     window.gtag?.('event', 'page_view');
   }, [allowed, pathname, searchParams]);
 

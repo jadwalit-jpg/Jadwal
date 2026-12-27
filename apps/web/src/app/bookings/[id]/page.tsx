@@ -32,6 +32,7 @@ import { BankConfirmingBanner } from '@/components/bank-confirming-banner';
 import { isAwaitingBankConfirmation } from '@/lib/booking-gateway';
 import { useToast } from '@/components/toast';
 import { Badge, Button } from '@/components/ui';
+import { formatGuestLines } from '@/lib/guest-types';
 
 // ─── Countdown hook ───────────────────────────────────────────────────────────
 
@@ -765,10 +766,14 @@ export default function BookingDetailPage() {
                         className="w-3.5 h-3.5 text-jadwal-text-muted"
                         aria-hidden="true"
                       />
-                      {booking.guests}{' '}
-                      {booking.guests === 1
-                        ? t('activity.person')
-                        : t('activity.people')}
+                      {formatGuestLines(booking.guestBreakdown, i18n.language) ?? (
+                        <>
+                          {booking.guests}{' '}
+                          {booking.guests === 1
+                            ? t('activity.person')
+                            : t('activity.people')}
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="text-end">

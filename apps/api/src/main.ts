@@ -73,14 +73,11 @@ const REQUIRED_IN_PRODUCTION = [
   // feedback loop goes dark, which is a Resend-account-ban risk. Store as
   // SSM SecureString /jadwal/prod/RESEND_WEBHOOK_SECRET.
   'RESEND_WEBHOOK_SECRET',
-  // HMAC key for the per-(customer, activity) reviewer pseudonym in
-  // GET /catalog/activities/:slug (see CatalogController.reviewerPseudonym).
-  // The pseudonym still works without it (degrades to unkeyed SHA-256) but
-  // defense against database compromise is reduced — an attacker with leaked
-  // customerId + activityId pairs could rebuild every pseudonym without the
-  // secret. Once the SSM param + task-def wiring are in place this becomes
-  // a fail-fast guard so a future regression can't ship prod without it.
-  // Store as SSM SecureString /jadwal/prod/REVIEW_HASH_SECRET.
+  // Was the HMAC key for the "Reviewer #hash" pseudonym on the listing page.
+  // Reviews now show the customer's first name and last initial, so nothing
+  // reads it any more. It stays in this list so the deploy configuration is
+  // untouched by that change; this entry and the SSM parameter
+  // /jadwal/prod/REVIEW_HASH_SECRET can be removed together later.
   'REVIEW_HASH_SECRET',
 ];
 

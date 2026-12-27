@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { isValidDate, addMonthsClamped } from '../bookings/bookings.service';
+import { parseGuestTypes } from '../bookings/guest-types';
 import type { CreateSpecialPriceDto } from './dto/create-special-price.dto';
 import type { BulkSpecialPriceDto } from './dto/bulk-special-price.dto';
 
@@ -12,6 +13,8 @@ const MAX_PRICE = 1_000_000;
 export interface SpecialPriceActivity {
   id: string;
   vendorId: string;
+  /** The listing's guest types, to refuse prices for a guest type it does not have. */
+  guestTypes?: unknown;
 }
 
 /** Midnight-UTC Date for a YYYY-MM-DD string (the @db.Date column is date-only). */
@@ -33,7 +36,7 @@ export async function createSpecialPriceCore(
   db: any,
   activity: SpecialPriceActivity,
   dto: CreateSpecialPriceDto,
-): Promise<{ id: string; date: Date; price: unknown; createdAt: Date; created?: boolean; updated?: boolean }> {
+): Promise<{ id: string; date: Date; price: unknown; guestTypePrices?: unknown; createdAt: Date; created?: boolean; updated?: boolean }> {
   // Calendar-date sanity beyond the DTO regex (rejects 2026-02-30 etc.).
   if (!isValidDate(dto.date)) throw new BadRequestException('Invalid date');
 
@@ -52,6 +55,14 @@ export async function createSpecialPriceCore(
     throw new BadRequestException('Invalid price');
   }
 
+  // Per guest type prices (kids prices): only this listing's guest types.
+  if (dto.guestTypePrices && activity.guestTypes !== undefined) {
+    const known = new Set(parseGuestTypes(activity.guestTypes).map((t) => t.id));
+    for (const id of Object.keys(dto.guestTypePrices)) {
+      if (!known.has(id)) throw new BadRequestException('A special price names a guest type this listing does not have');
+    }
+  }
+
   const date = specialPriceDate(dto.date);
   const existing = await db.activitySpecialPrice.findFirst({
     where: { activityId: activity.id, date, deletedAt: null },
@@ -61,15 +72,20 @@ export async function createSpecialPriceCore(
   if (existing) {
     const updated = await db.activitySpecialPrice.update({
       where: { id: existing.id },
-      data: { price: dto.price },
-      select: { id: true, date: true, price: true, createdAt: true },
+      // Guest type prices are replaced only when the request sends them, so a
+      // client that sets the adult price alone leaves them as they were.
+      data: { price: dto.price, ...(dto.guestTypePrices !== undefined ? { guestTypePrices: dto.guestTypePrices ?? {} } : {}) },
+      select: { id: true, date: true, price: true, guestTypePrices: true, createdAt: true },
     });
     return { ...updated, updated: true };
   }
 
   const created = await db.activitySpecialPrice.create({
-    data: { activityId: activity.id, vendorId: activity.vendorId, date, price: dto.price },
-    select: { id: true, date: true, price: true, createdAt: true },
+    data: {
+      activityId: activity.id, vendorId: activity.vendorId, date, price: dto.price,
+      ...(dto.guestTypePrices ? { guestTypePrices: dto.guestTypePrices } : {}),
+    },
+    select: { id: true, date: true, price: true, guestTypePrices: true, createdAt: true },
   });
   return { ...created, created: true };
 }
@@ -126,7 +142,7 @@ export async function bulkCreateSpecialPricesCore(
 ): Promise<{ count: number; dates: string[] }> {
   const dates = expandSpecialPriceDates(dto);
   for (const date of dates) {
-    await createSpecialPriceCore(db, activity, { date, price: dto.price });
+    await createSpecialPriceCore(db, activity, { date, price: dto.price, ...(dto.guestTypePrices !== undefined ? { guestTypePrices: dto.guestTypePrices } : {}) });
   }
   return { count: dates.length, dates };
 }

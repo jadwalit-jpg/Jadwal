@@ -19,6 +19,7 @@ import { getLanding, landingCopy, type LandingLang } from '@/lib/seo-landings';
 import { guidePicks } from '@/lib/seo-guide-picks';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localePath, localeAlternates } from '@/lib/locale-path';
+import { defaultSocialImage, listingSocialImage, socialImageMetadata } from '@/lib/social-image';
 
 // Fully dynamic: reads the `jadwal_lang` cookie to render EN/AR server-side, so it
 // must render per request. We avoid generateStaticParams + dynamicParams=false
@@ -51,6 +52,16 @@ export async function generateMetadata({
   const lang = await readLang();
   const title = tr(guide.title, lang);
   const description = tr(guide.description, lang);
+  // Preview image: the cover of the first activity the post links to (its
+  // first pick card — same picks as the page body); none → the default photo.
+  const related = guide.relatedLandings
+    .map(getLanding)
+    .filter((l): l is NonNullable<typeof l> => !!l && l.launched);
+  const first = (await guidePicks(related))[0];
+  const image =
+    (first && listingSocialImage(first.coverImage, (lang === 'ar' ? first.titleAr : first.titleEn) || first.titleEn)) ||
+    defaultSocialImage(lang);
+  const images = socialImageMetadata(image);
   return {
     title,
     description,
@@ -65,9 +76,9 @@ export async function generateMetadata({
       locale: lang === 'ar' ? 'ar_QA' : 'en_US',
       publishedTime: guide.updated,
       modifiedTime: guide.updated,
-      images: [{ url: '/images/login-bg.webp', width: 1920, height: 1080, alt: title }],
+      images: images.openGraph,
     },
-    twitter: { card: 'summary_large_image', title, description, images: ['/images/login-bg.webp'] },
+    twitter: { card: 'summary_large_image', title, description, images: images.twitter },
   };
 }
 

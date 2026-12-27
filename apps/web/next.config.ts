@@ -100,12 +100,13 @@ const nextConfig: NextConfig = {
       ...legacyRedirects(),
       // ── Legacy Shopify URL equity recovery (301) ──
       // The old store lived on Shopify with /collections/* and /products/*
-      // (and /ar/* mirrors). ~900 backlinks still point there. The new
-      // Next.js app has NO such routes (verified — they'd 404), so we
-      // 301 them to the closest live page to preserve link equity.
-      { source: "/collections/:path*", destination: "/explore", permanent: true },
+      // (and /ar/* mirrors). /products/* still goes to the closest live page.
+      // /collections/* is answered 410 Gone by the middleware instead
+      // (src/lib/gone-paths.ts, SEO audit Dec 2026): a mass redirect of every
+      // old collection and its .atom feed to /explore reads as a soft 404.
+      // A collection worth keeping gets its own rule in legacy-redirects.ts,
+      // which runs first.
       { source: "/products/:path*", destination: "/explore", permanent: true },
-      { source: "/ar/collections/:path*", destination: "/ar/explore", permanent: true },
       { source: "/ar/products/:path*", destination: "/ar/explore", permanent: true },
       // NOTE: the old catch-all `"/ar/:path* → /"` (+ `"/ar → /"`) was REMOVED
       // here — `/ar` is now a VALID Arabic locale prefix (bilingual URLs, P1#4),

@@ -345,6 +345,15 @@ model Activity {
   /// the numbered ones, newest first. Cleared when the listing is unfeatured.
   featuredOrder     Int?
   extraServices     Json?
+  /// Guest types priced apart from adults on a PER_PERSON listing, e.g. Kids
+  /// (3-10) at 150 and Under 3 free: [{ id, name, nameAr?, price,
+  /// countsTowardCapacity, paysPerPersonExtras }] (see bookings/guest-types.ts).
+  /// Null / empty = every guest is an adult and pays the listing price, as before.
+  guestTypes        Json?
+  /// Label of the adults picker when the listing has guest types, e.g.
+  /// "Adults (11+)". Null = the site's default "Adults" / "بالغين".
+  adultLabel        String?
+  adultLabelAr      String?
   // For DAILY: activeDays = valid check-in days only
   // For HOURLY: activeDays = days the activity runs
   activeDays        String[]           @default([])
@@ -433,6 +442,9 @@ model ActivitySpecialPrice {
   vendor       Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   date         DateTime  @db.Date
   price        Decimal   @db.Decimal(10, 2)
+  /// Per guest type special price on this date: { [guestTypeId]: price }.
+  /// A guest type missing here pays its normal price. Null = none set.
+  guestTypePrices Json?
   createdAt    DateTime  @default(now())
   deletedAt    DateTime?
 
@@ -716,7 +728,13 @@ model Review {
   customerId    String
   customer      User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
   rating        Int
+  /// The customer's optional comment (plain text, up to 500 characters).
   text          String?
+  /// Comment moderation: null = no comment, else PENDING | APPROVED | HIDDEN.
+  /// Only an APPROVED comment is ever shown publicly; the stars always count.
+  commentStatus        String?
+  commentModeratedAt   DateTime?
+  commentModeratedById String?
   vendorReply   String?
   createdAt     DateTime @default(now())
 
@@ -724,20 +742,22 @@ model Review {
   @@index([activityId])
   @@index([customerId])
   @@index([rating])
+  @@index([commentStatus])
   @@map("reviews")
 }
 
 /// Review-ask ledger: one row per completed booking the customer is asked to
-/// review. The daily cron (09:00 Asia/Qatar) claims the row, then claims each
-/// ask with a conditional update before sending, so an ask goes out once even
-/// if the job runs twice. The pop-up and the review page read the same row.
+/// review. The cron (every 15 minutes, sending 09:00-22:00 Asia/Qatar) claims
+/// the row, then claims each ask with a conditional update before sending, so
+/// an ask goes out once even if the job runs twice. The pop-up and the review
+/// page read the same row.
 model ReviewRequest {
   id            String    @id @default(uuid())
   bookingId     String    @unique
   booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   customerId    String
   activityId    String
-  /// First ask: email + in-app notification, the morning after the activity ends.
+  /// First ask: email + in-app notification, about 3 hours after the activity ends.
   firstAskedAt  DateTime?
   /// Second ask: email only, three days after the first, if still no review.
   secondAskedAt DateTime?

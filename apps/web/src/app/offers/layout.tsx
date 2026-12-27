@@ -5,6 +5,7 @@
  * indexing this page doesn't expose any privileged action.
  */
 
+import { DEFAULT_SOCIAL_IMAGE, defaultSocialImage } from '@/lib/social-image';
 import type { Metadata } from 'next';
 import { readLangServer } from '@/lib/lang-cookie.server';
 import { localeAlternates } from '@/lib/locale-path';
@@ -31,13 +32,13 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       siteName: 'AL Jadwal',
       locale: lang === 'ar' ? 'ar_QA' : 'en_US',
-      images: [{ url: '/images/login-bg.webp', width: 1920, height: 1080, alt: title }],
+      images: [defaultSocialImage(lang === 'ar' ? 'ar' : 'en')],
     },
     twitter: {
       card: 'summary_large_image',
       title: ogTitle,
       description,
-      images: ['/images/login-bg.webp'],
+      images: [DEFAULT_SOCIAL_IMAGE.url],
     },
   };
 }

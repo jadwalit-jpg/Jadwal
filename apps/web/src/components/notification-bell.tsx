@@ -7,6 +7,7 @@ import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { isSafeRelativePath } from '@/lib/utils';
+import { inAppReviewLink } from '@/lib/review-link';
 
 interface Notification {
   id: string;
@@ -171,7 +172,8 @@ export default function NotificationBell({ align = 'end' }: { align?: 'start' | 
     // "http://...", backslash-escaped, or anything with a colon. This mirrors
     // the sanitizeCallbackUrl() check the middleware uses for login redirects.
     if (notif.link && isSafeRelativePath(notif.link)) {
-      router.push(notif.link);
+      // A review link's token goes to the tab's storage, not into the address.
+      router.push(inAppReviewLink(notif.link));
     }
     setOpen(false);
   }, [markReadMutation, router]);

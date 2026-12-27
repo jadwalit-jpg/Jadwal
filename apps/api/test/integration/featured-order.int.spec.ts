@@ -21,7 +21,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { getTestContext, seedReference } from './_setup';
 import { AdminService } from '../../src/admin/admin.service';
 import { CatalogController } from '../../src/catalog/catalog.controller';
@@ -45,7 +44,7 @@ function makeServices() {
     makeSessionDenylistMock() as any,
   );
   const refCache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) } as any;
-  const catalog = new CatalogController(prismaSvc, refCache, { get: (_k: string, fb?: string) => fb } as unknown as ConfigService);
+  const catalog = new CatalogController(prismaSvc, refCache);
   return { admin, catalog };
 }
 

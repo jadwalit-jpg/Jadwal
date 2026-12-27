@@ -24,6 +24,7 @@ import { JsonLd } from '@/components/json-ld';
 import { fetchActivitiesForLanding, type PublicActivityCard } from '@/lib/seo-fetch';
 import { whatsappHref } from '@/lib/whatsapp';
 import { getLanding, landingCopy, type LandingLang } from '@/lib/seo-landings';
+import { defaultSocialImage, listingSocialImage, socialImageMetadata } from '@/lib/social-image';
 
 // Fully dynamic: the page reads the `jadwal_lang` cookie to render EN/AR
 // server-side, so it MUST render per request. We deliberately do NOT use
@@ -34,7 +35,10 @@ import { getLanding, landingCopy, type LandingLang } from '@/lib/seo-landings';
 // keeps its own `next: { revalidate: 3600 }`, so the data is still cached hourly.
 export const dynamic = 'force-dynamic';
 
-const GRID_LIMIT = 12;
+// Every matching listing, not just the newest 12 (the water and boat pages had
+// more than 12). The catalog API returns 20 per request, so
+// fetchActivitiesForLanding pages through it.
+const GRID_LIMIT = 60;
 
 /**
  * How many leading cards get their image preloaded as the LCP candidate.
@@ -100,6 +104,14 @@ export async function generateMetadata({
   if (!landing) notFound();
   const lang = await readLang();
   const copy = landingCopy(landing, lang);
+  // Preview image: the first listing in the page's grid (same query as the page
+  // body, so Next serves it from the same fetch). No listing → the default photo.
+  const { data } = await fetchActivitiesForLanding(landing.filter, GRID_LIMIT);
+  const first = data[0];
+  const image =
+    (first && listingSocialImage(first.coverImage, (lang === 'ar' ? first.titleAr : first.titleEn) || first.titleEn)) ||
+    defaultSocialImage(lang);
+  const images = socialImageMetadata(image);
   return {
     title: copy.metaTitle,
     description: copy.metaDescription,
@@ -114,9 +126,9 @@ export async function generateMetadata({
       siteName: 'AL Jadwal',
       locale: lang === 'ar' ? 'ar_QA' : 'en_US',
       alternateLocale: lang === 'ar' ? ['en_US'] : ['ar_QA'],
-      images: [{ url: '/images/login-bg.webp', width: 1920, height: 1080, alt: copy.metaTitle }],
+      images: images.openGraph,
     },
-    twitter: { card: 'summary_large_image', title: copy.metaTitle, description: copy.metaDescription, images: ['/images/login-bg.webp'] },
+    twitter: { card: 'summary_large_image', title: copy.metaTitle, description: copy.metaDescription, images: images.twitter },
   };
 }
 

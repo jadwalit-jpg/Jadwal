@@ -19,11 +19,14 @@ import { ExternalRefundChoice, REFUND_METHOD_LABEL, type ExternalRefundPayload, 
 import { MarkPaidModal, type MarkPaidTarget } from './_components/mark-paid-modal';
 import { GatewayPaymentsTable, type GatewayPaymentRow } from './_components/gateway-payments-table';
 import { canMarkPaymentPaid, gatewayReportLabel } from '@/lib/booking-gateway';
+import { formatGuestLines } from '@/lib/guest-types';
 
 interface Booking {
   id: string;
   ref: string;
   guests: number;
+  /** Kids prices: stored guest lines, null for bookings without guest types. */
+  guestBreakdown?: unknown;
   bookingPhone: string;
   totalPrice: string;
   serviceFee: string;
@@ -268,7 +271,8 @@ export default function AdminBookingsPage() {
         Vendor: b.vendor?.businessNameEn ?? '',
         StartDate: new Date(b.startDatetime).toISOString().slice(0, 16).replace('T', ' '),
         EndDate: new Date(b.endDatetime).toISOString().slice(0, 16).replace('T', ' '),
-        Guests: b.guests,
+        // Kids prices: "2 Adults, 2 Kids (3-10)" when the booking has guest types.
+        Guests: formatGuestLines(b.guestBreakdown, 'en') ?? b.guests,
         Total: Number(b.totalPrice).toFixed(2),
         Currency: b.currencyCode ?? b.activity?.country?.currencyCode ?? '',
         ServiceFee: Number(b.serviceFee).toFixed(2),
@@ -411,7 +415,7 @@ export default function AdminBookingsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <p className="font-medium text-gray-900 dark:text-white">{booking.customer.fullName}</p>
-                          <p className="text-xs text-gray-400 dark:text-slate-500">{booking.guests} guest(s)</p>
+                          <p className="text-xs text-gray-400 dark:text-slate-500">{formatGuestLines(booking.guestBreakdown, 'en') ?? `${booking.guests} guest(s)`}</p>
                         </td>
                         <td className="px-6 py-4">
                           <p className="text-gray-700 dark:text-slate-300 wrap-break-word max-w-[240px]">{booking.activity.titleEn}</p>

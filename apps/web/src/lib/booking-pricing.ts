@@ -61,3 +61,74 @@ export function hourlyBaseCents(
     (priceCents * hoursBooked * chargedGuests(pricingModel, guests, minGuests)) / durationHours,
   );
 }
+
+/* ─── Guest types (kids prices) ───────────────────────────────────────────
+ *
+ * On a PER_PERSON listing with guest types, each night (or the slot's date)
+ * has an adult price and one price per guest type: the special-date price
+ * when the date has one, otherwise the normal price. Adults pay the adult
+ * price; each guest type pays its own. The minimum applies to adults and is
+ * a rule (the server refuses fewer adults), never charged on top.
+ */
+
+export interface GuestRates {
+  adultCents: number;
+  /** Guest type id → cents. Every guest type of the listing has an entry. */
+  typeCents: Record<string, number>;
+}
+
+/** The special-date row for a date: adult price + optional per-type prices. */
+export interface SpecialDatePrice {
+  price: number | string;
+  guestTypePrices?: unknown;
+}
+
+const toCents = (v: unknown): number => Math.round(Number(v) * 100);
+
+/**
+ * Rates for one date: the special price when the date has one (and, per guest
+ * type, that type's special price if set), otherwise the normal prices.
+ */
+export function guestRatesFor(
+  adultBaseCents: number,
+  types: ReadonlyArray<{ id: string; price: number }>,
+  special: SpecialDatePrice | null | undefined,
+): GuestRates {
+  const typePrices =
+    special?.guestTypePrices && typeof special.guestTypePrices === 'object' && !Array.isArray(special.guestTypePrices)
+      ? (special.guestTypePrices as Record<string, unknown>)
+      : {};
+  const typeCents: Record<string, number> = {};
+  for (const t of types) {
+    const own = Object.prototype.hasOwnProperty.call(typePrices, t.id) ? Number(typePrices[t.id]) : NaN;
+    typeCents[t.id] = Number.isFinite(own) && own >= 0 ? toCents(own) : toCents(t.price);
+  }
+  return { adultCents: special ? toCents(special.price) : adultBaseCents, typeCents };
+}
+
+/** One date's price for the group: adults × adult price + Σ count × type price. */
+export function guestGroupCents(rates: GuestRates, adults: number, typeCounts: Readonly<Record<string, number>>): number {
+  let cents = rates.adultCents * adults;
+  for (const [id, count] of Object.entries(typeCounts)) cents += (rates.typeCents[id] ?? 0) * count;
+  return cents;
+}
+
+/** DAILY with guest types: each night priced with that night's rates, summed. */
+export function dailyGuestTypesBaseCents(
+  nights: ReadonlyArray<GuestRates>,
+  adults: number,
+  typeCounts: Readonly<Record<string, number>>,
+): number {
+  return nights.reduce((sum, rates) => sum + guestGroupCents(rates, adults, typeCounts), 0);
+}
+
+/** HOURLY with guest types: the date's group price, pro-rata by hours like hourlyBaseCents. */
+export function hourlyGuestTypesBaseCents(
+  rates: GuestRates,
+  hoursBooked: number,
+  durationHours: number,
+  adults: number,
+  typeCounts: Readonly<Record<string, number>>,
+): number {
+  return Math.round((guestGroupCents(rates, adults, typeCounts) * hoursBooked) / durationHours);
+}

@@ -15,7 +15,6 @@ import {
   Share2,
   Sparkles,
   Star,
-  User,
   X,
 } from 'lucide-react';
 import { useState, useCallback } from 'react';
@@ -40,6 +39,7 @@ import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import TermsAcceptModal from '@/components/terms-accept-modal';
 import { chargedGuests } from '@/lib/booking-pricing';
+import { activeGuestTypes, guestTypesPriceLine } from '@/lib/guest-types';
 import { normalizeSelection, saveBookingPrefill } from '@/lib/booking-extras';
 import { AddonsPicker } from '@/components/addons-picker';
 import { ActivityDetailPageSkeleton } from '@/components/ui/skeletons';
@@ -50,16 +50,12 @@ import {
   Rating,
   Stepper,
 } from '@/components/ui';
+import ReviewList, { type PublicReview } from './review-list';
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-interface Review {
-  id: string;
-  rating: number;
-  text: string | null;
-  createdAt: string;
-  customer: { displayName: string } | null;
-}
+// A review as the listing endpoint sends it; the cards live in review-list.tsx.
+type Review = PublicReview;
 
 export interface ActivityDetail {
   id: string;
@@ -84,13 +80,20 @@ export interface ActivityDetail {
   checkOutTime: string | null;
   activeDays: string[];
   extraServices: { name: string; nameAr?: string; price: number; perPerson?: boolean; wholeGroup?: boolean }[] | null;
+  /** Kids prices: guest types priced apart from adults (PER_PERSON only). */
+  guestTypes?: unknown;
   cancellationPolicy: string | null;
   createdAt: string;
-  category: { nameEn: string; nameAr: string } | null;
+  category: { nameEn: string; nameAr: string; slug?: string } | null;
+  subCategoryId?: string | null;
   city: { nameEn: string; nameAr: string } | null;
   country: { nameEn: string; nameAr: string; currencyCode: string } | null;
   vendor: { businessNameEn: string; businessNameAr: string; slug: string } | null;
   reviews: Review[];
+  /** Average over ALL reviews, one decimal (null when there are none). */
+  avgRating?: number | null;
+  /** How many reviews gave each number of stars, over ALL reviews. */
+  ratingCounts?: Partial<Record<'1' | '2' | '3' | '4' | '5', number>>;
   hasUnits: boolean;
   unitCapacity: number;
   unitCount: number;
@@ -99,13 +102,22 @@ export interface ActivityDetail {
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
-function ratingDistribution(reviews: Review[]) {
-  const total = reviews.length || 1;
+/**
+ * The rating bars. From the per-star counts over every review when the API
+ * sends them; the cards on the page are only the few reviews shown (those
+ * with an approved comment first), so they must not decide the numbers.
+ */
+function ratingDistribution(reviews: Review[], counts?: ActivityDetail['ratingCounts']) {
   const buckets = [0, 0, 0, 0, 0];
-  reviews.forEach((r) => {
-    const idx = Math.min(5, Math.max(1, Math.floor(r.rating))) - 1;
-    buckets[idx] += 1;
-  });
+  if (counts) {
+    for (let n = 1; n <= 5; n += 1) buckets[n - 1] = Number(counts[String(n) as '1' | '2' | '3' | '4' | '5'] ?? 0);
+  } else {
+    reviews.forEach((r) => {
+      const idx = Math.min(5, Math.max(1, Math.floor(r.rating))) - 1;
+      buckets[idx] += 1;
+    });
+  }
+  const total = buckets.reduce((sum, n) => sum + n, 0) || 1;
   return [5, 4, 3, 2, 1].map((n) => ({
     stars: n,
     pct: Math.round((buckets[n - 1] / total) * 100),
@@ -148,8 +160,14 @@ function Section({
 export default function ActivityDetailClient({
   slug,
   initialActivity,
+  landing = null,
+  moreLikeThis = null,
 }: {
   slug: string;
+  /** The listing's SEO landing page (server-resolved): the category crumb links to it. */
+  landing?: { slug: string; h1: { en: string; ar: string } } | null;
+  /** Server-rendered "More like this" block, shown above the footer. */
+  moreLikeThis?: React.ReactNode;
   // Server-fetched activity (from page.tsx) seeded into react-query so the body
   // renders in the SSR HTML for crawlers. null on an API blip → the client
   // fetches on mount (the pre-SSR behaviour). Either way interactivity is
@@ -304,9 +322,15 @@ export default function ActivityDetailClient({
     reviewMutation.mutate({ activityId: activity!.id, rating: reviewRating });
   }, [user, redirectToLogin, reviewRating, reviewMutation, activity, toast]);
 
-  const avgRating = activity?.reviews.length
-    ? activity.reviews.reduce((sum, r) => sum + r.rating, 0) / activity.reviews.length
-    : 0;
+  // The average over every review, as the API works it out (the same number
+  // the listing cards show). Every rating counts at once, whether or not its
+  // comment is shown. The cards on this page are only a fallback.
+  const avgRating =
+    typeof activity?.avgRating === 'number'
+      ? activity.avgRating
+      : activity?.reviews.length
+        ? activity.reviews.reduce((sum, r) => sum + r.rating, 0) / activity.reviews.length
+        : 0;
 
   const currency = activity?.country?.currencyCode ?? 'QAR';
   const price = Number(activity?.pricePerPerson ?? 0);
@@ -329,6 +353,15 @@ export default function ActivityDetailClient({
     : t('activity.perPersonNight', { defaultValue: '/ person · night' });
 
   const totalPrice = isDaily || isPerUnit ? price : price * pricedGuests;
+
+  // Kids prices: "Kids (3-10) QAR 150 · Under 3 free" next to the price, only
+  // when the listing has guest types.
+  const guestTypesLine = guestTypesPriceLine(
+    activeGuestTypes(activity),
+    currency,
+    i18n.language,
+    t('booking.guestTypeFree', { defaultValue: 'free' }),
+  );
 
   if (isLoading) {
     // Shape skeleton composed with Navbar — exactly the same skeleton
@@ -432,7 +465,19 @@ export default function ActivityDetailClient({
                 {t('nav.explore')}
               </Link>
             </li>
-            {categoryName ? (
+            {landing ? (
+              <>
+                <li aria-hidden="true" className="text-jadwal-text-faint">/</li>
+                <li>
+                  <Link
+                    href={`/${landing.slug}`}
+                    className="font-semibold hover:text-jadwal-primary transition-colors"
+                  >
+                    {isRtl ? landing.h1.ar : landing.h1.en}
+                  </Link>
+                </li>
+              </>
+            ) : categoryName ? (
               <>
                 <li aria-hidden="true" className="text-jadwal-text-faint">/</li>
                 <li className="font-semibold">{categoryName}</li>
@@ -602,7 +647,7 @@ export default function ActivityDetailClient({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={thumbs[i]}
-                        alt=""
+                        alt={t('activity.galleryPhotoAlt', { title, n: i + 1, defaultValue: '{{title}} – photo {{n}}' })}
                         width={380}
                         height={230}
                         loading="lazy"
@@ -936,7 +981,10 @@ export default function ActivityDetailClient({
             {activity._count.reviews > 0 ? (
               <div className="flex items-start gap-6 mb-5 flex-wrap">
                 <div>
-                  <div className="font-display text-[44px] font-bold tracking-[-1.5px] leading-none text-jadwal-text tabular-nums">
+                  <div
+                    data-testid="reviews-average"
+                    className="font-display text-[44px] font-bold tracking-[-1.5px] leading-none text-jadwal-text tabular-nums"
+                  >
                     {avgRating.toFixed(1)}
                   </div>
                   <div className="flex items-center gap-0.5 mt-1.5">
@@ -958,7 +1006,7 @@ export default function ActivityDetailClient({
                   </div>
                 </div>
                 <div className="flex-1 min-w-[200px]">
-                  {ratingDistribution(activity.reviews).map(({ stars, pct }) => (
+                  {ratingDistribution(activity.reviews, activity.ratingCounts).map(({ stars, pct }) => (
                     <div
                       key={stars}
                       className="flex items-center gap-2 mb-1 text-xs text-jadwal-text-muted"
@@ -966,6 +1014,7 @@ export default function ActivityDetailClient({
                       <span className="min-w-[10px] tabular-nums">{stars}</span>
                       <div className="flex-1 h-1.5 rounded-full bg-jadwal-surface-muted overflow-hidden">
                         <div
+                          data-testid={`rating-bar-${stars}`}
                           className="h-full bg-jadwal-accent rounded-full transition-[width]"
                           style={{ width: `${pct}%` }}
                         />
@@ -979,7 +1028,7 @@ export default function ActivityDetailClient({
             {!user || user.role === 'CUSTOMER' ? (
               <div className="mb-5 p-4 rounded-xl border border-jadwal-border-subtle bg-jadwal-surface-muted">
                 <p className="text-sm font-medium text-jadwal-text mb-3">
-                  {t('activity.rateThis', {
+                  {t('activity.rateActivity', {
                     defaultValue: 'Rate this activity',
                   })}
                 </p>
@@ -1038,61 +1087,10 @@ export default function ActivityDetailClient({
 
             {activity.reviews.length > 0
               ? (
-                  // The 3 most recent reviews, side-by-side (stacks on mobile).
-                  // Text is clamped to keep the three cards a uniform height.
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {[...activity.reviews]
-                      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
-                      .slice(0, 3)
-                      .map((review) => (
-                        <article
-                          key={review.id}
-                          className="p-3 rounded-xl border border-jadwal-border-subtle bg-jadwal-surface"
-                        >
-                          <div className="flex items-center gap-2.5 mb-1.5">
-                            <div className="grid h-8 w-8 place-items-center rounded-full text-white font-bold text-xs bg-[linear-gradient(135deg,var(--jadwal-accent),var(--jadwal-primary))]">
-                              {(review.customer?.displayName ?? 'A').charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="text-[13px] font-semibold text-jadwal-text">
-                                {review.customer?.displayName ?? (
-                                  <span className="inline-flex items-center gap-1">
-                                    <User className="h-4 w-4" aria-hidden="true" />
-                                    {isRtl ? 'زائر' : 'Guest'}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <div className="flex gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((i) => (
-                                    <Star
-                                      key={i}
-                                      className={cn(
-                                        'h-[10px] w-[10px]',
-                                        i <= review.rating
-                                          ? 'fill-jadwal-accent text-jadwal-accent'
-                                          : 'text-jadwal-text-faint',
-                                      )}
-                                      aria-hidden="true"
-                                    />
-                                  ))}
-                                </div>
-                                <span
-                                  className="text-[11px] text-jadwal-text-muted"
-                                  suppressHydrationWarning
-                                >
-                                  {new Date(review.createdAt).toLocaleDateString(
-                                    isRtl ? 'ar-EG' : 'en-US',
-                                    { month: 'short', day: 'numeric', year: 'numeric' },
-                                  )}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                          {/* Reviews are rating-only — no customer free text is shown. */}
-                        </article>
-                      ))}
-                  </div>
+                  // The newest reviews, in the order the API sends them. A card
+                  // shows the name and stars and, once an admin approved it,
+                  // the customer's comment as plain text.
+                  <ReviewList reviews={activity.reviews} />
                 )
               : (
                 <p className="text-sm text-jadwal-text-muted text-center py-6">
@@ -1200,6 +1198,11 @@ export default function ActivityDetailClient({
                     {t('activity.scalesWithHours', {
                       defaultValue: 'price scales with hours booked',
                     })}
+                  </div>
+                ) : null}
+                {guestTypesLine ? (
+                  <div data-testid="guest-types-price-line" className="text-xs text-jadwal-text-muted mt-1">
+                    {guestTypesLine}
                   </div>
                 ) : null}
                 {showMinGuests ? (
@@ -1322,6 +1325,8 @@ export default function ActivityDetailClient({
         </aside>
       </div>
 
+      {moreLikeThis}
+
       {/* Mobile pinned booking CTA */}
       <div className="lg:hidden sticky bottom-0 inset-x-0 z-30 border-t border-jadwal-border-subtle bg-jadwal-surface/95 backdrop-blur-md">
         <div className="flex items-center gap-3 p-3 max-w-7xl mx-auto">
@@ -1340,6 +1345,9 @@ export default function ActivityDetailClient({
                     : t('activity.perPerson', { defaultValue: '/ person' })}
               </span>
             </div>
+            {guestTypesLine ? (
+              <div className="text-[11px] text-jadwal-text-muted">{guestTypesLine}</div>
+            ) : null}
             {showMinGuests ? (
               <div className="text-[11px] text-jadwal-text-muted">
                 {t('activity.minGuestsNote', { count: minGuests, defaultValue: 'Minimum {{count}} guests' })}

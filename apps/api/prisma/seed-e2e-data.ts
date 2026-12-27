@@ -27,7 +27,9 @@
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import type { ConfigService } from '@nestjs/config';
 import { createSeedPrisma } from './_db-helper';
+import { ReviewLinkTokenService } from '../src/catalog/review-link-token.service';
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
@@ -69,6 +71,14 @@ const GATEWAY_BANNER_REF = 'JDWL-E2EGWBN';
 // (it submits), so the two specs cannot consume each other's fixture.
 const REVIEW_ASK_POPUP_REF = 'JDWL-E2ERVWA';
 const REVIEW_ASK_PAGE_REF = 'JDWL-E2ERVWB';
+// C feeds the no-sign-in link spec: a completed booking on the daily listing
+// and the in-app notification whose link carries the booking's signed token.
+// It has no ask row, so the pop-up spec still sees only A and B.
+const REVIEW_LINK_REF = 'JDWL-E2ERVWC';
+// A second customer whose review on e2e-activity carries a comment that waits
+// for the admin (admin-review-comments.spec.ts approves and hides it).
+const REVIEWER_EMAIL = 'reviewer@jadwal-test.local';
+const PENDING_COMMENT = 'Great trip, the crew was kind. Call me on 5551 2345 for photos.';
 
 // Confirmed + card-paid, 15 days out, for the admin "Change date" spec
 // (admin-bookings-reschedule.spec.ts), which really moves it. Its own
@@ -680,8 +690,36 @@ async function main() {
       customerId: customerUser.id,
       rating: 5,
       text: 'Outstanding experience — guide was knowledgeable and the route well-paced.',
+      commentStatus: 'APPROVED',
     },
-    update: {},
+    // The comment is approved, so the listing page shows it under the name.
+    update: { commentStatus: 'APPROVED' },
+  });
+
+  // A second customer's 4-star review with a comment that waits for the admin
+  // and holds a phone number (flagged). Reset to PENDING on every seed.
+  const reviewerUser = await prisma.user.upsert({
+    where: { email: REVIEWER_EMAIL },
+    create: {
+      email: REVIEWER_EMAIL,
+      fullName: 'Sara Mohammed',
+      password: pendingHash,
+      role: 'CUSTOMER',
+      emailVerified: true,
+    },
+    update: { fullName: 'Sara Mohammed', role: 'CUSTOMER', emailVerified: true },
+  });
+  const pendingComment = {
+    rating: 4,
+    text: PENDING_COMMENT,
+    commentStatus: 'PENDING',
+    commentModeratedAt: null,
+    commentModeratedById: null,
+  };
+  await prisma.review.upsert({
+    where: { activityId_customerId: { activityId: activity.id, customerId: reviewerUser.id } },
+    create: { activityId: activity.id, customerId: reviewerUser.id, ...pendingComment },
+    update: pendingComment,
   });
 
   // ─── Phase F enrichment: 2nd coupon, claimed by the customer ──────────
@@ -935,6 +973,51 @@ async function main() {
     });
   }
 
+  // ─── Review link without sign-in ──────────────────────────────────────
+  // A completed booking on the daily listing, not reviewed, and the in-app
+  // notification the reminder job would have sent: its link carries the
+  // booking's signed token (same signer as the API). Without the signing
+  // secret no token exists and the spec skips.
+  const dailyActive = await prisma.activity.findUniqueOrThrow({ where: { slug: DAILY_ACTIVE_SLUG }, select: { id: true, titleEn: true } });
+  await prisma.review.deleteMany({ where: { activityId: dailyActive.id, customerId: customerUser.id } });
+  const linkEnd = new Date(Date.now() - 26 * 60 * 60 * 1000);
+  const linkStart = new Date(linkEnd.getTime() - 2 * 60 * 60 * 1000);
+  const linkBooking = await prisma.booking.upsert({
+    where: { ref: REVIEW_LINK_REF },
+    create: {
+      ref: REVIEW_LINK_REF,
+      activityId: dailyActive.id,
+      vendorId: vendorUser.vendorProfile.id,
+      customerId: customerUser.id,
+      startDatetime: linkStart,
+      endDatetime: linkEnd,
+      guests: 2,
+      bookingPhone: '+97455123456',
+      totalPrice: 150,
+      serviceFee: 0,
+      status: 'COMPLETED',
+      pointsAwarded: true,
+    },
+    update: { status: 'COMPLETED', startDatetime: linkStart, endDatetime: linkEnd },
+  });
+  await prisma.reviewRequest.deleteMany({ where: { bookingId: linkBooking.id } });
+  await prisma.notification.deleteMany({
+    where: { userId: customerUser.id, type: 'REVIEW_REQUEST', link: { startsWith: `/review/${REVIEW_LINK_REF}` } },
+  });
+  const linkSigner = new ReviewLinkTokenService({ get: (key: string) => process.env[key] } as unknown as ConfigService);
+  const linkToken = linkSigner.issue(linkBooking.id, linkEnd);
+  if (linkToken) {
+    await prisma.notification.create({
+      data: {
+        userId: customerUser.id,
+        type: 'REVIEW_REQUEST',
+        title: 'How was your experience?',
+        message: `Rate ${dailyActive.titleEn} (booking ${REVIEW_LINK_REF}) — it takes a few seconds.`,
+        link: `/review/${REVIEW_LINK_REF}?t=${linkToken}`,
+      },
+    });
+  }
+
   // ── Trending cards (admin paging + the "ended" rule; admin-trending-paging
   // and home-trending-ended specs). 22 upcoming + 1 undated + 1 ended = 24
   // rows, so /admin/trending has a second page. Fixed ids keep the seed
@@ -978,8 +1061,9 @@ async function main() {
   console.log('  pending-vendor:    e2e-pending-vendor (PENDING)');
   console.log('  coupons (2):       ' + COUPON_CODE + ' + ' + COUPON_CLAIMED_CODE + ' (claimed)');
   console.log('  bookings (4):      pending / confirmed / refund-pending / completed');
-  console.log('  reviews (2):       on e2e-activity (5★ + 4★)');
+  console.log('  reviews (2):       on e2e-activity (5★ approved comment + 4★ pending comment)');
   console.log('  review asks (2):   JDWL-E2ERVWA (pop-up) + JDWL-E2ERVWB (/review page)');
+  console.log('  review link:       JDWL-E2ERVWC (' + (linkToken ? 'signed link in a notification' : 'no signing secret, no link') + ')');
   console.log('  trending (24):     E2E Trending 01-22 (upcoming) + undated + E2E Ended Trending');
   console.log('  payout-request:    1 PENDING for 450 QAR');
   console.log('  audit-logs (3):    1 FINANCIAL (4y old) + 2 OPERATIONAL');

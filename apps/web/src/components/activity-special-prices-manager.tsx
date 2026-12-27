@@ -33,6 +33,8 @@ interface SpecialPrice {
   id: string;
   date: string;
   price: string | number;
+  /** Kids prices: guest type id → special price on this date. */
+  guestTypePrices?: Record<string, number> | null;
 }
 
 interface Props {
@@ -49,6 +51,9 @@ interface Props {
   draft?: boolean;
   value?: Array<{ date: string; price: number }>;
   onChange?: (items: Array<{ date: string; price: number }>) => void;
+  // Kids prices: the listing's saved guest types. Each gets an optional special
+  // price next to the adult price; empty = the guest type's normal price.
+  guestTypes?: ReadonlyArray<{ id: string; name: string; nameAr?: string; price: number }>;
 }
 
 function ymd(y: number, m: number, d: number): string {
@@ -86,6 +91,7 @@ export default function ActivitySpecialPricesManager({
   draft = false,
   value,
   onChange,
+  guestTypes = [],
 }: Props) {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -97,6 +103,9 @@ export default function ActivitySpecialPricesManager({
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set());
   const [lastClicked, setLastClicked] = useState<string | null>(null);
   const [priceInput, setPriceInput] = useState('');
+  const [typePriceInputs, setTypePriceInputs] = useState<Record<string, string>>({});
+  // Per guest type prices apply to saved listings only (draft rows have no ids yet).
+  const typeRows = draft ? [] : guestTypes;
 
   const todayStr = ymd(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const maxMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + MAX_MONTHS_AHEAD, 1));
@@ -116,8 +125,8 @@ export default function ActivitySpecialPricesManager({
 
   // date (YYYY-MM-DD) → { id, price } for fast calendar lookup + the list.
   const byDate = useMemo(() => {
-    const map = new Map<string, { id: string; price: number }>();
-    for (const p of prices) map.set(String(p.date).slice(0, 10), { id: p.id, price: Number(p.price) });
+    const map = new Map<string, { id: string; price: number; guestTypePrices?: Record<string, number> | null }>();
+    for (const p of prices) map.set(String(p.date).slice(0, 10), { id: p.id, price: Number(p.price), guestTypePrices: p.guestTypePrices });
     return map;
   }, [prices]);
 
@@ -138,10 +147,13 @@ export default function ActivitySpecialPricesManager({
     [blocks],
   );
 
-  const clearSelection = () => { setSelectedDates(new Set()); setLastClicked(null); setPriceInput(''); };
+  const clearSelection = () => { setSelectedDates(new Set()); setLastClicked(null); setPriceInput(''); setTypePriceInputs({}); };
+  // Prefill the guest type prices from a single existing date (edit UX).
+  const prefillTypePrices = (ex: { guestTypePrices?: Record<string, number> | null } | undefined) =>
+    setTypePriceInputs(Object.fromEntries(Object.entries(ex?.guestTypePrices ?? {}).map(([id, v]) => [id, String(v)])));
 
   const bulkSaveMut = useMutation({
-    mutationFn: (body: { dates: string[]; price: number }) =>
+    mutationFn: (body: { dates: string[]; price: number; guestTypePrices?: Record<string, number> }) =>
       api.post(`${apiBase}/activities/${activityId}/special-prices/bulk`, body).then((r) => r.data),
     onSuccess: (res: { count?: number }) => {
       toast(t('vendor.activities.wizard.specialPrice.savedN', { defaultValue: 'Saved {{count}} special price(s)', count: res?.count ?? 0 }), 'success');
@@ -187,8 +199,10 @@ export default function ActivitySpecialPricesManager({
     if (next.size === 1) {
       const ex = byDate.get([...next][0]);
       setPriceInput(ex ? String(ex.price) : '');
+      prefillTypePrices(ex);
     } else if (next.size === 0) {
       setPriceInput('');
+      setTypePriceInputs({});
     }
   };
 
@@ -220,13 +234,20 @@ export default function ActivitySpecialPricesManager({
     if (next.size === 1) {
       const ex = byDate.get([...next][0]);
       setPriceInput(ex ? String(ex.price) : '');
+      prefillTypePrices(ex);
     } else if (next.size === 0) {
       setPriceInput('');
+      setTypePriceInputs({});
     }
   };
 
   const priceNum = Number(priceInput);
-  const priceValid = priceInput.trim() !== '' && Number.isFinite(priceNum) && priceNum > 0 && priceNum <= MAX_PRICE;
+  const typePricesValid = typeRows.every((gt) => {
+    const raw = (typePriceInputs[gt.id] ?? '').trim();
+    const n = Number(raw);
+    return raw === '' || (Number.isFinite(n) && n >= 0 && n <= MAX_PRICE);
+  });
+  const priceValid = priceInput.trim() !== '' && Number.isFinite(priceNum) && priceNum > 0 && priceNum <= MAX_PRICE && typePricesValid;
   const selectedCount = selectedDates.size;
   const onlyDate = selectedCount === 1 ? [...selectedDates][0] : null;
   const selectedExisting = onlyDate ? byDate.get(onlyDate) : undefined;
@@ -240,6 +261,14 @@ export default function ActivitySpecialPricesManager({
       const kept = (value ?? []).filter((v) => !selectedDates.has(v.date));
       onChange?.([...kept, ...dates.map((date) => ({ date, price }))]);
       clearSelection();
+    } else if (typeRows.length > 0) {
+      // Always sent for a listing with guest types: an emptied field clears that type's special price.
+      const guestTypePrices: Record<string, number> = {};
+      for (const gt of typeRows) {
+        const raw = (typePriceInputs[gt.id] ?? '').trim();
+        if (raw !== '') guestTypePrices[gt.id] = Math.round(Number(raw) * 100) / 100;
+      }
+      bulkSaveMut.mutate({ dates, price, guestTypePrices });
     } else {
       bulkSaveMut.mutate({ dates, price });
     }
@@ -442,6 +471,33 @@ export default function ActivitySpecialPricesManager({
                         <X className="h-4 w-4" />
                       </button>
                     </div>
+                    {typeRows.length > 0 && (
+                      // Kids prices: one optional price per guest type next to the adult price above.
+                      <div className="mt-3 space-y-2" data-testid="special-price-guest-types">
+                        <p className="text-xs text-gray-500 dark:text-slate-400 text-start">
+                          {t('vendor.activities.wizard.specialPrice.guestTypesHint', 'The price above is for adults. Leave a guest type empty to keep its normal price.')}
+                        </p>
+                        {typeRows.map((gt) => (
+                          <div key={gt.id} className="flex items-center gap-2 flex-wrap">
+                            <div className="relative">
+                              <input
+                                type="number" min="0" step="0.01" inputMode="decimal"
+                                value={typePriceInputs[gt.id] ?? ''}
+                                onChange={(e) => setTypePriceInputs((prev) => ({ ...prev, [gt.id]: e.target.value }))}
+                                placeholder={String(gt.price)}
+                                aria-label={i18n.language?.startsWith('ar') ? gt.nameAr || gt.name : gt.name}
+                                className="w-36 ps-3 pe-12 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#1d4f35]/30 focus:border-[#1d4f35]"
+                              />
+                              <span className="absolute inset-y-0 end-3 flex items-center text-xs text-gray-400 dark:text-slate-500">{currency}</span>
+                            </div>
+                            <span className="text-xs text-gray-600 dark:text-slate-300">
+                              {i18n.language?.startsWith('ar') ? gt.nameAr || gt.name : gt.name}
+                              <span className="text-gray-400 dark:text-slate-500"> · {t('vendor.activities.wizard.specialPrice.normalPrice', { defaultValue: 'normal {{price}}', price: gt.price })}</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {priceInput.trim() !== '' && !priceValid && (
                       <p className="text-xs text-red-500 mt-1.5 text-start">{t('vendor.activities.wizard.specialPrice.invalid', 'Enter a price greater than 0.')}</p>
                     )}

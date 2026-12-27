@@ -15,7 +15,7 @@ import {
   ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ExtraServiceItem } from './create-activity.dto';
+import { ExtraServiceItem, GuestTypeItem } from './create-activity.dto';
 import { ACTIVITY_TITLE_REGEX, ACTIVITY_TITLE_MESSAGE } from '../../common/validators/name-allowlist';
 
 enum BookingType {
@@ -159,6 +159,25 @@ export class UpdateActivityDto {
   @Type(() => ExtraServiceItem)
   @ArrayMaxSize(50)
   extraServices?: ExtraServiceItem[];
+
+  /** Guest types priced apart from adults (kids prices). Empty list = none. */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GuestTypeItem)
+  @ArrayMaxSize(10)
+  guestTypes?: GuestTypeItem[];
+
+  /** Label of the adults picker when the listing has guest types, e.g. "Adults (11+)". */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  adultLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  adultLabelAr?: string;
 
   @IsArray()
   @IsString({ each: true })

@@ -61,6 +61,23 @@ function scrub(value: unknown, depth = 0): unknown {
   return out;
 }
 
+/**
+ * The request body of an event, redacted. The SDK holds the body as the raw
+ * JSON text it read from the request, so the text is parsed, redacted field
+ * by field and written back. A body that cannot be read as a JSON object
+ * (form data, text cut off by the size limit) cannot be redacted field by
+ * field, so none of it is sent.
+ */
+export function scrubRequestData(data: unknown): unknown {
+  if (typeof data !== 'string') return scrub(data);
+  try {
+    const parsed: unknown = JSON.parse(data);
+    return typeof parsed === 'object' && parsed !== null ? JSON.stringify(scrub(parsed)) : '[redacted]';
+  } catch {
+    return '[redacted]';
+  }
+}
+
 const dsn = process.env.SENTRY_DSN ?? '';
 
 if (dsn) {
@@ -75,7 +92,7 @@ if (dsn) {
     sendDefaultPii: false,
     beforeSend(event) {
       if (event.request?.data) {
-        event.request.data = scrub(event.request.data);
+        event.request.data = scrubRequestData(event.request.data);
       }
       if (event.request?.headers) {
         event.request.headers = scrub(event.request.headers) as Record<string, string>;
