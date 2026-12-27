@@ -15,6 +15,11 @@ updates:
       time: "08:00"
       timezone: "Asia/Qatar"
     open-pull-requests-limit: 15
+    # Wait 7 days after a release before proposing it: most compromised or broken
+    # releases are caught and pulled in the first days. Security updates ignore
+    # the cooldown, so advisories still arrive immediately.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore(deps)"
     # MAJOR versions we cannot take yet. Each of these opened PRs that fail CI
@@ -93,6 +98,11 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore(actions)"
+    # Wait 7 days after a release before proposing it: most compromised or broken
+    # releases are caught and pulled in the first days. Security updates ignore
+    # the cooldown, so advisories still arrive immediately.
+    cooldown:
+      default-days: 7
     # init, analyze and upload-sarif must always be the same version, so they move
     # in one PR (separate PRs each fail CodeQL: #805/#806, #818/#819).
     groups:
