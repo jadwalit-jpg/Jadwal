@@ -29,6 +29,7 @@ import {
   MailX,
   X,
   ListOrdered,
+  BedDouble,
 } from 'lucide-react';
 
 const navItems = [
@@ -37,6 +38,7 @@ const navItems = [
   { href: '/admin/vendors', label: 'Vendors', icon: Store },
   { href: '/admin/activities', label: 'Activities', icon: CalendarRange },
   { href: '/admin/activities/featured', label: 'Featured order', icon: ListOrdered },
+  { href: '/admin/hotels', label: 'Hotels', icon: BedDouble },
   { href: '/admin/categories', label: 'Categories', icon: Tag },
   { href: '/admin/cities', label: 'Countries & Cities', icon: MapPin },
   { href: '/admin/bookings', label: 'Bookings', icon: BookOpen },
@@ -70,7 +72,7 @@ export function AdminSidebar({
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  const { data: pendingCounts } = useQuery<{ pendingVendors: number; pendingActivities: number; pendingCoupons: number }>({
+  const { data: pendingCounts } = useQuery<{ pendingVendors: number; pendingActivities: number; pendingHotels: number; pendingCoupons: number }>({
     queryKey: ['admin', 'notifications'],
     queryFn: () => api.get('/admin/notifications/counts').then(r => r.data),
     refetchInterval: 30_000,
@@ -81,10 +83,19 @@ export function AdminSidebar({
   const badgeMap: Record<string, number> = {
     '/admin/vendors': pendingCounts?.pendingVendors ?? 0,
     '/admin/activities': pendingCounts?.pendingActivities ?? 0,
+    // Hotels waiting for approval, or with a room type that waits.
+    '/admin/hotels': pendingCounts?.pendingHotels ?? 0,
     '/admin/coupons': pendingCounts?.pendingCoupons ?? 0,
   };
 
   useEffect(() => setMounted(true), []);
+
+  function handleLogout() {
+    // The hotel editor listens for this while it has unsaved changes and can
+    // stop the sign-out. Nothing else listens, so every other screen signs out at once.
+    if (!window.dispatchEvent(new Event('jadwal:before-leave', { cancelable: true }))) return;
+    onLogout();
+  }
 
   // Pop-out label shown on hover when the rail is collapsed (desktop only).
   // `group-hover` reveals it; `start-full` places it just outside the rail
@@ -224,7 +235,7 @@ export function AdminSidebar({
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={handleLogout}
             aria-label="Sign Out"
             className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium w-full transition-all duration-200 text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 cursor-pointer ${collapsed ? 'md:justify-center md:gap-0' : ''}`}
           >

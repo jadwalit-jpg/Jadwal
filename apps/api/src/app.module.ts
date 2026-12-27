@@ -36,6 +36,7 @@ import { BookingsModule } from './bookings/bookings.module';
 import { GeoModule } from './geo/geo.module';
 import { EmailModule } from './email/email.module';
 import { PaymentModule } from './payment/payment.module';
+import { HotelsModule } from './hotels/hotels.module';
 import { CommonModule } from './common/common.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 
@@ -205,6 +206,7 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
     GeoModule,
     EmailModule,
     PaymentModule,
+    HotelsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -24,12 +24,17 @@
 # headroom without loosening the "did we bundle a huge lib?" guard. Follow-up:
 # a dedicated trim pass to reclaim real headroom so the guard stays tight.
 #
+# 2026-12-17: raised 6300 → 6450 KiB for the hotel editor (vendor and admin
+# screens for hotels, room types, date prices and closed dates). No new
+# dependency: the editor is lazy-loaded on the hotel pages only, so it adds
+# nothing to the home page; it only counts toward this total-static dir.
+#
 # Tighten the BUDGET_KB value when actual numbers stabilise — to
 # halve the bundle, halve the budget, then watch the next PR fail
 # until we trim what the budget doesn't allow.
 #
 # Usage:   ./scripts/bundle-size-check.sh
-# Env:     BUDGET_KB=6300   (default budget in KiB)
+# Env:     BUDGET_KB=6450   (default budget in KiB)
 #          BUILD=1          (default: 1; set 0 to skip rebuild)
 #
 # Exit:    0 on pass, 1 on budget exceeded, 2 on missing build.
@@ -41,7 +46,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB_DIR="$ROOT/apps/web"
 STATIC_DIR="$WEB_DIR/.next/static"
 
-BUDGET_KB="${BUDGET_KB:-6300}"
+BUDGET_KB="${BUDGET_KB:-6450}"
 BUILD="${BUILD:-1}"
 
 if [[ "$BUILD" == "1" ]]; then

@@ -71,7 +71,7 @@ export default function AdminCategoriesPage() {
 
   const { data: categories = [], isLoading } = useQuery({
     queryKey: ['admin', 'categories'],
-    queryFn: () => api.get('/admin/settings/categories').then((r) => r.data),
+    queryFn: () => api.get('/admin/settings/categories?limit=100').then((r) => r.data),
   });
 
   const topLevel = categories.filter((c: any) => !c.parentId);

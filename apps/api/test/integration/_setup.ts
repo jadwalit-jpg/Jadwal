@@ -47,9 +47,17 @@ const TRUNCATE_TABLES_ORDER = [
   'coupons',
   'trending_events',
   'activity_blocks',   // FK → activities + vendors; truncate before them
+  // Hotels: every table hangs off an activity row. CASCADE would reach them
+  // anyway; listed so the order is explicit.
+  'hotel_room_blocks',
+  'hotel_room_date_prices',
+  'hotel_room_rates',
+  'hotel_room_types',
+  'hotel_details',     // FK → areas (restrict); truncate before areas
   'activities',
   'vendors',     // Vendor has userId FK → truncate vendors before users
   'users',
+  'areas',       // FK → cities
   'cities',
   'categories',
   'countries',

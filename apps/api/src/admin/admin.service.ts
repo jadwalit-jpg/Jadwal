@@ -41,6 +41,8 @@ import { nowInTimezone } from '../common/validators/timezone';
 import { refundCouponUsage, addMonthsClamped } from '../bookings/bookings.service';
 import { assignMissingUnits } from '../bookings/assign-missing-units';
 import { envNumber } from '../common/env';
+import { HOTELS_CATEGORY_ID } from '../hotels/hotel-constants';
+import { assertNotHotelsCategory, hotelsCategoryLocked } from '../hotels/hotel-category';
 
 export type FeaturedHiddenReason = 'INACTIVE' | 'VENDOR_NOT_ACTIVE' | 'VENDOR_DELETED';
 
@@ -226,8 +228,9 @@ export class AdminService {
       db.vendor.count({ where: { status: 'PENDING' } }),
     ]);
     const [totalActivities, pendingActivities, totalBookings, confirmedBookings] = await Promise.all([
-      db.activity.count(),
-      db.activity.count({ where: { status: 'PENDING' } }),
+      // Activities only: hotels are counted on their own admin page.
+      db.activity.count({ where: { listingType: 'ACTIVITY' } }),
+      db.activity.count({ where: { listingType: 'ACTIVITY', status: 'PENDING' } }),
       db.booking.count({ where: createdWindow }),
       db.booking.count({ where: { status: 'CONFIRMED', ...createdWindow } }),
     ]);
@@ -622,7 +625,8 @@ export class AdminService {
         include: {
           user: { select: { fullName: true, email: true } },
           country: { select: { nameEn: true, isoCode: true } },
-          _count: { select: { activities: true, bookings: true } },
+          // "Activities" on the vendors table: hotel rows are not counted.
+          _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, bookings: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -867,7 +871,8 @@ export class AdminService {
     const { page = 1, limit = 20, search, status } = query;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ActivityWhereInput = {};
+    // Hotel rows are managed under /admin/hotels and never show here.
+    const where: Prisma.ActivityWhereInput = { listingType: 'ACTIVITY' };
     if (search) {
       where.OR = [
         { titleEn: { contains: search, mode: 'insensitive' } },
@@ -911,8 +916,12 @@ export class AdminService {
     // Step 1: flip the activity status. Doing this BEFORE the cascade ensures
     // no new bookings can be created while we refund the existing ones (catalog
     // filters status=ACTIVE; booking creation re-checks status at create time).
+    //
+    // listingType in the where: a hotel id is "record not found" here, like an
+    // id that does not exist. Hotels change status on /admin/hotels/:id/status,
+    // which has its own checks and no booking cascade.
     const activity = await db.activity.update({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       data: { status },
       select: { id: true, titleEn: true, status: true, vendor: { select: { userId: true } } },
     });
@@ -962,10 +971,11 @@ export class AdminService {
   // ─── Activity availability blocks (admin can manage ANY activity's locks) ──
   // Reuses the same shared core as the vendor flow, so validation can't drift.
   // No vendor-ownership scoping (admin is platform-wide); blocks are stamped
-  // with the activity's owning vendorId.
+  // with the activity's owning vendorId. A hotel id is "not found" on every
+  // block and special-price route: hotels close rooms with their own blocks.
   async getActivityBlocks(activityId: string) {
     const db = this.prisma.client;
-    const activity = await db.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const activity = await db.activity.findUnique({ where: { id: activityId, listingType: 'ACTIVITY' }, select: { id: true } });
     if (!activity) throw new NotFoundException('Activity not found');
     return db.activityBlock.findMany({
       where: { activityId, deletedAt: null },
@@ -977,7 +987,7 @@ export class AdminService {
   async createActivityBlock(activityId: string, dto: CreateActivityBlockDto) {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, bookingType: true, checkInTime: true, checkOutTime: true, durationValue: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -988,7 +998,7 @@ export class AdminService {
 
   async deleteActivityBlock(activityId: string, blockId: string) {
     const db = this.prisma.client;
-    const activity = await db.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const activity = await db.activity.findUnique({ where: { id: activityId, listingType: 'ACTIVITY' }, select: { id: true } });
     if (!activity) throw new NotFoundException('Activity not found');
     const res = await db.activityBlock.updateMany({
       where: { id: blockId, activityId, deletedAt: null },
@@ -1001,7 +1011,7 @@ export class AdminService {
 
   async deleteActivityBlocksBulk(activityId: string, ids: string[]) {
     const db = this.prisma.client;
-    const activity = await db.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const activity = await db.activity.findUnique({ where: { id: activityId, listingType: 'ACTIVITY' }, select: { id: true } });
     if (!activity) throw new NotFoundException('Activity not found');
     const res = await db.activityBlock.updateMany({
       where: { id: { in: ids }, activityId, deletedAt: null },
@@ -1014,7 +1024,7 @@ export class AdminService {
   // ─── Special prices (per-date price overrides; admin = any activity) ──
   async getActivitySpecialPrices(activityId: string) {
     const db = this.prisma.client;
-    const activity = await db.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const activity = await db.activity.findUnique({ where: { id: activityId, listingType: 'ACTIVITY' }, select: { id: true } });
     if (!activity) throw new NotFoundException('Activity not found');
     // Only current/future overrides — past dates can't be booked and the
     // calendar shows [today, +6mo]. Also bounds the result: old overrides are
@@ -1030,7 +1040,7 @@ export class AdminService {
   async createActivitySpecialPrice(activityId: string, dto: CreateSpecialPriceDto) {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1042,7 +1052,7 @@ export class AdminService {
   async bulkCreateActivitySpecialPrices(activityId: string, dto: BulkSpecialPriceDto) {
     const db = this.prisma.client;
     const activity = await db.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       select: { id: true, vendorId: true, guestTypes: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1056,7 +1066,7 @@ export class AdminService {
 
   async deleteActivitySpecialPrice(activityId: string, priceId: string) {
     const db = this.prisma.client;
-    const activity = await db.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const activity = await db.activity.findUnique({ where: { id: activityId, listingType: 'ACTIVITY' }, select: { id: true } });
     if (!activity) throw new NotFoundException('Activity not found');
     const res = await db.activitySpecialPrice.updateMany({
       where: { id: priceId, activityId, deletedAt: null },
@@ -1359,8 +1369,10 @@ export class AdminService {
    */
   async toggleFeatured(activityId: string) {
     const db = this.prisma.client;
+    // Hotels cannot be featured: the homepage row lists activities only. The
+    // four featured queries below all read the same ACTIVITY-only set.
     const activity = await db.activity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, listingType: 'ACTIVITY' },
       select: { id: true, isFeatured: true, titleEn: true },
     });
     if (!activity) throw new NotFoundException('Activity not found');
@@ -1376,7 +1388,7 @@ export class AdminService {
         });
       }
       const max = await tx.activity.aggregate({
-        where: { isFeatured: true, deletedAt: null },
+        where: { isFeatured: true, deletedAt: null, listingType: 'ACTIVITY' },
         _max: { featuredOrder: true },
       });
       return tx.activity.update({
@@ -1421,7 +1433,10 @@ export class AdminService {
    * 404 only when the listing does not exist.
    */
   async unfeatureActivity(activityId: string) {
-    const exists = await this.prisma.client.activity.findUnique({ where: { id: activityId }, select: { id: true } });
+    const exists = await this.prisma.client.activity.findUnique({
+      where: { id: activityId, listingType: 'ACTIVITY' },
+      select: { id: true },
+    });
     if (!exists) throw new NotFoundException('Activity not found');
     return this.featuredOrderTransaction(async (tx) => {
       await tx.activity.updateMany({
@@ -1444,7 +1459,7 @@ export class AdminService {
    */
   async getFeaturedActivities() {
     const rows = await this.prisma.client.activity.findMany({
-      where: { isFeatured: true, deletedAt: null },
+      where: { isFeatured: true, deletedAt: null, listingType: 'ACTIVITY' },
       select: {
         id: true, titleEn: true, titleAr: true, slug: true, coverImage: true, status: true,
         featuredOrder: true, createdAt: true,
@@ -1482,7 +1497,7 @@ export class AdminService {
   async setFeaturedOrder(ids: string[]) {
     return this.featuredOrderTransaction(async (tx) => {
       const current = await tx.activity.findMany({
-        where: { isFeatured: true, deletedAt: null },
+        where: { isFeatured: true, deletedAt: null, listingType: 'ACTIVITY' },
         select: { id: true },
       });
       const currentIds = new Set(current.map((a) => a.id));
@@ -2203,7 +2218,9 @@ export class AdminService {
     const limit = query.limit ?? 20;
     return this.prisma.client.country.findMany({
       where: { deletedAt: null }, // hide soft-deleted countries (Bug C)
-      include: { _count: { select: { cities: true, vendors: true, activities: true } } },
+      // The activities number does not count hotel rows. The delete guard
+      // below counts every live listing, hotels included.
+      include: { _count: { select: { cities: true, vendors: true, activities: { where: { listingType: 'ACTIVITY' } } } } },
       // Stable pagination: id as secondary key breaks ties on nameEn so
       // a page-1+page-2 fetch can't double-return or skip rows.
       orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
@@ -2261,7 +2278,9 @@ export class AdminService {
     return this.prisma.client.category.findMany({
       include: {
         parent: { select: { nameEn: true } },
-        _count: { select: { activities: true, children: true } },
+        // The "Activities" column: hotel rows are not counted, so the Hotels
+        // category shows 0. The delete guard below counts every listing.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, children: true } },
       },
       // Stable pagination — id as tie-breaker on nameEn.
       orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
@@ -2271,13 +2290,32 @@ export class AdminService {
   }
 
   async createCategory(dto: CreateCategoryDto) {
+    // No sub-categories under Hotels.
+    if (dto.parentId === HOTELS_CATEGORY_ID) throw hotelsCategoryLocked();
     const result = await this.prisma.client.category.create({ data: dto });
     void this.refCache.invalidate('categories');
     return result;
   }
 
   async updateCategory(id: string, dto: UpdateCategoryDto) {
-    const result = await this.prisma.client.category.update({ where: { id }, data: dto });
+    if (dto.parentId === HOTELS_CATEGORY_ID) throw hotelsCategoryLocked();
+    let data: UpdateCategoryDto = dto;
+    if (id === HOTELS_CATEGORY_ID) {
+      const current = await this.prisma.client.category.findUnique({
+        where: { id },
+        select: { nameEn: true, nameAr: true, slug: true, image: true, parentId: true },
+      });
+      if (current) {
+        // The admin page sends the names and the slug with every save, so a
+        // field counts as changed only when it differs from what is stored.
+        const changed =
+          (['nameEn', 'nameAr', 'slug', 'image'] as const).some((k) => dto[k] !== undefined && dto[k] !== current[k]) ||
+          (dto.parentId !== undefined && (dto.parentId || null) !== current.parentId);
+        if (changed) throw hotelsCategoryLocked();
+        data = { commissionPct: dto.commissionPct };
+      }
+    }
+    const result = await this.prisma.client.category.update({ where: { id }, data });
     void this.refCache.invalidate('categories');
     return result;
   }
@@ -2288,6 +2326,7 @@ export class AdminService {
       include: { _count: { select: { activities: true, children: true } } },
     });
     if (!category) throw new NotFoundException('Category not found');
+    if (id === HOTELS_CATEGORY_ID) throw hotelsCategoryLocked();
     if (category._count.activities > 0 || category._count.children > 0) {
       throw new NotFoundException('Cannot delete category with activities or subcategories');
     }
@@ -2301,7 +2340,9 @@ export class AdminService {
     return this.prisma.client.city.findMany({
       include: {
         country: { select: { nameEn: true, isoCode: true } },
-        _count: { select: { activities: true } },
+        // The "Activities" column: hotel rows are not counted. The delete
+        // guard below counts every listing, hotels included.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } } } },
       },
       orderBy: { nameEn: 'asc' },
     });
@@ -2645,8 +2686,9 @@ export class AdminService {
 
   // ─── Activity Single + Edit by Admin ───────────────────────────
   async getActivity(id: string) {
+    // A hotel id is "not found" here: hotels are read on /admin/hotels/:id.
     const activity = await this.prisma.client.activity.findUnique({
-      where: { id },
+      where: { id, listingType: 'ACTIVITY' },
       include: {
         vendor: { select: { businessNameEn: true, slug: true, countryId: true } },
         country: { select: { id: true, nameEn: true, currencyCode: true } },
@@ -2659,8 +2701,12 @@ export class AdminService {
   }
 
   async updateActivity(id: string, dto: UpdateActivityDto) {
-    const activity = await this.prisma.client.activity.findUnique({ where: { id } });
+    // A hotel row is never edited here: its price, capacity and booking fields
+    // are kept by the hotel code.
+    const activity = await this.prisma.client.activity.findUnique({ where: { id, listingType: 'ACTIVITY' } });
     if (!activity) throw new NotFoundException('Activity not found');
+
+    assertNotHotelsCategory(dto.categoryId, dto.subCategoryId);
 
     // HOURLY time config must remain internally consistent (duration ≤ window).
     // Merge DTO values with existing values so partial PATCHes still validate.
@@ -3873,18 +3919,31 @@ export class AdminService {
   // ─── Admin Notifications (counts) ─────────────────────────────
   async getNotificationCounts(adminUserId?: string) {
     const db = this.prisma.client;
-    const [pendingVendors, pendingActivities, pendingCoupons, unreadNotifications] = await Promise.all([
+    const [pendingVendors, pendingActivities, pendingHotels, pendingCoupons, unreadNotifications] = await Promise.all([
       db.vendor.count({ where: { status: 'PENDING' } }),
-      db.activity.count({ where: { status: 'PENDING' } }),
+      db.activity.count({ where: { listingType: 'ACTIVITY', status: 'PENDING' } }),
+      // A hotel needs an admin when the hotel itself is waiting for approval
+      // or one of its room types is. Removed room types do not count.
+      db.activity.count({
+        where: {
+          listingType: 'HOTEL',
+          deletedAt: null,
+          OR: [
+            { status: 'PENDING' },
+            { hotelRoomTypes: { some: { status: 'PENDING', deletedAt: null } } },
+          ],
+        },
+      }),
       db.coupon.count({ where: { status: 'PENDING' } }),
       adminUserId ? db.notification.count({ where: { userId: adminUserId, read: false } }) : Promise.resolve(0),
     ]);
     return {
       pendingVendors,
       pendingActivities,
+      pendingHotels,
       pendingCoupons,
       unreadNotifications,
-      total: pendingVendors + pendingActivities + pendingCoupons,
+      total: pendingVendors + pendingActivities + pendingHotels + pendingCoupons,
     };
   }
 
@@ -3911,7 +3970,8 @@ export class AdminService {
         take,
       }),
       db.activity.findMany({
-        where: { OR: [
+        // Activities only: a result opens /admin/activities/<id>.
+        where: { listingType: 'ACTIVITY', OR: [
           { titleEn: { contains: search, mode: 'insensitive' } },
           { titleAr: { contains: search, mode: 'insensitive' } },
         ]},
@@ -3941,8 +4001,10 @@ export class AdminService {
   }
 
   async bulkUpdateActivityStatus(activityIds: string[], status: string) {
+    // Hotel ids are skipped: a hotel goes live only through its own status
+    // route, which checks that it is ready.
     const result = await this.prisma.client.activity.updateMany({
-      where: { id: { in: activityIds } },
+      where: { id: { in: activityIds }, listingType: 'ACTIVITY' },
       data: { status: status as any },
     });
     return { updated: result.count };
@@ -4065,7 +4127,8 @@ export class AdminService {
       include: {
         user: { select: { fullName: true, email: true } },
         country: { select: { nameEn: true } },
-        _count: { select: { activities: true, bookings: true } },
+        // Activities only, as on the vendors table.
+        _count: { select: { activities: { where: { listingType: 'ACTIVITY' } }, bookings: true } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
@@ -4077,6 +4140,7 @@ export class AdminService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 1_000;
     return this.prisma.client.activity.findMany({
+      where: { listingType: 'ACTIVITY' },
       include: {
         vendor: { select: { businessNameEn: true } },
         country: { select: { nameEn: true } },

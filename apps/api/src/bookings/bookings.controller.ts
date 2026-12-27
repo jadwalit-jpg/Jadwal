@@ -201,7 +201,7 @@ export class BookingsController {
     // Verify coupon belongs to the activity's vendor (vendor-specific coupons)
     if (coupon.vendorId) {
       const activity = await db.activity.findUnique({
-        where: { id: activityId },
+        where: { id: activityId, listingType: 'ACTIVITY' },
         select: { vendorId: true },
       });
       if (!activity) throw new BusinessBadRequestException('ACTIVITY.NOT_FOUND', 'Activity not found');

@@ -292,6 +292,7 @@ model City {
   lat         Float?     // city centre latitude (for geo-matching)
   lng         Float?     // city centre longitude (for geo-matching)
   activities  Activity[]
+  areas       Area[]
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -357,6 +358,13 @@ model Activity {
   // For DAILY: activeDays = valid check-in days only
   // For HOURLY: activeDays = days the activity runs
   activeDays        String[]           @default([])
+  /// What kind of listing this row is. ACTIVITY (default) is everything that
+  /// existed before hotels. A HOTEL row is sold by room type and rate (the
+  /// Hotel* models below) and is never returned by, or bookable through, the
+  /// activity endpoints: each of them filters on this column.
+  listingType       ListingType        @default(ACTIVITY)
+  hotelDetails      HotelDetails?
+  hotelRoomTypes    HotelRoomType[]
   bookings          Booking[]
   reviews           Review[]
   likes             Like[]
@@ -381,7 +389,13 @@ model Activity {
   @@index([slug])
   @@index([status, createdAt])
   @@index([deletedAt])
+  @@index([listingType, status])
   @@map("activities")
+}
+
+enum ListingType {
+  ACTIVITY
+  HOTEL
 }
 
 
@@ -856,6 +870,11 @@ model PlatformSettings {
   /// (that run − 30 days), and never moved again — so the launch backlog is
   /// fixed and cannot widen later. Null = not initialised yet.
   reviewAskFloor        DateTime?
+  /// The one switch for hotels on the customer side ("Stays"). Off by default.
+  /// While false no Stays page, menu entry or hotel booking endpoint is open;
+  /// the vendor and admin hotel editors work either way so hotels can be
+  /// loaded before launch. Toggled on the admin Settings page.
+  staysEnabled          Boolean  @default(false)
   updatedAt             DateTime @updatedAt
 
   @@map("platform_settings")
@@ -1161,4 +1180,156 @@ enum EmailOutboxStatus {
   PENDING   // awaiting (or between) send attempts
   SENT      // delivered to SES
   FAILED    // gave up after the max attempts — needs ops attention
+}
+
+// ─── Hotels ─────────────────────────────────────────────────────────────────
+// A hotel is an Activity row with listingType = HOTEL, so vendor, city, photos,
+// approval, bookings, payments, payouts and reviews work on it unchanged. What
+// a single listing price cannot express lives in the models below: room types,
+// two rates per room type, prices on chosen dates and rooms closed for sale.
+
+/// An area inside a city (The Pearl, West Bay, Lusail ...). Managed by admins.
+/// Used by hotels and the Stays search only; activities keep using City.
+model Area {
+  id         String         @id @default(uuid())
+  cityId     String
+  city       City           @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  nameEn     String         @db.VarChar(80)
+  nameAr     String         @db.VarChar(80)
+  sortOrder  Int            @default(0)
+  hotels     HotelDetails[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([cityId, nameEn])
+  @@index([cityId, sortOrder])
+  @@map("areas")
+}
+
+/// Hotel-wide settings, one row per HOTEL listing.
+model HotelDetails {
+  id                 String   @id @default(uuid())
+  activityId         String   @unique
+  activity           Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  /// Official star class, 1-5. Set by an admin only.
+  starRating         Int?
+  /// Codes from the fixed list in src/hotels/hotel-constants.ts.
+  amenities          String[] @default([])
+  /// Children younger than this age stay free in the room. 0 = no free age.
+  kidsFreeUnderAge   Int      @default(0)
+  /// When true, children under the free age are not counted in the room's
+  /// maximum number of kids.
+  freeKidsDontCount  Boolean  @default(false)
+  /// Price of one extra bed per night. Null = the hotel offers no extra beds.
+  extraBedPrice      Decimal? @db.Decimal(10, 2)
+  /// Breakfast price per ROOM per night. Null = no breakfast option.
+  breakfastPrice     Decimal? @db.Decimal(10, 2)
+  /// Refundable rate: free cancellation until this many hours before check-in.
+  freeCancelHours    Int      @default(24)
+  /// Commission of this hotel. Admin only; never returned to the vendor or the
+  /// public. Null = fall back to vendor, category, then platform default.
+  commissionPct      Decimal? @db.Decimal(5, 2)
+  areaId             String?
+  area               Area?    @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([areaId])
+  @@map("hotel_details")
+}
+
+/// A kind of room the hotel sells (Standard, Deluxe, Suite ...).
+model HotelRoomType {
+  id             String               @id @default(uuid())
+  activityId     String
+  activity       Activity             @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  nameEn         String               @db.VarChar(120)
+  nameAr         String               @db.VarChar(120)
+  descriptionEn  String               @db.VarChar(2000)
+  descriptionAr  String               @db.VarChar(2000)
+  photos         String[]             @default([])
+  /// Code from the fixed bed-type list in src/hotels/hotel-constants.ts.
+  bedType        String               @db.VarChar(30)
+  sizeSqm        Int?
+  /// The nightly price covers this many adults.
+  baseAdults     Int                  @default(2)
+  maxAdults      Int                  @default(2)
+  maxKids        Int                  @default(0)
+  maxExtraBeds   Int                  @default(0)
+  /// How many rooms of this type the hotel has.
+  totalRooms     Int
+  minNights      Int                  @default(1)
+  sortOrder      Int                  @default(0)
+  /// PENDING until an admin approves it; BLOCKED = refused (see statusReason);
+  /// INACTIVE = switched off by the hotel or an admin.
+  status         ActivityStatus       @default(PENDING)
+  statusReason   String?              @db.VarChar(500)
+  /// First approval. A room type that was approved once may be switched off
+  /// and on again by the hotel without a new review.
+  approvedAt     DateTime?
+  rates          HotelRoomRate[]
+  datePrices     HotelRoomDatePrice[]
+  blocks         HotelRoomBlock[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  /// Soft delete: a removed room type keeps its row for past bookings.
+  deletedAt      DateTime?
+
+  @@index([activityId, deletedAt, sortOrder])
+  @@index([status])
+  @@map("hotel_room_types")
+}
+
+enum HotelRateKind {
+  REFUNDABLE
+  NON_REFUNDABLE
+}
+
+/// The base nightly price of one rate of a room type. At most one row per kind.
+model HotelRoomRate {
+  id             String        @id @default(uuid())
+  roomTypeId     String
+  roomType       HotelRoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  kind           HotelRateKind
+  pricePerNight  Decimal       @db.Decimal(10, 2)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([roomTypeId, kind])
+  @@map("hotel_room_rates")
+}
+
+/// Weekend / holiday prices of a room type on one date: a price per rate, a
+/// higher minimum stay, or both. A null price means "use the rate's base
+/// price"; a null minNights means "use the room type's minimum".
+model HotelRoomDatePrice {
+  id                  String        @id @default(uuid())
+  roomTypeId          String
+  roomType            HotelRoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  date                DateTime      @db.Date
+  refundablePrice     Decimal?      @db.Decimal(10, 2)
+  nonRefundablePrice  Decimal?      @db.Decimal(10, 2)
+  minNights           Int?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@unique([roomTypeId, date])
+  @@map("hotel_room_date_prices")
+}
+
+/// Rooms of a type taken off sale for the nights startDate..endDate (both
+/// inclusive). rooms = how many are closed; null = all of them.
+model HotelRoomBlock {
+  id          String        @id @default(uuid())
+  roomTypeId  String
+  roomType    HotelRoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  startDate   DateTime      @db.Date
+  endDate     DateTime      @db.Date
+  rooms       Int?
+  note        String?       @db.VarChar(200)
+  createdAt   DateTime      @default(now())
+
+  @@index([roomTypeId, startDate, endDate])
+  @@map("hotel_room_blocks")
 }
