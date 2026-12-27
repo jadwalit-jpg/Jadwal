@@ -93,6 +93,12 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore(actions)"
+    # init, analyze and upload-sarif must always be the same version, so they move
+    # in one PR (separate PRs each fail CodeQL: #805/#806, #818/#819).
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
 
   # ─── Docker base images ───────────────────────────────────────────
   # Each Dockerfile is its own entry. Dependabot updates the FROM
