@@ -33,6 +33,13 @@ updates:
       # eslint 10 fails the repo's Lint job (#626); needs its own config work.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
+      # Prisma 8 is a planned migration: the prisma CLI/client must stay in
+      # lockstep with apps/api/Dockerfile.migrations (checked in ci.yml), so a
+      # lone bump fails Type Check and the schema check (#814, 2026-12-27).
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
     # Dependabot assigns each update to the FIRST group that matches it, so the
     # specific groups must come BEFORE the catch-all. With minor-and-patch first
     # (as it was), it swallowed everything: #705 (2026-10-21) bundled next
