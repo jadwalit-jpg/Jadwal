@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
@@ -329,13 +330,13 @@ export default function RequestsTab() {
                               {bank.bankName ?? 'Bank set'}
                             </p>
                             {req.vendor?.slug ? (
-                              <a
-                                href={`/admin/vendors`}
+                              <Link
+                                href="/admin/vendors"
                                 className="inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400 hover:underline"
                               >
                                 <Landmark className="h-3 w-3" aria-hidden="true" />
                                 View destination in vendor settings
-                              </a>
+                              </Link>
                             ) : null}
                           </div>
                         ) : (

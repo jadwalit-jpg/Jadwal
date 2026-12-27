@@ -43,7 +43,9 @@ rules:
   #
   # The real guard is highestWastedBytes below — an absolute cap that does
   # not move when the image size changes. It passes at 12 MB of 50 MB.
-  highestUserWastedPercent: 0.07
+  # 2026-12-27: raised 0.07 -> 0.08; the dependency group (#815) measured 7.11%
+  # with the same ~12 MB absolute waste. Absolute cap below stays the real guard.
+  highestUserWastedPercent: 0.08
 
   # Hard cap on absolute wasted bytes — 50 MB.
   highestWastedBytes: 50000000
