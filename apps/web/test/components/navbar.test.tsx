@@ -49,7 +49,7 @@ import { LandingNavProvider, type LandingNavItem } from '@/context/landing-nav-c
 
 const LANDINGS: LandingNavItem[] = [
   { slug: 'desert-safari-qatar', h1: { en: 'Desert Safari in Qatar', ar: 'سفاري الصحراء في قطر' } },
-  { slug: 'water-activities-qatar', h1: { en: 'Water Sports & Boat Trips in Qatar', ar: 'الرياضات المائية ورحلات القوارب في قطر' } },
+  { slug: 'water-activities-qatar', h1: { en: 'Water Sports in Qatar', ar: 'الرياضات المائية في قطر' } },
 ];
 const withLandings = (ui: React.ReactElement) => <LandingNavProvider items={LANDINGS}>{ui}</LandingNavProvider>;
 
@@ -144,7 +144,7 @@ describe('<Navbar />', () => {
       // Crawlable: the links exist while the menu is closed (just hidden).
       expect(Array.from(menu.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
         ['Desert Safari in Qatar', '/desert-safari-qatar'],
-        ['Water Sports & Boat Trips in Qatar', '/water-activities-qatar'],
+        ['Water Sports in Qatar', '/water-activities-qatar'],
       ]);
       expect(menu.className).toContain('invisible');
 
