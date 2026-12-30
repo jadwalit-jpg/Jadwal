@@ -57,6 +57,16 @@ describe('<Stepper />', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('is 44px to tap on a phone and keeps its 34px size from sm up', () => {
+    render(<Stepper value={2} editable ariaLabel="Guests" />);
+    for (const name of [/decrease/i, /increase/i]) {
+      expect(screen.getByRole('button', { name })).toHaveClass('h-11', 'w-11', 'sm:h-[34px]', 'sm:w-[34px]');
+    }
+    expect(screen.getByRole('spinbutton', { name: /guests/i })).toHaveClass('h-11', 'w-11', 'sm:h-[34px]', 'sm:w-[52px]');
+    // 44 + 6 + 44 + 6 + 44 = 144px, the width the 34px controls had with a 12px gap.
+    expect(screen.getByRole('group', { name: /guests/i })).toHaveClass('gap-1.5', 'sm:gap-3');
+  });
+
   it('disables BOTH buttons when `disabled` prop is set', async () => {
     const user = userEvent.setup();
     const onChange = jest.fn();

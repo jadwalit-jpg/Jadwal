@@ -4,8 +4,8 @@ import { createContext, useCallback, useContext, useLayoutEffect, useTransition 
 import { useRouter } from 'next/navigation';
 import { I18nextProvider } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
-import i18n, { type Lang, isLang, readLangClient } from '@/lib/i18n';
-import { isLocalizablePath, localePath, stripLocalePrefix } from '@/lib/locale-path';
+import i18n, { type Lang, isLang, persistLang, readLangClient, readLangCookieClient } from '@/lib/i18n';
+import { hasArPrefix, isLocalizablePath, localePath, stripLocalePrefix } from '@/lib/locale-path';
 import { cn } from '@/lib/utils';
 
 /**
@@ -78,6 +78,15 @@ export function I18nProvider({
     }
     document.documentElement.lang = i18n.language;
     document.documentElement.dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
+    // A visitor who arrives on an /ar link is reading Arabic but never
+    // "changed" language, so nothing has saved that choice yet. Save it here:
+    // pages with no /ar address (login, My Bookings, the payment return page)
+    // take their language from the cookie alone, and without it they loaded in
+    // English for this visitor. Only an /ar address writes it; an English
+    // address never overwrites a stored choice.
+    if (hasArPrefix(window.location.pathname) && readLangCookieClient() !== 'ar') {
+      persistLang('ar');
+    }
   }, [desired]);
 
   // The user-facing switch. Client text + <html dir/lang> flip synchronously

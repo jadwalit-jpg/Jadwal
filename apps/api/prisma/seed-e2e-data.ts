@@ -104,6 +104,34 @@ const E2E_EXTRAS = [
   { name: 'Lunch box', nameAr: 'وجبة غداء', price: 50, perPerson: true },
   { name: 'Photographer', nameAr: 'مصور', price: 200 },
 ];
+// ─── Phone-layout fixture (apps/web/e2e/phone-layout.spec.ts) ───────────
+// One listing whose every customer-visible text is as awkward as a vendor can
+// make it: the address is a pasted Google Maps link of about 300 characters
+// (what made a real listing page wider than the phone), the titles are long
+// (the Arabic one is over 80 characters), and the description, the inclusions,
+// the add-ons and a review hold words that have no space to break at. A
+// completed booking puts the same listing in My Bookings. Not featured, so the
+// home page row and the featured-order spec are unaffected.
+const PHONE_SLUG = 'e2e-phone-layout';
+const PHONE_BOOKING_REF = 'JDWL-E2EPHONE';
+const PHONE_LONG_WORD = 'Unbroken' + 'LongWordWithNoSpaces'.repeat(6);
+const PHONE_MAPS_URL =
+  'https://www.google.com/maps/place/Phone+Layout+Check+Villa/@25.2854473,51.5310398,17z/data=' +
+  '!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d25.2854473!4d51.5310398!16s'.repeat(4);
+const PHONE_TITLE_EN = `Phone layout check villa with a private pool, garden majlis and ${PHONE_LONG_WORD.slice(0, 60)}`;
+const PHONE_TITLE_AR =
+  'فيلا فحص تنسيق الهاتف مع مسبح خاص ومجلس خارجي واسع ومنطقة شواء وملعب للأطفال تناسب العائلات والمجموعات الكبيرة في شمال قطر';
+const PHONE_EXTRAS = [
+  // price 0 = an inclusion ("What's included")
+  { name: `Outdoor dome tent ${PHONE_LONG_WORD.slice(0, 70)}`, nameAr: `خيمة خارجية على شكل قبة ${'ـ'.repeat(60)}واسعة`, price: 0, perPerson: false },
+  { name: '2. Kitchen and dining area', nameAr: '2. المطبخ ومنطقة تناول الطعام', price: 0, perPerson: false },
+  // No Arabic name: the Arabic page falls back to the English one (vendor data).
+  { name: 'Two master bedrooms with attached bathroom (king-size bed in each room)', price: 0, perPerson: false },
+  // paid add-ons
+  { name: `Private chef dinner ${PHONE_LONG_WORD.slice(0, 64)}`, nameAr: `عشاء مع طاهٍ خاص ${'ـ'.repeat(56)}للمجموعة`, price: 350, perPerson: false },
+  { name: 'Airport pick-up and drop-off in a seven-seat family car, per person', nameAr: 'التوصيل من وإلى المطار بسيارة عائلية بسبعة مقاعد، للشخص الواحد', price: 75, perPerson: true },
+];
+
 const CAL_SLUG = 'e2e-calendar-daily';
 const CAL_BOOKING_REF = 'JDWL-E2ECAL';
 /** Days from today. Far enough out to be unambiguous, close enough that the
@@ -1055,6 +1083,93 @@ async function main() {
     });
   }
 
+  // ─── Phone-layout fixture ─────────────────────────────────────────────
+  // See the constants block. Reset on every seed so the spec always measures
+  // the same awkward text.
+  const phoneDescEn =
+    `A fixed listing for the phone layout checks. The vendor pasted a link, ${PHONE_MAPS_URL}, and a word with no spaces, ` +
+    `${PHONE_LONG_WORD}, into the description. Neither may make the page wider than the phone.`;
+  const phoneDescAr =
+    `إعلان ثابت لفحص تنسيق الهاتف. لصق المورّد رابطاً ${PHONE_MAPS_URL} وكلمة بلا مسافات ` +
+    `${'مسبح' + 'ـ'.repeat(120) + 'خاص'} في الوصف، ويجب ألا يجعل أيٌّ منهما الصفحة أعرض من الهاتف.`;
+  const phoneFields = {
+    vendorId: vendorUser.vendorProfile.id,
+    countryId: country.id,
+    categoryId: category.id,
+    cityId: city.id,
+    titleEn: PHONE_TITLE_EN,
+    titleAr: PHONE_TITLE_AR,
+    descriptionEn: phoneDescEn,
+    descriptionAr: phoneDescAr,
+    pricePerPerson: 2500,
+    durationValue: null,
+    capacity: 50,
+    // No coordinates: the pasted link is the only location the vendor gave.
+    locationLat: 0,
+    locationLng: 0,
+    locationAddress: PHONE_MAPS_URL,
+    bookingType: 'DAILY' as const,
+    pricingModel: 'PER_UNIT' as const,
+    checkInTime: '15:00',
+    checkOutTime: '12:00',
+    hasUnits: true,
+    unitCount: 1,
+    unitCapacity: 50,
+    cancellationPolicy: 'NON_REFUNDABLE',
+    status: 'ACTIVE' as const,
+    isFeatured: false,
+    featuredOrder: null,
+    extraServices: PHONE_EXTRAS,
+    // Saved out of order on purpose: the page must show them Sunday to Saturday.
+    activeDays: ['FRI', 'SUN', 'TUE', 'MON', 'WED', 'SAT', 'THU'],
+    // Created long ago, like its booking below, so it is never one of the
+    // vendor's five newest listings. This fixture is for the customer pages;
+    // the vendor dashboard lists the five newest, and its rows do not wrap a
+    // 60-character word (responsive-layout-guard.spec.ts measures that page).
+    createdAt: new Date('2026-01-01T09:00:00.000Z'),
+  };
+  const phoneActivity = await prisma.activity.upsert({
+    where: { slug: PHONE_SLUG },
+    create: { slug: PHONE_SLUG, ...phoneFields },
+    update: phoneFields,
+  });
+  // The customer's own approved review, with a long comment. It also means My
+  // Bookings shows this stay as already rated, so the rate-your-trip specs
+  // keep finding their own bookings first.
+  const phoneReview = {
+    rating: 5,
+    text: `Lovely stay, thank you. Photos here: ${PHONE_MAPS_URL} and ${PHONE_LONG_WORD}`,
+    commentStatus: 'APPROVED',
+  };
+  await prisma.review.upsert({
+    where: { activityId_customerId: { activityId: phoneActivity.id, customerId: customerUser.id } },
+    create: { activityId: phoneActivity.id, customerId: customerUser.id, ...phoneReview },
+    update: phoneReview,
+  });
+  // Completed long ago and created long ago, so it is never the customer's
+  // newest booking in any status (other specs pick "the newest one").
+  const phoneStart = new Date('2026-01-10T12:00:00.000Z');
+  const phoneBooking = {
+    activityId: phoneActivity.id,
+    vendorId: vendorUser.vendorProfile.id,
+    customerId: customerUser.id,
+    startDatetime: phoneStart,
+    endDatetime: new Date(phoneStart.getTime() + 21 * 60 * 60 * 1000),
+    guests: 4,
+    bookingPhone: '+97455123456',
+    totalPrice: 2850,
+    serviceFee: 0,
+    status: 'COMPLETED' as const,
+    pointsAwarded: true,
+    selectedExtras: [{ name: PHONE_EXTRAS[3].name, nameAr: PHONE_EXTRAS[3].nameAr, price: 350, qty: 1, perPerson: false }],
+    createdAt: new Date('2026-01-02T09:00:00.000Z'),
+  };
+  await prisma.booking.upsert({
+    where: { ref: PHONE_BOOKING_REF },
+    create: { ref: PHONE_BOOKING_REF, ...phoneBooking },
+    update: phoneBooking,
+  });
+
   console.log('E2E data seeded:');
   console.log('  activities (5):    1 ACTIVE-HOURLY (e2e-activity) + 1 ACTIVE-HOURLY +');
   console.log('                     1 ACTIVE-DAILY + 1 PENDING-DAILY + 1 INACTIVE-HOURLY');
@@ -1071,6 +1186,7 @@ async function main() {
   console.log('  calendar fixture:  ' + CAL_SLUG + ' (1 unit, DAILY 14:00->11:00)');
   console.log('                     booked night ' + calBookedDate + ', vendor-closed ' + calBlockedDate);
   console.log('  vendor bank:       set (payout-eligible)');
+  console.log('  phone layout:      ' + PHONE_SLUG + ' (long link address, long titles) + booking ' + PHONE_BOOKING_REF);
 }
 
 main()

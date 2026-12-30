@@ -21,7 +21,7 @@ function VerifyEmailContent() {
     const token = searchParams.get('token');
     if (!token) {
       setStatus('error');
-      setErrorMsg('No verification token found in the link.');
+      setErrorMsg(t('auth.noVerificationToken'));
       return;
     }
 
@@ -38,7 +38,7 @@ function VerifyEmailContent() {
       .catch((err: unknown) => {
         router.replace('/verify-email');
         setStatus('error');
-        setErrorMsg(getApiError(err, 'Verification failed. The link may have expired.'));
+        setErrorMsg(getApiError(err, t('auth.verificationFailed')));
       });
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,7 +48,9 @@ function VerifyEmailContent() {
         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105"
         style={{ backgroundImage: "url('/images/login-bg.webp')" }}
       />
-      <div className="absolute inset-0 bg-black/25" />
+      {/* Phones: /40 as on /login and /register. The glass card has no
+          backdrop blur there, so the text needs a darker photo behind it. */}
+      <div className="absolute inset-0 bg-black/40 sm:bg-black/25" />
 
       <div className="relative z-10 flex min-h-svh items-center justify-center p-6">
         <div className="glass-surface w-full max-w-sm p-8 text-center">
@@ -62,7 +64,7 @@ function VerifyEmailContent() {
                   <div className="w-6 h-6 border-2 border-blue-400/40 border-t-blue-400 rounded-full animate-spin" />
                 </div>
                 <h2 className="text-xl font-bold text-white mb-2">{t('auth.verifyingEmail')}</h2>
-                <p className="text-sm text-white/40">{t('auth.justAMoment')}</p>
+                <p className="text-sm text-white/60 sm:text-white/40">{t('auth.justAMoment')}</p>
               </>
             )}
 
@@ -74,7 +76,7 @@ function VerifyEmailContent() {
                   </svg>
                 </div>
                 <h2 className="text-xl font-bold text-white mb-2">{t('auth.emailVerified')}</h2>
-                <p className="text-sm text-white/40">{t('auth.allSet')}</p>
+                <p className="text-sm text-white/60 sm:text-white/40">{t('auth.allSet')}</p>
               </>
             )}
 
@@ -86,10 +88,10 @@ function VerifyEmailContent() {
                   </svg>
                 </div>
                 <h2 className="text-xl font-bold text-white mb-2">{t('auth.linkInvalidOrExpired')}</h2>
-                <p className="text-sm text-white/40 mb-6">{errorMsg}</p>
+                <p className="text-sm text-white/60 sm:text-white/40 mb-6">{errorMsg}</p>
                 <Link
                   href="/register"
-                  className="inline-block px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-all"
+                  className="inline-block min-h-11 px-6 py-3 sm:min-h-0 sm:py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-all"
                 >
                   {t('auth.backToSignUp')}
                 </Link>

@@ -138,6 +138,9 @@ export default function CustomSelect({
     ? disabledPlaceholder
     : value ? selectedLabel : placeholder;
 
+  // `cphone:` classes below apply on customer pages at phone width only (44px
+  // rows and trigger); the admin and vendor screens that share this select
+  // keep their sizes.
   const dropdown = (
     <>
       {open && !disabled && (
@@ -151,7 +154,7 @@ export default function CustomSelect({
               <button
                 type="button"
                 onClick={() => { onChange(''); setOpen(false); }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 text-sm transition-colors hover:bg-sky-50 dark:hover:bg-slate-700/60
+                className={`w-full flex items-center justify-between px-4 py-2.5 cphone:min-h-11 text-sm transition-colors hover:bg-sky-50 dark:hover:bg-slate-700/60
                   ${!value ? 'text-sky-600 dark:text-blue-400 font-medium' : 'text-gray-400 dark:text-slate-500'}`}
               >
                 {placeholder}
@@ -162,7 +165,7 @@ export default function CustomSelect({
             {grouped.map(({ group, items }) => (
               <div key={group ?? '__ungrouped'}>
                 {group && (
-                  <div className="px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500">
+                  <div className="px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest cphone:rtl:tracking-normal text-gray-400 dark:text-slate-500">
                     {group}
                   </div>
                 )}
@@ -171,7 +174,7 @@ export default function CustomSelect({
                     key={opt.value}
                     type="button"
                     onClick={() => { onChange(opt.value); setOpen(false); }}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 text-sm transition-colors hover:bg-sky-50 dark:hover:bg-slate-700/60
+                    className={`w-full flex items-center justify-between px-4 py-2.5 cphone:min-h-11 text-sm transition-colors hover:bg-sky-50 dark:hover:bg-slate-700/60
                       ${group ? 'ps-6' : ''}
                       ${value === opt.value ? 'text-sky-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-slate-300'}`}
                   >
@@ -199,7 +202,7 @@ export default function CustomSelect({
         type="button"
         disabled={disabled}
         onClick={handleOpen}
-        className={`w-full flex items-center justify-between text-sm outline-none transition-colors
+        className={`w-full flex items-center justify-between cphone:min-h-11 text-sm outline-none transition-colors
           ${seamless
             ? `px-5 py-4 bg-transparent ${disabled
                 ? 'opacity-50 cursor-not-allowed text-gray-400 dark:text-slate-500'

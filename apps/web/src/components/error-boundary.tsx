@@ -1,6 +1,7 @@
 'use client';
 
 import { Component, type ReactNode } from 'react';
+import i18n from '@/lib/i18n';
 
 /**
  * Root-level React error boundary.
@@ -126,6 +127,11 @@ export class ErrorBoundary extends Component<Props, State> {
 
     if (this.props.fallback) return this.props.fallback;
 
+    // This boundary sits outside I18nProvider (and a class cannot use the
+    // hook), so the text comes from the i18n singleton. The fallback only ever
+    // renders in the browser, where the singleton holds the page's language.
+    const t = (key: string) => i18n.t(key);
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-jadwal-bg px-6">
         <div className="max-w-md w-full text-center space-y-6">
@@ -147,26 +153,27 @@ export class ErrorBoundary extends Component<Props, State> {
             </svg>
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-jadwal-text">Something went wrong</h1>
+            <h1 className="text-2xl font-bold text-jadwal-text">{t('error.title')}</h1>
             <p className="text-sm text-jadwal-text-muted leading-relaxed">
-              We hit an unexpected error and have logged it for review. You can try again
-              or reload the page.
+              {t('error.boundaryMessage')}
             </p>
           </div>
+          {/* max-sm, not cphone: the customer-page marker is one of the children
+              this fallback replaced, so the global phone rules no longer apply. */}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
               type="button"
               onClick={this.handleReset}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"
+              className="max-sm:min-h-11 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"
             >
-              Try again
+              {t('error.tryAgain')}
             </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-xl border border-jadwal-border-strong hover:bg-jadwal-surface-muted text-jadwal-text text-sm font-semibold transition-colors"
+              className="max-sm:min-h-11 px-5 py-2.5 rounded-xl border border-jadwal-border-strong hover:bg-jadwal-surface-muted text-jadwal-text text-sm font-semibold transition-colors"
             >
-              Reload page
+              {t('error.reload')}
             </button>
           </div>
         </div>

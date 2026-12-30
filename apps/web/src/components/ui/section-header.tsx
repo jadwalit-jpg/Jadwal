@@ -25,7 +25,8 @@ export function SectionHeader({
   const Chevron = rtl ? ChevronLeft : ChevronRight;
   return (
     <div className={cn('flex items-end justify-between gap-3 mb-5', className)}>
-      <h2 className="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.6px] sm:tracking-[-0.8px] text-jadwal-text leading-[1.15] m-0">
+      {/* ltr: only. Negative letter-spacing squeezes joined Arabic letters. */}
+      <h2 className="min-w-0 font-display text-[22px] sm:text-[26px] font-semibold ltr:tracking-[-0.6px] sm:ltr:tracking-[-0.8px] text-jadwal-text leading-[1.15] m-0">
         {title}
       </h2>
       {action ? (
@@ -33,7 +34,9 @@ export function SectionHeader({
       ) : seeAllHref && seeAllLabel ? (
         <Link
           href={seeAllHref}
-          className="inline-flex items-center gap-1 text-sm font-medium text-jadwal-primary hover:underline"
+          // Phones: a 44px tap area around the one line of text. The negative
+          // margin keeps the text where it was.
+          className="inline-flex shrink-0 items-center gap-1 cphone:min-h-11 cphone:-my-3 text-sm font-medium text-jadwal-primary hover:underline"
         >
           {seeAllLabel}
           <Chevron className="h-[14px] w-[14px]" aria-hidden="true" />

@@ -18,7 +18,7 @@ import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
 import api from '@/lib/api';
-import { getApiError } from '@/lib/api-error';
+import { getApiError, validationMessage } from '@/lib/api-error';
 import { validatePassword } from '@/lib/validation';
 
 export default function ChangePasswordPage() {
@@ -52,7 +52,7 @@ export default function ChangePasswordPage() {
     }
 
     const pwCheck = validatePassword(newPassword);
-    if (!pwCheck.valid) { setError(pwCheck.error); return; }
+    if (!pwCheck.valid) { setError(validationMessage(pwCheck, t)); return; }
 
     if (newPassword !== confirmPassword) {
       setError(t('auth.toast.passwordsNoMatch'));
@@ -82,12 +82,15 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="min-h-screen bg-jadwal-bg">
-      <div className="mx-auto w-full max-w-md px-5 py-8 sm:py-12">
+      {/* pb-24 on phones: the page ends at the submit button and the floating
+          WhatsApp button would sit on its corner. */}
+      <div className="mx-auto w-full max-w-md px-5 pt-8 pb-24 sm:py-12">
+        {/* 44px tap area, same place: the padding is taken back from the margins. */}
         <Link
           href="/profile"
-          className="inline-flex items-center gap-2 text-sm text-jadwal-text-muted hover:text-jadwal-text mb-6 transition-colors"
+          className="inline-flex items-center gap-2 min-h-11 -mt-3 mb-3 py-3 pe-3 text-sm text-jadwal-text-muted hover:text-jadwal-text transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           {t('common.back', { defaultValue: 'Back' })}
         </Link>
 
@@ -130,7 +133,7 @@ export default function ChangePasswordPage() {
                   aria-label={showCurrent
                     ? t('changePassword.hideCurrent', { defaultValue: 'Hide current password' })
                     : t('changePassword.showCurrent', { defaultValue: 'Show current password' })}
-                  className="absolute inset-e-3 top-1/2 -translate-y-1/2 text-jadwal-text-muted hover:text-jadwal-text cursor-pointer"
+                  className="absolute inset-y-0 -inset-e-0.5 grid w-11 place-items-center text-jadwal-text-muted hover:text-jadwal-text cursor-pointer"
                 >
                   {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -151,9 +154,10 @@ export default function ChangePasswordPage() {
                   minLength={8}
                   maxLength={128}
                   placeholder={t('auth.passwordHint')}
+                  aria-describedby="cp-new-hint"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-4 py-3 pe-12 bg-jadwal-surface-muted border border-jadwal-border-subtle rounded-xl text-sm text-jadwal-text outline-none focus:border-jadwal-accent focus:ring-1 focus:ring-jadwal-accent transition-all placeholder:text-jadwal-text-muted/50"
+                  className="w-full px-4 py-3 pe-12 bg-jadwal-surface-muted border border-jadwal-border-subtle rounded-xl text-sm text-jadwal-text outline-none focus:border-jadwal-accent focus:ring-1 focus:ring-jadwal-accent transition-all placeholder:text-jadwal-text-muted/50 max-sm:placeholder:text-transparent"
                 />
                 <button
                   type="button"
@@ -161,11 +165,14 @@ export default function ChangePasswordPage() {
                   aria-label={showNew
                     ? t('changePassword.hideNew', { defaultValue: 'Hide new password' })
                     : t('changePassword.showNew', { defaultValue: 'Show new password' })}
-                  className="absolute inset-e-3 top-1/2 -translate-y-1/2 text-jadwal-text-muted hover:text-jadwal-text cursor-pointer"
+                  className="absolute inset-y-0 -inset-e-0.5 grid w-11 place-items-center text-jadwal-text-muted hover:text-jadwal-text cursor-pointer"
                 >
                   {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {/* Phones: fields are 16px there and the hint no longer fits inside
+                  one, so it is shown under the field instead. */}
+              <p id="cp-new-hint" className="sm:hidden text-xs text-jadwal-text-muted">{t('auth.passwordHint')}</p>
             </div>
 
             <div className="space-y-1.5">

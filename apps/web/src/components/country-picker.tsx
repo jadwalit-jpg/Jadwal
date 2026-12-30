@@ -110,7 +110,7 @@ export function CountryPicker({ variant = 'desktop', isOpaque = true, onSelect }
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 max-sm:min-h-11 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
         >
           <span className="flex items-center gap-3">
             <MapPin aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
@@ -127,7 +127,7 @@ export function CountryPicker({ variant = 'desktop', isOpaque = true, onSelect }
                   key={c.id}
                   type="button"
                   onClick={() => select(c)}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 max-sm:min-h-11 text-sm transition-colors ${
                     isActive
                       ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold'
                       : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'

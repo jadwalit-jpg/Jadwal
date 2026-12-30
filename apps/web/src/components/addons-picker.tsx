@@ -10,14 +10,14 @@
  *                 "per person" label
  *   per booking → a checkbox row
  *
- * Arabic pages show the add-on's Arabic name (`localized`).
+ * Arabic pages show the add-on's Arabic name (`localized`) and the amounts the
+ * Arabic way ("100 ر.ق"). A long name wraps on a phone instead of being cut.
  */
 import { useTranslation } from 'react-i18next';
 import { Check, Minus, Plus } from 'lucide-react';
 import { localized } from '@/lib/localize';
 import { extraMode, paidExtrasOf, type ExtraService } from '@/lib/booking-extras';
-
-const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+import { currencyLabel, formatAmount, formatMoney } from '@/lib/money';
 
 export interface AddonsPickerProps {
   extras: readonly ExtraService[] | null | undefined;
@@ -32,7 +32,11 @@ export interface AddonsPickerProps {
 }
 
 export function AddonsPicker({ extras, selected, guests, currency, onChange, idPrefix = 'addon', heading = true }: AddonsPickerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+  // Display only: "QAR 100" in English, "100 ر.ق" in Arabic.
+  const money = (n: number) => formatMoney(n, currency, lang);
+  const currencyName = currencyLabel(currency, lang);
   const paid = paidExtrasOf(extras);
   if (paid.length === 0) return null;
   const g = Math.max(1, guests);
@@ -68,11 +72,11 @@ export function AddonsPicker({ extras, selected, guests, currency, onChange, idP
                   className="flex w-full min-h-[56px] items-center justify-between gap-3 px-3 py-2.5 text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-xl"
                 >
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-900 dark:text-white">
-                      {t('booking.addonWholeGroup', { name, price: money(svc.price), currency, defaultValue: 'Upgrade to {{name}} · +{{currency}} {{price}} per person' })}
+                    <span className="user-text block text-sm font-medium text-gray-900 dark:text-white">
+                      {t('booking.addonWholeGroup', { name, price: formatAmount(svc.price), currency: currencyName, defaultValue: 'Upgrade to {{name}} · +{{currency}} {{price}} per person' })}
                     </span>
                     <span className="block text-xs text-gray-500 dark:text-slate-400">
-                      {t('booking.addonWholeGroupHint', { count: g, total: money(total), currency, defaultValue: '× {{count}} guests · +{{currency}} {{total}}' })}
+                      {t('booking.addonWholeGroupHint', { count: g, total: formatAmount(total), currency: currencyName, defaultValue: '× {{count}} guests · +{{currency}} {{total}}' })}
                     </span>
                   </span>
                   <span
@@ -90,10 +94,10 @@ export function AddonsPicker({ extras, selected, guests, currency, onChange, idP
             return (
               <li key={svc.name} data-testid={testId} data-mode="perPerson" className={`${rowCls} flex items-center justify-between gap-3 px-3 py-2`}>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{name}</p>
+                  <p className="user-text text-sm font-medium text-gray-900 dark:text-white sm:truncate">{name}</p>
                   <p className="text-xs text-gray-500 dark:text-slate-400">
-                    {currency} {money(svc.price)} · {t('booking.addonPerPerson', { defaultValue: 'per person' })}
-                    {on ? <span className="font-medium text-gray-700 dark:text-slate-200"> · +{currency} {money(svc.price * qty)}</span> : null}
+                    {money(svc.price)} · {t('booking.addonPerPerson', { defaultValue: 'per person' })}
+                    {on ? <span className="font-medium text-gray-700 dark:text-slate-200"> · +{money(svc.price * qty)}</span> : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0" role="group" aria-label={name}>
@@ -132,15 +136,15 @@ export function AddonsPicker({ extras, selected, guests, currency, onChange, idP
                     data-testid={`${testId}-checkbox`}
                     checked={on}
                     onChange={() => set(svc.name, on ? 0 : 1)}
-                    className="h-5 w-5 rounded border-gray-300 dark:border-slate-600 text-sky-600 focus:ring-sky-500"
+                    className="h-5 w-5 shrink-0 rounded border-gray-300 dark:border-slate-600 text-sky-600 focus:ring-sky-500"
                   />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{name}</span>
+                    <span className="user-text block text-sm font-medium text-gray-900 dark:text-white sm:truncate">{name}</span>
                     <span className="block text-xs text-gray-500 dark:text-slate-400">{t('booking.addonPerBooking', { defaultValue: 'per booking' })}</span>
                   </span>
                 </span>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white whitespace-nowrap">
-                  {on ? <Check className="inline h-4 w-4 me-1 text-sky-600" aria-hidden="true" /> : null}+{currency} {money(svc.price)}
+                  {on ? <Check className="inline h-4 w-4 me-1 text-sky-600" aria-hidden="true" /> : null}+{money(svc.price)}
                 </span>
               </label>
             </li>

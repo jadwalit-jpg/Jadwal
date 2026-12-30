@@ -9,9 +9,17 @@ import { CheckCircle, XCircle, Loader2, Clock, MessageCircle } from 'lucide-reac
 import Link from 'next/link';
 import api from '@/lib/api';
 import { whatsappHref } from '@/lib/whatsapp';
+import { paymentFailureKey } from '@/lib/payment-failure-reason';
+
+// 44px to tap in both languages (Arabic text has a shorter line, 43.6px without it).
+const BUTTON = 'inline-flex min-h-11 items-center justify-center px-6 py-3 text-white font-semibold rounded-xl transition-colors text-sm';
+// The plain "Back to My Bookings" link: a 44px row on a phone, the text link it was from sm up.
+const TEXT_LINK =
+  'flex min-h-11 items-center justify-center sm:block sm:min-h-0 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors';
 
 function CallbackContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isArabic = !!i18n.language?.toLowerCase().startsWith('ar');
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -87,12 +95,12 @@ function CallbackContent() {
   }, [isSuccess, bookingId, router]);
 
   return (
-    <div className="min-h-svh bg-gray-50 dark:bg-slate-950 flex items-center justify-center p-6 font-outfit">
+    <div className="min-h-svh bg-gray-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6 font-outfit">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xl p-10 max-w-md w-full text-center"
+        className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xl p-6 sm:p-10 max-w-md w-full text-center"
       >
         {isSuccess ? (
           <>
@@ -115,7 +123,7 @@ function CallbackContent() {
             {bookingId && (
               <Link
                 href={`/bookings/${bookingId}`}
-                className="inline-block px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors text-sm"
+                className={`${BUTTON} bg-emerald-600 hover:bg-emerald-700`}
               >
                 {t('payment.viewBooking')}
               </Link>
@@ -133,7 +141,7 @@ function CallbackContent() {
             <div className="flex flex-col gap-3">
               <Link
                 href="/bookings"
-                className="inline-block px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors text-sm"
+                className={`${BUTTON} bg-amber-600 hover:bg-amber-700`}
               >
                 {t('payment.backToBookings')}
               </Link>
@@ -167,14 +175,14 @@ function CallbackContent() {
               {bookingId && (
                 <Link
                   href={`/bookings/${bookingId}`}
-                  className="inline-block px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors text-sm"
+                  className={`${BUTTON} bg-amber-600 hover:bg-amber-700`}
                 >
                   {t('payment.viewBooking')}
                 </Link>
               )}
               <Link
                 href="/bookings"
-                className="text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors"
+                className={TEXT_LINK}
               >
                 {t('payment.backToBookings')}
               </Link>
@@ -191,7 +199,7 @@ function CallbackContent() {
             </p>
             <Link
               href="/bookings"
-              className="inline-block px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors text-sm"
+              className={`${BUTTON} bg-amber-600 hover:bg-amber-700`}
             >
               {t('payment.backToBookings')}
             </Link>
@@ -202,7 +210,7 @@ function CallbackContent() {
               <XCircle className="h-10 w-10 text-red-600 dark:text-red-400" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('payment.failed')}</h1>
-            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
+            <p className="user-text text-sm text-gray-500 dark:text-slate-400 mb-6">
               {/* React auto-escapes this as text so no XSS is possible, but
                   cap length + strip control chars defensively so a crafted
                   URL can't jam a wall of text into the UI or include bidi
@@ -212,6 +220,14 @@ function CallbackContent() {
                 try {
                   const decoded = decodeURIComponent(error);
                   const clean = decoded.replace(/[\u0000-\u001F\u2066-\u2069\u202A-\u202E]/g, '');
+                  // The reason is an English sentence from the API. An Arabic
+                  // page shows its Arabic, or the general Arabic text for a
+                  // sentence that is not in the table. Wording only.
+                  if (isArabic) {
+                    const key = paymentFailureKey(clean);
+                    const general = t('payment.failedDesc');
+                    return key ? t(key, { defaultValue: general }) : general;
+                  }
                   return clean.length > 200 ? `${clean.slice(0, 200)}…` : clean;
                 } catch {
                   return t('payment.failedDesc');
@@ -222,14 +238,14 @@ function CallbackContent() {
               {bookingId && (
                 <Link
                   href={`/bookings/${bookingId}`}
-                  className="inline-block px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition-colors text-sm"
+                  className={`${BUTTON} bg-sky-600 hover:bg-sky-700`}
                 >
                   {t('payment.tryAgain')}
                 </Link>
               )}
               <Link
                 href="/bookings"
-                className="text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors"
+                className={TEXT_LINK}
               >
                 {t('payment.backToBookings')}
               </Link>

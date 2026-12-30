@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, X, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
+import { toLatinDigits } from '@/lib/latin-digits';
 
 /* ─── Props ────────────────────────────────────────────────────
  *
@@ -125,8 +126,10 @@ export function BookingEmailOtpModal({
   // Numeric-only input. Auto-submit when the 6th digit lands.
   const handleChange = useCallback(
     (raw: string) => {
-      // Strip everything except digits. Cap at 6.
-      const digits = raw.replace(/[^0-9]/g, '').slice(0, 6);
+      // Strip everything except digits. Cap at 6. A keypad set to Arabic
+      // numerals types ٠-٩: those become 0-9 first, so the code is not dropped
+      // and what is sent stays 0-9.
+      const digits = toLatinDigits(raw).replace(/[^0-9]/g, '').slice(0, 6);
       setCode(digits);
       setError('');
       if (digits.length === 6) {
@@ -142,7 +145,14 @@ export function BookingEmailOtpModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+      {/* The layer scrolls when the window is taller than what is left of the
+          screen (keyboard open, phone on its side). On a phone the window sits
+          at the top, where the keyboard does not cover it; from sm up
+          `sm:my-auto` centres it as before.
+          z-100 on a phone, not higher: level with the navbar (earlier in the
+          page, so this covers it instead of sitting under it) and with the
+          toasts (later, so they show on top). */}
+      <div className="fixed inset-0 z-100 sm:z-50 flex max-h-dvh items-start justify-center overflow-y-auto overscroll-contain p-4 bg-black/50 backdrop-blur-sm">
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -152,15 +162,15 @@ export function BookingEmailOtpModal({
           aria-modal="true"
           aria-labelledby="booking-email-otp-title"
           aria-describedby="booking-email-otp-description"
-          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 w-full max-w-md mx-4 overflow-hidden"
+          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 w-full max-w-md sm:my-auto overflow-hidden"
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 pt-6 pb-2">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/30">
+          <div className="flex items-center justify-between gap-2 px-6 pt-6 pb-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="shrink-0 p-2 rounded-xl bg-blue-100 dark:bg-blue-900/30">
                 <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3
                   id="booking-email-otp-title"
                   className="text-lg font-semibold text-gray-900 dark:text-white"
@@ -169,19 +179,19 @@ export function BookingEmailOtpModal({
                 </h3>
                 <p
                   id="booking-email-otp-description"
-                  className="text-xs text-gray-500 dark:text-slate-400"
+                  className="user-text text-xs text-gray-500 dark:text-slate-400"
                 >
-                  {emailHint
-                    ? t('booking.emailOtp.description') + ' (' + emailHint + ')'
-                    : t('booking.emailOtp.description')}
+                  {t('booking.emailOtp.description')}
+                  {/* The address stays left-to-right inside the Arabic sentence. */}
+                  {emailHint ? <> (<bdi dir="ltr">{emailHint}</bdi>)</> : null}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              aria-label="Close"
+              className="shrink-0 p-1.5 max-sm:grid max-sm:size-11 max-sm:place-items-center max-sm:-me-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              aria-label={t('common.close', { defaultValue: 'Close' })}
             >
               <X className="h-5 w-5 text-gray-400" />
             </button>
@@ -200,6 +210,7 @@ export function BookingEmailOtpModal({
             <input
               ref={inputRef}
               type="text"
+              dir="ltr"
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]{6}"
@@ -237,7 +248,7 @@ export function BookingEmailOtpModal({
               type="button"
               onClick={handleResend}
               disabled={resendCooldown > 0 || resending}
-              className="w-full mt-2 py-2.5 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full mt-2 py-2.5 max-sm:min-h-11 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {resendCooldown > 0
                 ? t('booking.emailOtp.resendIn', { seconds: resendCooldown })

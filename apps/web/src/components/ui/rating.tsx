@@ -59,7 +59,9 @@ export function Rating({
             dark ? 'text-white/75' : 'text-jadwal-text-muted',
           )}
         >
-          ({count.toLocaleString()})
+          {/* A fixed locale: the phone's own (Arabic-Indic digits, another
+              separator) would differ from the text the server rendered. */}
+          ({count.toLocaleString('en-US')})
         </span>
       ) : null}
     </div>

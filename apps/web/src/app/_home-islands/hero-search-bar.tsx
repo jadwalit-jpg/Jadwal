@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, ArrowRight } from 'lucide-react';
 import api from '@/lib/api';
 import { localized } from '@/lib/localize';
+import { localePath } from '@/lib/locale-path';
 import CustomSelect from '@/components/custom-select';
 
 interface Category {
@@ -43,7 +44,10 @@ interface Suggestion {
 
 export function HeroSearchBar() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // The page language decides the address: from the Arabic home the search and
+  // the suggestions open /ar/explore and /ar/activity/…, not the English pages.
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [focused, setFocused] = useState(false);
@@ -109,15 +113,15 @@ export function HeroSearchBar() {
     if (searchQuery.trim()) params.set('search', searchQuery.trim());
     if (selectedCategory) params.set('category', selectedCategory);
     setFocused(false);
-    router.push(`/explore${params.toString() ? `?${params.toString()}` : ''}`);
-  }, [searchQuery, selectedCategory, router]);
+    router.push(`${localePath('/explore', lang)}${params.toString() ? `?${params.toString()}` : ''}`);
+  }, [searchQuery, selectedCategory, router, lang]);
 
   const goToActivity = useCallback(
     (slug: string) => {
       setFocused(false);
-      router.push(`/activity/${slug}`);
+      router.push(localePath(`/activity/${slug}`, lang));
     },
-    [router],
+    [router, lang],
   );
 
   const handleKeyDown = useCallback(
@@ -165,11 +169,13 @@ export function HeroSearchBar() {
         </div>
         {/* Search input + submit. Single search icon — it lives in the button
             only (the previous left-of-input icon was a duplicate). */}
-        <div className="flex items-center flex-1">
+        <div className="flex items-center flex-1 min-w-0">
+          {/* 16px on phones (globals.css), so iOS does not zoom the page on
+              focus; a placeholder longer than the field ends with "…". */}
           <input
             type="text"
             placeholder={t('home.searchPlaceholder')}
-            className="w-full py-4 ps-5 bg-transparent text-sm text-jadwal-text placeholder:text-jadwal-text-muted outline-none"
+            className="w-full min-w-0 py-4 ps-5 bg-transparent text-sm text-jadwal-text placeholder:text-jadwal-text-muted text-ellipsis outline-none"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -192,7 +198,7 @@ export function HeroSearchBar() {
             type="button"
             onClick={runSearch}
             aria-label={t('home.search')}
-            className="sm:hidden inline-grid place-items-center m-2 h-10 w-10 shrink-0 bg-jadwal-primary hover:bg-jadwal-primary-hover text-jadwal-on-primary rounded-xl transition-colors"
+            className="sm:hidden inline-grid place-items-center m-2 h-11 w-11 shrink-0 bg-jadwal-primary hover:bg-jadwal-primary-hover text-jadwal-on-primary rounded-xl transition-colors"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -218,7 +224,7 @@ export function HeroSearchBar() {
                       aria-selected={i === activeIndex}
                       onMouseEnter={() => setActiveIndex(i)}
                       onClick={() => goToActivity(s.slug)}
-                      className={`w-full flex items-center gap-3 px-5 py-2.5 text-start transition-colors ${
+                      className={`w-full flex items-center gap-3 px-5 py-2.5 max-sm:min-h-11 text-start transition-colors ${
                         i === activeIndex
                           ? 'bg-jadwal-primary/10'
                           : 'hover:bg-black/2.5 dark:hover:bg-white/5'

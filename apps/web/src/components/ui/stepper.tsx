@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -39,6 +40,7 @@ export function Stepper({
   disabled,
   editable = false,
 }: StepperProps) {
+  const { t } = useTranslation();
   const canDec = !disabled && value > min;
   const canInc = !disabled && value < max;
 
@@ -64,9 +66,11 @@ export function Stepper({
     if (String(next) !== raw && /^[0-9]+$/.test(raw)) setDraft(String(next));
   };
 
+  // Phones: 44px buttons and field with a 6px gap. That is 144px in all, the
+  // same as the 34px controls with a 12px gap, so the label keeps its room.
   return (
     <div
-      className={cn('inline-flex items-center gap-3', className)}
+      className={cn('inline-flex items-center gap-1.5 sm:gap-3', className)}
       role="group"
       aria-label={ariaLabel}
     >
@@ -74,10 +78,10 @@ export function Stepper({
         type="button"
         onClick={() => canDec && onChange?.(Math.max(min, value - 1))}
         disabled={!canDec}
-        aria-label="Decrease"
-        className="inline-grid h-[34px] w-[34px] place-items-center rounded-full border border-jadwal-border-strong text-jadwal-text disabled:opacity-40 disabled:cursor-not-allowed hover:bg-jadwal-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40"
+        aria-label={t('common.decrease', { defaultValue: 'Decrease' })}
+        className="inline-grid h-11 w-11 sm:h-[34px] sm:w-[34px] place-items-center rounded-full border border-jadwal-border-strong text-jadwal-text disabled:opacity-40 disabled:cursor-not-allowed hover:bg-jadwal-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40"
       >
-        <Minus className="h-[14px] w-[14px]" aria-hidden="true" />
+        <Minus className="h-4 w-4 sm:h-[14px] sm:w-[14px]" aria-hidden="true" />
       </button>
       {editable ? (
         <input
@@ -93,7 +97,7 @@ export function Stepper({
           onChange={(e) => commitDraft(e.target.value.replace(/[^0-9]/g, ''))}
           onBlur={() => setDraft(String(value))}
           onFocus={(e) => e.target.select()}
-          className="h-[34px] w-[52px] rounded-lg border border-jadwal-border-strong bg-jadwal-surface text-center text-base font-semibold text-jadwal-text tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40 disabled:opacity-40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-11 w-11 sm:h-[34px] sm:w-[52px] rounded-lg border border-jadwal-border-strong bg-jadwal-surface text-center text-base font-semibold text-jadwal-text tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40 disabled:opacity-40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
       ) : (
         <div
@@ -107,10 +111,10 @@ export function Stepper({
         type="button"
         onClick={() => canInc && onChange?.(Math.min(max, value + 1))}
         disabled={!canInc}
-        aria-label="Increase"
-        className="inline-grid h-[34px] w-[34px] place-items-center rounded-full border border-jadwal-border-strong text-jadwal-text disabled:opacity-40 disabled:cursor-not-allowed hover:bg-jadwal-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40"
+        aria-label={t('common.increase', { defaultValue: 'Increase' })}
+        className="inline-grid h-11 w-11 sm:h-[34px] sm:w-[34px] place-items-center rounded-full border border-jadwal-border-strong text-jadwal-text disabled:opacity-40 disabled:cursor-not-allowed hover:bg-jadwal-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40"
       >
-        <Plus className="h-[14px] w-[14px]" aria-hidden="true" />
+        <Plus className="h-4 w-4 sm:h-[14px] sm:w-[14px]" aria-hidden="true" />
       </button>
     </div>
   );

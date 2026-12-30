@@ -25,7 +25,11 @@
     "logout": "Logout",
     "admin": "Admin Panel",
     "vendor": "Vendor Panel",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "countryFallback": "Showing Qatar — your country isn't available yet",
+    "toggleTheme": "Toggle theme",
+    "toggleMenu": "Toggle menu",
+    "menu": "Menu"
   },
   "footer": {
     "explore": "Explore",
@@ -90,7 +94,12 @@
     "locationDenied": "Location access denied",
     "ctaTitle": "Ready to Explore Qatar?",
     "ctaSubtitle": "Book your next adventure and create lasting memories with AL Jadwal.",
-    "getStarted": "Get Started"
+    "getStarted": "Get Started",
+    "noFeatured": "No featured activities yet",
+    "noTrending": "No trending events yet",
+    "noNearYou": "No activities in your area yet",
+    "checkBackSoon": "Check back soon for new experiences",
+    "trendingIn": "Trending in"
   },
   "activity": {
     "galleryPhotoAlt": "{{title}} – photo {{n}}",
@@ -162,13 +171,52 @@
       "linkCopied": "Link copied to clipboard",
       "reviewSubmitted": "Review submitted!",
       "selectRating": "Please select a rating",
-      "couponApplied": "Coupon applied: -{{amount}} discount"
+      "couponApplied": "Coupon applied: -{{amount}} discount",
+      "likeFailed": "Could not save your like. Please try again."
     },
     "minGuestsNote": "Minimum {{count}} guests",
     "perPersonNight": "/ person · night",
     "minimumShort": "minimum",
     "reviewGuest": "Guest",
-    "showMoreReviews": "Show more reviews"
+    "showMoreReviews": "Show more reviews",
+    "from": "from",
+    "perUnit": "/ unit",
+    "perUnitNight": "/ unit · night",
+    "perPersonHours": "/ person · {{hours}}h",
+    "perUnitHours": "/ unit · {{hours}}h",
+    "scalesWithHours": "price scales with hours booked",
+    "maxGuestsHint": "Max {{n}} guests. Need more spots? Make multiple bookings.",
+    "meetingPoint": "Meeting point",
+    "viewAllPhotos": "View all photos",
+    "badge": {
+      "toprated": "Top rated",
+      "bestseller": "Bestseller",
+      "new": "New"
+    },
+    "unlike": "Unlike",
+    "viewGallery": "View gallery",
+    "openFullImage": "Open full-size image",
+    "imageGallery": "Image gallery",
+    "mapLabel": "Map showing the location of {{title}}",
+    "shareFallbackTitle": "Check out this activity",
+    "finalAfterDates": "Final total calculated after selecting dates",
+    "instantConfirmation": "Instant confirmation",
+    "openMapLink": "Open the map link",
+    "cantBookAdmin": "Admins can't book",
+    "durationHours_one": "{{count}}h",
+    "durationHours_other": "{{count}}h",
+    "durationNights_one": "{{count}} night",
+    "durationNights_other": "{{count}} nights",
+    "minutesShort": "{{minutes}}m",
+    "cantBookVendor": "Vendors can't book",
+    "imageNumber": "Image {{n}}",
+    "mapZoomIn": "Zoom in",
+    "mapZoomOut": "Zoom out",
+    "mapLabelAt": "Map showing location at {{lat}}, {{lng}}",
+    "reviewsCount_one": "{{n}} Review",
+    "reviewsCount_other": "{{n}} Reviews",
+    "peopleCount_one": "{{count}} person",
+    "peopleCount_other": "{{count}} people"
   },
   "booking": {
     "myBookings": "My Bookings",
@@ -283,7 +331,9 @@
     "duration": "Duration",
     "toast": {
       "cancelled": "Booking cancelled.",
-      "cancelFailed": "Could not cancel this booking."
+      "cancelFailed": "Could not cancel this booking.",
+      "cancelSubmitted": "Cancellation submitted. The vendor will review your refund request — any approved amount will be added as Wanasa points.",
+      "paymentStartFailed": "Could not start payment. Please try again."
     },
     "refundOutsideTitle": "Refunded outside the website: {{amount}} {{cur}} by {{method}} on {{date}}",
     "refundOutsideDesc": "This refund was made outside the website. No Wanasa points were added for it.",
@@ -315,7 +365,53 @@
     "addonPerBooking": "per booking",
     "addonLess": "Fewer {{name}}",
     "addonMore": "More {{name}}",
-    "guestTypeFree": "free"
+    "guestTypeFree": "free",
+    "earnOnComplete": "You'll earn {{n}} points when this completes",
+    "feeWaived": "Waived with Wanasa",
+    "paidWithPoints": "Paid with points",
+    "confirmWithPoints": "Confirm booking with Wanasa points",
+    "maxGuestsNote": "Maximum {{count}} guests",
+    "hoursShort": "{{hours}}h",
+    "voucherPercentOff": "{{value}}% off",
+    "voucherPercentOffMax": "{{value}}% off (max {{max}})",
+    "voucherAmountOff": "{{value}} {{currency}} off",
+    "createFailed": "Failed to create booking",
+    "hourPickerLabel": "Hour range picker",
+    "activity": "Activity",
+    "bookingPhoneLabel": "Contact phone",
+    "couponDiscount": "Coupon",
+    "pointsRedeemed": "Wanasa points ({{n}})",
+    "youPaid": "You paid",
+    "wanasaTag": "Wanasa",
+    "paidWithWanasa": "Paid with Wanasa",
+    "pointsUsed": "{{n}} pts used",
+    "noStatusBookings": "No {{status}} bookings",
+    "reference": "Booking reference",
+    "reservationHoldTitle": "Reservation held",
+    "reservationHoldDesc": "Complete payment within {{time}} to secure your spot.",
+    "refundPendingTitle": "Cancellation recorded · Awaiting vendor review",
+    "refundPendingDesc": "The vendor will review your refund request. Any approved amount will be added as Wanasa points to your balance.",
+    "refundApprovedTitle": "Refund of {{amount}} {{cur}} added as Wanasa points",
+    "refundApprovedDesc": "The refund has been converted to Wanasa loyalty points and added to your balance.",
+    "refundRejectedTitle": "Refund request declined",
+    "refundRejectedDesc": "The vendor did not approve a refund for this cancellation.",
+    "cancelThisBooking": "Cancel this booking",
+    "cancelConfirmTitle": "Cancel this booking?",
+    "cancelConfirmIntro": "If you cancel this booking, the refund will be reviewed by the vendor.",
+    "refundToWanasaTitle": "Refund goes to your Wanasa balance",
+    "refundToWanasaDesc": "Any approved refund amount will be converted to Wanasa loyalty points and added to your balance — not returned to your payment method.",
+    "cancelReviewNote": "The vendor will review your request and decide the refund amount based on the activity's cancellation policy.",
+    "keepBooking": "Keep booking",
+    "confirmCancel": "Yes, cancel booking",
+    "totalCount_one": "{{count}} booking",
+    "totalCount_other": "{{count}} bookings",
+    "hoursCount_one": "{{count}} hour",
+    "hoursCount_other": "{{count}} hours",
+    "nightsCount_one": "{{count}} night",
+    "nightsCount_other": "{{count}} nights",
+    "voucherMin": "Min. {{amount}}",
+    "sectionErrorMessage": "We hit an unexpected error loading this booking page. Try again, or refresh the browser if the problem persists.",
+    "maxGuestsNote_one": "Maximum {{count}} guest"
   },
   "reviewAsk": {
     "pageTitle": "Rate your experience",
@@ -372,7 +468,8 @@
     "subtitle": "Activities you've saved for later",
     "empty": "No liked activities yet",
     "emptyDesc": "Tap the heart on any activity to save it here",
-    "explore": "Explore Activities"
+    "explore": "Explore Activities",
+    "count": "{{n}} activities"
   },
   "auth": {
     "welcomeBack": "Welcome Back",
@@ -467,7 +564,20 @@
     "toast": {
       "passwordsNoMatch": "Passwords do not match",
       "invalidResetLink": "Invalid reset link. Please request a new one."
-    }
+    },
+    "wrongPortal": "Please use the appropriate portal to sign in.",
+    "registrationFailed": "Registration failed. Please try again.",
+    "fullNamePlaceholder": "John Doe",
+    "resetFailed": "Reset failed. The link may have expired.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "noVerificationToken": "No verification token found in the link.",
+    "verificationFailed": "Verification failed. The link may have expired.",
+    "confirmPasswordRequired": "Please confirm your password",
+    "resendCooldown_one": "Too many attempts. Please wait about a minute and try again.",
+    "resendCooldown_other": "Too many attempts. Please wait about {{count}} minutes and try again.",
+    "newVerificationLinkSent": "A new verification link has been sent.",
+    "newPasswordHint": "A-Z, a-z, 0-9, min 8 chars"
   },
   "profile": {
     "title": "My Profile",
@@ -497,7 +607,10 @@
     "toast": {
       "updated": "Profile updated successfully",
       "updateFailed": "Failed to update profile. Please try again."
-    }
+    },
+    "contactInfo": "Contact info",
+    "bookingsCount": "{{n}} total",
+    "changePassword": "Change password"
   },
   "offers": {
     "title": "Offers & Vouchers",
@@ -515,8 +628,15 @@
     "dayLeft": "1 day left",
     "daysLeft": "days left",
     "toast": {
-      "claimed": "Offer claimed! You can use it at checkout."
-    }
+      "claimed": "Offer claimed! You can use it at checkout.",
+      "claimFailed": "Could not claim offer"
+    },
+    "percentOff": "{{value}}% OFF",
+    "upTo": "Up to {{amount}}",
+    "fixedOff": "{{amount}} OFF",
+    "minOrderAmount": "Min. order: {{amount}}",
+    "daysLeftCount_one": "{{count}} day left",
+    "daysLeftCount_other": "{{count}} days left"
   },
   "contactPage": {
     "title": "Get in touch",
@@ -549,7 +669,25 @@
     "withoutCountryCode": "Qatar mobile number without the country code, for example 55123456",
     "saveAndContinue": "Save & Continue",
     "saving": "Saving…",
-    "skipForNow": "Skip for now"
+    "skipForNow": "Skip for now",
+    "countries": {
+      "QA": "Qatar",
+      "SA": "Saudi Arabia",
+      "AE": "UAE",
+      "BH": "Bahrain",
+      "OM": "Oman",
+      "KW": "Kuwait",
+      "JO": "Jordan",
+      "EG": "Egypt",
+      "GB": "UK",
+      "US": "USA",
+      "IN": "India",
+      "PK": "Pakistan",
+      "PH": "Philippines",
+      "BD": "Bangladesh",
+      "LK": "Sri Lanka",
+      "NP": "Nepal"
+    }
   },
   "notifications": {
     "title": "Notifications",
@@ -561,12 +699,24 @@
     "enablePush": "Enable notifications",
     "notNow": "Not now",
     "pushEnabled": "Notifications enabled!",
-    "pushDenied": "Notification permission denied"
+    "pushDenied": "Notification permission denied",
+    "unreadCount": "{{n}} unread",
+    "justNow": "Just now",
+    "minutesAgo": "{{n}}m ago",
+    "hoursAgo": "{{n}}h ago",
+    "daysAgo": "{{n}}d ago",
+    "loadMore": "Load more",
+    "showingAll": "Showing all {{n}}",
+    "openAria": "Open: {{title}}",
+    "deleteAria": "Delete notification: {{title}}"
   },
   "calendar": {
     "selected": "Selected",
     "available": "Available",
-    "fullyBooked": "Fully booked"
+    "fullyBooked": "Fully booked",
+    "inRange": "In range",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "payment": {
     "success": "Payment Successful",
@@ -584,7 +734,38 @@
     "checkingWhatsapp": "Hello, I just paid for a booking on AL Jadwal and the page said my payment is being checked. Could you confirm it for me?",
     "whatsappCta": "Ask us on WhatsApp",
     "tryAgain": "Try Again",
-    "backToBookings": "Back to My Bookings"
+    "backToBookings": "Back to My Bookings",
+    "errorTitle": "Payment page error",
+    "errorDesc": "We couldn't render this payment page. Your booking and any in-flight payment status are unaffected. Try again, or check \"My Bookings\" to see the latest state.",
+    "reasons": {
+      "notVerified": "Payment could not be verified",
+      "previouslyDeclined": "Payment was previously declined",
+      "cancelledRefund": "This booking was cancelled before payment completed. Your payment will be refunded.",
+      "timedOut": "Transaction timed out. Please try again.",
+      "tryLater": "Unable to process your request at the moment. Please try again later.",
+      "accountInactive": "The account is inactive. Please contact your bank.",
+      "accountClosed": "The account is closed. Please use a different card.",
+      "invalidAmount": "Invalid amount. Please try again.",
+      "cardInactive": "Your card is inactive. Please contact your bank.",
+      "verificationFailed": "Verification failed. Please check your details and try again.",
+      "detailsMismatch": "Details do not match. Please check and try again.",
+      "cardExpired": "Your card has expired. Please use a different card.",
+      "pinAttempts": "Maximum PIN attempts exceeded. Please try again later.",
+      "insufficientBalance": "Insufficient balance. Please use a different payment method.",
+      "detailsIncorrect": "The details entered are incorrect. Please try again.",
+      "limitExceeded": "Transaction limit exceeded. Please contact your bank.",
+      "invalidAccount": "Invalid account details. Please check and try again.",
+      "codeLength": "Invalid verification code length. Please try again.",
+      "accountBlocked": "Your account is blocked. Please contact your bank.",
+      "accountDormant": "Your account is dormant. Please contact your bank.",
+      "codeExpired": "Verification code has expired. Please try again.",
+      "invalidOtp": "Invalid OTP entered. Please try again.",
+      "activateEcommerce": "Please activate your e-commerce service with your bank.",
+      "insufficientFunds": "Insufficient funds. Please try a different card.",
+      "dailyLimit": "Daily transaction limit reached. Please try again tomorrow.",
+      "activateLocalPayments": "Please activate your local payment service with your bank.",
+      "security": "Transaction was declined for security reasons."
+    }
   },
   "terms": {
     "title": "Terms of Service",
@@ -827,7 +1008,13 @@
     "anyRating": "Any",
     "clearAll": "Clear All",
     "nearMe": "Near Me",
-    "nearbyActive": "Sorted by distance"
+    "nearbyActive": "Sorted by distance",
+    "allCountries": "All Countries",
+    "errorTitle": "Couldn't load this listing",
+    "errorMessage": "Something went wrong while loading these results. Try again, or browse a different category.",
+    "hoursCount_one": "{{count}} hr",
+    "hoursCount_other": "{{count}} hrs",
+    "resultsFound_one": "{{count}} activity found"
   },
   "loyalty": {
     "title": "Loyalty Points",
@@ -852,14 +1039,26 @@
     "deductPoints": "Deduct",
     "reason": "Reason",
     "earnedOnBooking": "Earned from booking",
-    "wanasa": "WANASA"
+    "wanasa": "WANASA",
+    "wanasaPoints": "Wanasa points",
+    "earnToRedeem": "Earn points on every booking.",
+    "worthAmount": "Worth {{amount}}",
+    "partialPointsSave": "Use your {{have}} points · save {{amount}}, pay the rest"
   },
   "error": {
     "title": "Something went wrong",
     "message": "An unexpected error occurred. You can try again, or head back to the home page.",
     "reference": "Reference",
     "tryAgain": "Try again",
-    "goHome": "Go home"
+    "goHome": "Go home",
+    "notFoundTitle": "Page not found",
+    "boundaryMessage": "We hit an unexpected error and have logged it for review. You can try again or reload the page.",
+    "reload": "Reload page",
+    "accountTitle": "Account section error",
+    "accountMessage": "We hit an unexpected error loading this account page. Try again, or refresh the browser if the problem persists.",
+    "activityTitle": "Couldn't load this activity",
+    "activityMessage": "Something went wrong while loading this activity. Try again, or pick a different one from the catalog.",
+    "bookingsTitle": "Bookings section error"
   },
   "common": {
     "loading": "Loading...",
@@ -878,7 +1077,17 @@
     "noResults": "No results found",
     "seeAll": "See All",
     "viewDetails": "View Details",
-    "by": "By"
+    "by": "By",
+    "close": "Close",
+    "breadcrumb": "Breadcrumb",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "backHome": "Back to home",
+    "cancelling": "Cancelling…",
+    "submitting": "Submitting…",
+    "comingSoon": "Coming Soon",
+    "submit": "Submit",
+    "previous": "Previous"
   },
   "status": {
     "booking": {
@@ -937,7 +1146,8 @@
       "NOT_FOUND": "Activity not found",
       "NOT_HOURLY": "This activity is not bookable by the hour",
       "NOT_DAILY": "This activity is not bookable by the night",
-      "CONFIG_INCOMPLETE": "Activity configuration incomplete"
+      "CONFIG_INCOMPLETE": "Activity configuration incomplete",
+      "UNAVAILABLE": "This activity is not available for booking"
     },
     "BOOKING": {
       "SLOT_BUSY": "This slot is currently being booked. Please try again in a moment.",
@@ -953,7 +1163,17 @@
       "CANCEL_DEADLINE_PASSED": "The cancellation deadline has passed for this booking",
       "ALREADY_CANCELLED": "This booking has already been cancelled",
       "UNIT_UNAVAILABLE": "The selected unit is no longer available",
-      "MIN_ADULTS": "This booking needs at least {{count}} adults; children are added on top. For a different group, message us on WhatsApp and we will help you book."
+      "MIN_ADULTS": "This booking needs at least {{count}} adults; children are added on top. For a different group, message us on WhatsApp and we will help you book.",
+      "NOT_AVAILABLE": "This date/time is not available for booking",
+      "SLOT_STARTED": "This time slot has already started",
+      "SLOT_AFTER_CLOSE": "This time slot exceeds the activity closing time",
+      "SLOT_BEFORE_OPEN": "This time slot is before the activity opens",
+      "EXTRAS_UNAVAILABLE": "One or more selected extras are not available for this activity",
+      "CANCEL_STARTED": "Cannot cancel a booking that has already started",
+      "CANCEL_COMPLETED": "Cannot cancel a completed booking",
+      "CHANGED_REFRESH": "Booking state changed concurrently. Please refresh.",
+      "CUSTOMERS_ONLY": "Only customers can create bookings",
+      "MAX_NIGHTS": "A stay cannot exceed {{count}} nights"
     },
     "COUPON": {
       "INVALID": "Invalid coupon code",
@@ -963,30 +1183,168 @@
       "USAGE_LIMIT": "This coupon has reached its usage limit",
       "NOT_FOR_ACTIVITY": "This coupon is not valid for this activity",
       "MIN_ORDER": "Minimum order amount is {{amount}}",
-      "FORMAT_INVALID": "Invalid coupon code format"
+      "FORMAT_INVALID": "Invalid coupon code format",
+      "NOT_WITH_VOUCHER": "Cannot use both a coupon code and a voucher"
     },
     "AUTH": {
       "INVALID_CREDENTIALS": "Invalid email or password",
       "ACCOUNT_LOCKED": "This account is temporarily locked. Please try again in a few minutes.",
       "EMAIL_NOT_VERIFIED": "Please verify your email before signing in",
       "EMAIL_TAKEN": "An account with this email already exists",
-      "UNAUTHORIZED": "Your session has expired. Please sign in again."
+      "UNAUTHORIZED": "Your session has expired. Please sign in again.",
+      "ACCOUNT_DEACTIVATED": "Your account has been deactivated. Please contact support.",
+      "RESET_LINK_INVALID": "Invalid or expired reset link",
+      "VERIFY_LINK_INVALID": "Invalid or expired verification link. Please request a new one.",
+      "PHONE_TAKEN": "Please use a different phone number",
+      "SESSION_EXPIRED": "Your session has expired. Please sign in again.",
+      "ACCOUNT_NOT_FOUND": "Account not found",
+      "EMAIL_UNVERIFIED_EXISTS": "An account with this email exists but is not verified. Please verify your email first.",
+      "CURRENT_PASSWORD_WRONG": "Current password is incorrect",
+      "PASSWORD_SAME": "New password must differ from your current password",
+      "BUSINESS_ID_TAKEN": "Business ID already registered",
+      "COUNTRY_INVALID": "Invalid or inactive country",
+      "VENDOR_PENDING": "Your vendor account is pending admin approval",
+      "VENDOR_SUSPENDED": "Your vendor account has been suspended"
     },
     "PAYMENT": {
       "FAILED": "Payment failed. Please try again.",
       "AMOUNT_MISMATCH": "The payment amount does not match the booking total",
-      "ALREADY_PROCESSED": "This payment has already been processed"
+      "ALREADY_PROCESSED": "This payment has already been processed",
+      "NOT_PAYABLE": "Booking is not in a payable state",
+      "UNAVAILABLE": "Payment service is temporarily unavailable",
+      "NOT_FOUND": "Payment not found",
+      "VERIFY_EMAIL_FIRST": "Please verify your email before proceeding to payment.",
+      "RESERVATION_EXPIRED": "Reservation has expired. Please create a new booking.",
+      "BUSY": "The booking is busy right now; please try again."
     },
     "COMMON": {
       "BAD_REQUEST": "Invalid request",
-      "SERVER_ERROR": "Something went wrong. Please try again."
+      "SERVER_ERROR": "Something went wrong. Please try again.",
+      "RATE_LIMITED": "Too many requests. Please wait {{seconds}} seconds before trying again."
     },
     "REVIEW": {
       "LINK_INVALID": "This review link is not valid. Sign in to rate your booking.",
       "LINK_EXPIRED": "This review link has expired. Sign in to rate your booking.",
       "ALREADY_REVIEWED": "You have already rated this activity.",
       "NOT_RATEABLE": "This booking cannot be rated.",
-      "COMMENT_TOO_LONG": "A comment can be up to 500 characters."
+      "COMMENT_TOO_LONG": "A comment can be up to 500 characters.",
+      "NOT_BOOKED": "You can only review activities you have booked",
+      "CUSTOMERS_ONLY": "Only customers can write reviews"
+    },
+    "OTP": {
+      "INVALID": "Invalid code.",
+      "TOO_MANY": "Too many attempts. Please request a new code.",
+      "EXPIRED": "Verification code expired. Please request a new one.",
+      "NONE": "No active verification code. Please request a new one."
+    },
+    "VOUCHER": {
+      "USED": "This voucher has already been used",
+      "EXPIRED": "This voucher has expired",
+      "INACTIVE": "This voucher is no longer active",
+      "NOT_FOR_ACTIVITY": "This voucher is not valid for this activity",
+      "USAGE_LIMIT": "This voucher has reached its usage limit",
+      "NOT_YOURS": "This voucher does not belong to you"
+    },
+    "OFFER": {
+      "UNAVAILABLE": "This offer is not available",
+      "EXPIRED": "This offer has expired",
+      "NOT_YET_ACTIVE": "This offer is not yet active",
+      "LIMIT_REACHED": "This offer has reached its limit",
+      "ALREADY_CLAIMED": "You have already claimed this offer",
+      "CUSTOMERS_ONLY": "Only customers can claim offers"
+    },
+    "LIKE": {
+      "CUSTOMERS_ONLY": "Only customers can like activities"
     }
+  },
+  "changePassword": {
+    "title": "Change Password",
+    "subtitle": "Enter your current password and choose a new one. Other devices will be signed out.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "showCurrent": "Show current password",
+    "hideCurrent": "Hide current password",
+    "showNew": "Show new password",
+    "hideNew": "Hide new password",
+    "currentRequired": "Please enter your current password",
+    "sameAsCurrent": "New password must differ from your current password",
+    "success": "Password changed. Other sessions have been signed out.",
+    "failed": "Could not change password. Please try again.",
+    "saving": "Saving…",
+    "submit": "Change password"
+  },
+  "account": {
+    "dangerZone": "Account data & deletion",
+    "dangerZoneNote": "Download a copy of your data or permanently delete your account.",
+    "exportButton": "Download my data",
+    "exportNote": "JSON export of your profile, bookings, reviews, and history.",
+    "exportSuccess": "Your data export was downloaded.",
+    "exportCooldown": "You can request a data export once every 24 hours.",
+    "exportFailed": "Could not export your data. Please try again.",
+    "deleteButton": "Delete my account",
+    "deleteNote": "Permanent. Bookings and payments are kept for legal records but your profile is anonymised.",
+    "confirmDeleteTitle": "Delete your account?",
+    "confirmDeleteBody": "Your profile will be anonymised and you will be signed out. Bookings and payments are preserved for legal retention but no longer linked to a recognisable account.",
+    "confirmPhraseLabel": "Type DELETE to confirm",
+    "deleteConfirmationRequired": "Type DELETE to confirm.",
+    "deleteWrongConfirmation": "Type DELETE to confirm.",
+    "deleteForbidden": "Vendor accounts cannot be self-deleted. Contact support.",
+    "deleteCooldown": "Too many attempts. Please wait and try again.",
+    "deleteFailed": "Could not delete your account.",
+    "deleteSuccess": "Your account has been deleted.",
+    "deleting": "Deleting…",
+    "confirmDeleteAction": "Delete permanently"
+  },
+  "validation": {
+    "emailRequired": "Email is required",
+    "emailInvalid": "Invalid email address",
+    "emailTooLong": "Email is too long",
+    "passwordRequired": "Password is required",
+    "passwordMin": "Password must be at least 8 characters",
+    "passwordTooLong": "Password is too long",
+    "passwordLowercase": "Password must contain at least one lowercase letter",
+    "passwordUppercase": "Password must contain at least one uppercase letter",
+    "passwordNumber": "Password must contain at least one number",
+    "nameRequired": "Full name is required",
+    "nameTooShort": "Name is too short",
+    "nameTooLong": "Name is too long",
+    "nameNoNumbers": "Name cannot contain numbers",
+    "nameInvalidChars": "Name contains invalid characters",
+    "phoneInvalid": "Invalid phone number",
+    "phoneDigitsOnly": "Phone number must contain only digits",
+    "phoneExpectedDigits": "Expected {{digits}} digits for {{label}}",
+    "businessNameEnRequired": "Business name (English) is required",
+    "businessNameArRequired": "Business name (Arabic) is required",
+    "businessNameTooLong": "Business name is too long",
+    "businessNameEnLatinOnly": "English business name must use English letters — enter Arabic in the Arabic name field.",
+    "businessNameEnInvalid": "English business name contains invalid characters",
+    "businessNameArArabicOnly": "Arabic business name must include Arabic text — enter English in the English name field.",
+    "businessNameArInvalid": "Arabic business name contains invalid characters",
+    "slugRequired": "Slug is required",
+    "slugInvalid": "Slug must be lowercase letters, numbers, and hyphens only",
+    "slugTooLong": "Slug is too long"
+  },
+  "days": {
+    "everyDay": "Every day",
+    "short": {
+      "SUN": "Sun",
+      "MON": "Mon",
+      "TUE": "Tue",
+      "WED": "Wed",
+      "THU": "Thu",
+      "FRI": "Fri",
+      "SAT": "Sat"
+    }
+  },
+  "time": {
+    "am": "AM",
+    "pm": "PM"
+  },
+  "vendorSignup": {
+    "accessDenied": "Access denied. This portal is for vendors only.",
+    "businessIdRequired": "Business ID is required",
+    "countryRequired": "Please select a country",
+    "registrationFailed": "Registration failed. Please try again.",
+    "slugAutoHint": "Auto-generated from your business name"
   }
 }

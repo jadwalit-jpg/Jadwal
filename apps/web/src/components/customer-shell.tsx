@@ -39,14 +39,40 @@ function needsGeoContext(pathname: string | null): boolean {
   return !NO_GEO_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+// Staff screens. Everything else, the sign-in pages included, is a page a
+// customer sees.
+const STAFF_PREFIXES = ['/admin', '/vendor'] as const;
+
+function isStaffRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return STAFF_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/**
+ * Marks the document as a customer page. The phone rules in globals.css
+ * (readable text, 16px form fields, 44px tap areas) are scoped with
+ * `body:has([data-customer-ui])`, so they reach every customer page, including
+ * dialogs and toasts rendered outside the page tree, and never a staff screen.
+ * Rendered on the server too, so the rules apply from the first paint.
+ */
+function CustomerUiMarker() {
+  return <span hidden data-customer-ui="" />;
+}
+
 export function CustomerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (!needsGeoContext(pathname)) {
     // Staff / auth route: no Geo, no prompts. Pass children through.
-    return <>{children}</>;
+    return (
+      <>
+        {isStaffRoute(pathname) ? null : <CustomerUiMarker />}
+        {children}
+      </>
+    );
   }
   return (
     <GeoProvider>
+      <CustomerUiMarker />
       {children}
       <LazyPrompts />
       <WhatsAppFloat />

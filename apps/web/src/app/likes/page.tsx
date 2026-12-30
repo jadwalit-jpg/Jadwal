@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { localized } from '@/lib/localize';
+import { localePath } from '@/lib/locale-path';
+import { formatMoney } from '@/lib/money';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import Navbar from '@/components/navbar';
@@ -43,6 +45,9 @@ function LikedCardSkeleton() {
 export default function LikedActivitiesPage() {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.language === 'ar';
+  // This page has no /ar address, so the language comes from i18n (not the
+  // URL): its links to public pages go to /ar/… for an Arabic reader.
+  const lang = isRtl ? 'ar' : 'en';
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
@@ -74,7 +79,7 @@ export default function LikedActivitiesPage() {
         <div className="max-w-2xl mx-auto px-4 sm:px-6">
           {/* Header */}
           <div className="mb-6">
-            <h1 className="font-display text-[26px] md:text-[34px] font-semibold tracking-[-0.8px] md:tracking-[-1px] text-jadwal-text leading-[1.15] m-0">
+            <h1 className="font-display text-[26px] md:text-[34px] font-semibold ltr:tracking-[-0.8px] md:ltr:tracking-[-1px] text-jadwal-text leading-[1.15] m-0">
               {t('likes.title')}
             </h1>
             <p className="text-sm text-jadwal-text-muted mt-1">
@@ -125,7 +130,7 @@ export default function LikedActivitiesPage() {
               <p className="text-sm text-jadwal-text-muted mt-1 mb-6 max-w-xs mx-auto">
                 {t('likes.emptyDesc')}
               </p>
-              <Button onClick={() => router.push('/explore')}>
+              <Button onClick={() => router.push(localePath('/explore', lang))}>
                 {t('likes.explore')}
               </Button>
             </motion.div>
@@ -151,7 +156,7 @@ export default function LikedActivitiesPage() {
                     transition={{ delay: Math.min(i * 0.04, 0.4) }}
                   >
                     <Link
-                      href={`/activity/${activity.slug}`}
+                      href={localePath(`/activity/${activity.slug}`, lang)}
                       className="group flex items-center gap-4 p-3 rounded-2xl bg-jadwal-surface border border-jadwal-border-subtle shadow-jadwal hover:shadow-jadwal-lg hover:border-jadwal-border-strong transition-[box-shadow,border-color]"
                     >
                       <div className="w-20 h-20 rounded-xl bg-jadwal-surface-muted overflow-hidden shrink-0 relative">
@@ -177,7 +182,9 @@ export default function LikedActivitiesPage() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-jadwal-text truncate group-hover:text-jadwal-primary transition-colors">
+                        {/* Two lines on phones: one line cut most titles short
+                            in the narrow column beside the photo. */}
+                        <p className="user-text text-sm font-semibold text-jadwal-text max-sm:line-clamp-2 sm:truncate group-hover:text-jadwal-primary transition-colors">
                           {title}
                         </p>
                         {cityName ? (
@@ -190,7 +197,9 @@ export default function LikedActivitiesPage() {
                           </p>
                         ) : null}
                         <p className="text-xs font-bold text-jadwal-text mt-1.5 tabular-nums">
-                          {currency} {Number(activity.pricePerPerson).toFixed(0)}
+                          {/* Whole numbers, as before; the currency follows the
+                              page language ("QAR 150" / "150 ر.ق"). */}
+                          {formatMoney(Number(activity.pricePerPerson).toFixed(0), currency, lang)}
                           <span className="font-normal text-jadwal-text-muted ms-1">
                             /{' '}
                             {activity.pricingModel === 'PER_PERSON'

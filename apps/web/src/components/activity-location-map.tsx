@@ -8,6 +8,7 @@
 import 'leaflet/dist/leaflet.css';
 
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface ActivityLocationMapProps {
   lat: number;
@@ -39,8 +40,13 @@ interface ActivityLocationMapProps {
  * UX choices:
  *   - `scrollWheelZoom: false` so scrolling down the activity page doesn't
  *     accidentally zoom the map (a common annoyance with embedded maps).
- *   - Zoom buttons stay on so curious users can still explore.
- *   - Drag-to-pan works normally.
+ *   - Zoom buttons stay on so curious users can still explore. Their names
+ *     ("Zoom in" / "Zoom out") come from the locale file, not from Leaflet,
+ *     which only has English.
+ *   - Drag-to-pan works normally with a mouse. On a phone one finger scrolls
+ *     the PAGE: with dragging on, a swipe that started on the map moved the
+ *     map and the customer was stuck on it. Two fingers still zoom and move
+ *     the map, and the link below opens the full map.
  *   - The default Leaflet attribution control renders OSM credit in the
  *     bottom-right (a TOS requirement when using their tiles).
  */
@@ -51,8 +57,11 @@ export default function ActivityLocationMap({
   height = 220,
   ariaLabel,
 }: ActivityLocationMapProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
+  const zoomInTitle = t('activity.mapZoomIn', { defaultValue: 'Zoom in' });
+  const zoomOutTitle = t('activity.mapZoomOut', { defaultValue: 'Zoom out' });
 
   useEffect(() => {
     let cancelled = false;
@@ -82,9 +91,13 @@ export default function ActivityLocationMap({
         center: [lat, lng],
         zoom,
         scrollWheelZoom: false,
-        zoomControl: true,
+        // Added just below, with its button names in the page's language.
+        zoomControl: false,
         attributionControl: true,
+        // Phones: one finger scrolls the page (see "UX choices" above).
+        dragging: !L.Browser.mobile,
       });
+      L.control.zoom({ zoomInTitle, zoomOutTitle }).addTo(map);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -111,7 +124,7 @@ export default function ActivityLocationMap({
         mapInstanceRef.current = null;
       }
     };
-  }, [lat, lng, zoom]);
+  }, [lat, lng, zoom, zoomInTitle, zoomOutTitle]);
 
   return (
     // `isolate` (= CSS `isolation: isolate`) creates a new stacking context on
@@ -125,7 +138,12 @@ export default function ActivityLocationMap({
       style={{ height }}
       role="img"
       aria-label={
-        ariaLabel ?? `Map showing location at ${lat.toFixed(4)}, ${lng.toFixed(4)}`
+        ariaLabel ??
+        t('activity.mapLabelAt', {
+          lat: lat.toFixed(4),
+          lng: lng.toFixed(4),
+          defaultValue: 'Map showing location at {{lat}}, {{lng}}',
+        })
       }
     />
   );

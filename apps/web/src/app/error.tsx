@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, RotateCcw, Home } from 'lucide-react';
+import { localePath } from '@/lib/locale-path';
 
 export default function RootError({
   error,
@@ -21,7 +22,7 @@ export default function RootError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     // Surface in dev; in prod the error is already reported by the framework /
@@ -49,14 +50,15 @@ export default function RootError({
         <button
           type="button"
           onClick={reset}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1d4f35] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#173f2a] cursor-pointer"
+          className="inline-flex cphone:min-h-11 items-center gap-2 rounded-xl bg-[#1d4f35] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#173f2a] cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" />
           {t('error.tryAgain', 'Try again')}
         </button>
+        {/* An Arabic visitor goes back to the Arabic home page (/ar). */}
         <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-slate-700 px-5 py-2.5 text-sm font-medium text-gray-700 dark:text-slate-200 transition-colors hover:bg-gray-100 dark:hover:bg-slate-800"
+          href={localePath('/', i18n.language === 'ar' ? 'ar' : 'en')}
+          className="inline-flex cphone:min-h-11 items-center gap-2 rounded-xl border border-gray-200 dark:border-slate-700 px-5 py-2.5 text-sm font-medium text-gray-700 dark:text-slate-200 transition-colors hover:bg-gray-100 dark:hover:bg-slate-800"
         >
           <Home className="h-4 w-4" />
           {t('error.goHome', 'Go home')}

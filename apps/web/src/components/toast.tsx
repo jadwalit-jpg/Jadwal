@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useState } from 'react';
 import { CheckCircle, XCircle, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 type ToastType = 'success' | 'error';
 
@@ -24,6 +25,7 @@ export function useToast() {
 let nextId = 0;
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { t: translate } = useTranslation();
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toast = useCallback((message: string, type: ToastType = 'success') => {
@@ -41,8 +43,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      {/* Toast container */}
-      <div className="fixed bottom-6 end-6 z-[100] flex flex-col gap-2 pointer-events-none">
+      {/* Toast container. On phones it spans the screen with a margin on both
+          sides and sits above the WhatsApp button and any page bottom bar
+          (`.jadwal-stack-bottom`); from sm up it is the end-corner stack it
+          always was. */}
+      <div className="jadwal-stack-bottom fixed inset-x-4 z-[100] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:end-6 sm:max-w-sm">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -57,13 +62,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             ) : (
               <XCircle className="h-4 w-4 flex-shrink-0" />
             )}
-            <span>{t.message}</span>
+            <span className="user-text flex-1">{t.message}</span>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="ms-2 p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-all"
+              aria-label={translate('common.close')}
+              className="-my-2 -me-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-all"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         ))}

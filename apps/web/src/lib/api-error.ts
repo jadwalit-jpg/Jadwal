@@ -12,6 +12,12 @@
  */
 import axios from 'axios';
 import i18n from '@/lib/i18n';
+import { knownApiMessage } from '@/lib/api-error-messages';
+
+// The Arabic for the form checks sits next to the Arabic for the API's
+// sentences. Pages import it from here: this file is loaded once for the whole
+// site, so the table is not copied into each page's bundle.
+export { validationMessage } from '@/lib/validation-messages';
 
 /**
  * Defensive whitelist: only `UPPER_SNAKE.UPPER_SNAKE` lookups are allowed
@@ -59,8 +65,22 @@ export function getApiError(err: unknown, fallback = 'Something went wrong'): st
       if (typeof translated === 'string' && translated.length > 0) return trim(translated);
     }
     const msg: unknown = err.response?.data?.message;
-    if (typeof msg === 'string' && msg.length > 0) return trim(msg);
-    if (Array.isArray(msg) && typeof msg[0] === 'string') return trim(msg[0]);
+    const first = typeof msg === 'string' ? msg : Array.isArray(msg) && typeof msg[0] === 'string' ? msg[0] : '';
+    if (first.length > 0) {
+      // The API's sentence is English. On an Arabic page, show the Arabic for
+      // it when it is one we know (lib/api-error-messages.ts); English pages,
+      // and sentences that are not in the table, show it as it is. Callers
+      // that compare the result with a marker such as 'EMAIL_NOT_VERIFIED'
+      // are not affected: markers are not in the table.
+      if (i18n.language?.toLowerCase().startsWith('ar')) {
+        const known = knownApiMessage(first);
+        if (known) {
+          const translated = i18n.t(known.key, { defaultValue: '', ...(known.params || {}) });
+          if (typeof translated === 'string' && translated.length > 0) return trim(translated);
+        }
+      }
+      return trim(first);
+    }
   }
   // Intentionally no Error.message fall-through — only trusted
   // backend-supplied strings (response.data.message / errorCode)

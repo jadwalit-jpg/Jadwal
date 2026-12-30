@@ -33,6 +33,10 @@ import { isAwaitingBankConfirmation } from '@/lib/booking-gateway';
 import { useToast } from '@/components/toast';
 import { Badge, Button } from '@/components/ui';
 import { formatGuestLines } from '@/lib/guest-types';
+import { dateLocale } from '@/lib/date-locale';
+import { currencyLabel, formatAmount, formatMoney } from '@/lib/money';
+import { addressParts, displayableAddress } from '@/lib/location';
+import { localePath } from '@/lib/locale-path';
 
 // ─── Countdown hook ───────────────────────────────────────────────────────────
 
@@ -123,7 +127,7 @@ function BookingDetailSkeleton() {
 export default function BookingDetailPage() {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.language === 'ar';
-  const locale = isRtl ? 'ar-EG' : 'en-GB';
+  const lang = isRtl ? 'ar' : 'en';
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { toast } = useToast();
@@ -252,10 +256,7 @@ export default function BookingDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['hourly-cal'], refetchType: 'all' });
       queryClient.invalidateQueries({ queryKey: ['calendar'], refetchType: 'all' });
       if (data?.status === 'REFUND_PENDING') {
-        toast(
-          'Cancellation submitted. The vendor will review your refund request — any approved amount will be added as Wanasa points.',
-          'success',
-        );
+        toast(t('booking.toast.cancelSubmitted'), 'success');
       } else {
         toast(t('booking.toast.cancelled'), 'success');
       }
@@ -267,6 +268,10 @@ export default function BookingDetailPage() {
     }
   }, [id, router, toast, queryClient]);
 
+  // Arabic month names with the same Western digits as the prices. Worked out
+  // here, below the callbacks: above them the React Compiler lint reports that
+  // it can no longer keep their memoization.
+  const locale = dateLocale(lang, 'en-GB');
   const currency =
     booking?.currencyCode ?? booking?.activity?.country?.currencyCode ?? 'QAR';
   // Pricing breakdown fields. Under the current accounting, totalPrice
@@ -301,6 +306,17 @@ export default function BookingDetailPage() {
           booking.status.charAt(0) + booking.status.slice(1).toLowerCase(),
       })
     : '';
+  // Display only: the currency name follows the page language, two decimals as before.
+  const money = (amount: number) =>
+    formatMoney(amount, currency, lang, { decimals: 'always' });
+  // A map link pasted as the address shows as a short link, never as raw text.
+  const rawAddress: string | null = booking?.activity?.locationAddress || null;
+  const address = addressParts(rawAddress);
+  // A bare "lat, lng" pair has no readable part; this page has no map to fall
+  // back on, so it stays as the vendor typed it.
+  const addressText =
+    address.text ??
+    (rawAddress && !address.url && !displayableAddress(rawAddress) ? rawAddress : null);
 
   return (
     <div className="min-h-screen bg-jadwal-bg flex flex-col font-outfit">
@@ -312,9 +328,9 @@ export default function BookingDetailPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-jadwal-text-muted hover:text-jadwal-primary transition-colors mb-6"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-jadwal-text-muted hover:text-jadwal-primary transition-colors mb-6 max-sm:min-h-11 max-sm:mb-3"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <ArrowLeft className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
             {t('booking.myBookings')}
           </button>
 
@@ -329,7 +345,7 @@ export default function BookingDetailPage() {
               </p>
               <Link
                 href="/bookings"
-                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block"
+                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:px-3"
               >
                 {t('booking.backToBookings')}
               </Link>
@@ -345,9 +361,10 @@ export default function BookingDetailPage() {
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
+                <div className="min-w-0">
                   <h1 className="font-display text-[22px] md:text-[28px] font-semibold tracking-[-0.6px] md:tracking-[-0.8px] text-jadwal-text leading-[1.2] m-0">
-                    {t('booking.booked')} #{booking.ref}
+                    {/* The reference is Latin: isolated so "#" stays in front of it in Arabic. */}
+                    {t('booking.booked')} <bdi dir="ltr">#{booking.ref}</bdi>
                   </h1>
                   <p
                     className="text-sm text-jadwal-text-muted mt-1"
@@ -361,7 +378,9 @@ export default function BookingDetailPage() {
                     })}
                   </p>
                 </div>
-                <Badge variant={statusVariant}>{statusLabel}</Badge>
+                <Badge variant={statusVariant} className="shrink-0 whitespace-nowrap">
+                  {statusLabel}
+                </Badge>
               </div>
 
               {/* Countdown for PENDING bookings */}
@@ -375,7 +394,7 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-accent-text shrink-0"
                     aria-hidden="true"
                   />
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-jadwal-accent-text">
                       {t('booking.reservationHoldTitle', {
                         defaultValue: 'Reservation held',
@@ -389,7 +408,7 @@ export default function BookingDetailPage() {
                       })}
                     </p>
                   </div>
-                  <div className="font-mono text-base font-bold text-jadwal-accent-text tabular-nums">
+                  <div className="font-mono text-base font-bold text-jadwal-accent-text tabular-nums shrink-0">
                     {formatCountdown(secondsLeft)}
                   </div>
                 </div>
@@ -407,7 +426,7 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-primary shrink-0"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-primary">
                       {t('booking.awaitingPayment')}
                     </p>
@@ -422,7 +441,7 @@ export default function BookingDetailPage() {
               {booking.reschedules?.[0] ? (
                 <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 flex items-start gap-3" data-testid="booking-date-changed">
                   <Calendar className="w-5 h-5 text-jadwal-warning shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-warning">
                       {t('booking.dateChangedTitle', { defaultValue: 'Your booking date was changed' })}
                     </p>
@@ -435,7 +454,7 @@ export default function BookingDetailPage() {
                           const dateText = from.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
                           if (booking.activity?.bookingType !== 'HOURLY') return dateText;
                           const opts = { hour: '2-digit' as const, minute: '2-digit' as const, hour12: false, timeZone: 'UTC' };
-                          return `${dateText}, ${from.toLocaleTimeString(locale, opts)}–${new Date(booking.reschedules[0].fromEndDatetime).toLocaleTimeString(locale, opts)}`;
+                          return `${dateText}${isRtl ? '، ' : ', '}${from.toLocaleTimeString(locale, opts)}–${new Date(booking.reschedules[0].fromEndDatetime).toLocaleTimeString(locale, opts)}`;
                         })(),
                       })}
                     </p>
@@ -455,7 +474,7 @@ export default function BookingDetailPage() {
                       {t('booking.bookingConfirmed')}
                     </span>
                   </div>
-                  <p className="font-display text-[20px] md:text-[24px] font-semibold tracking-[-0.5px] mb-1">
+                  <p className="user-text font-display text-[20px] md:text-[24px] font-semibold tracking-[-0.5px] mb-1">
                     {booking.activity ? localized(booking.activity, 'title') : ''}
                   </p>
                   <p className="text-sm opacity-90">
@@ -488,7 +507,7 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-danger shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-danger">
                       {t('booking.paymentFailed')}
                     </p>
@@ -511,7 +530,7 @@ export default function BookingDetailPage() {
                     // the payment could be confirmed): the customer did NOT ask
                     // to cancel, so reassure them their money is coming back
                     // rather than framing it as a "refund request under review".
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-jadwal-warning">
                         {t('booking.refundQueuedTitle', {
                           defaultValue: "We couldn't confirm your booking",
@@ -521,17 +540,17 @@ export default function BookingDetailPage() {
                         {t('booking.refundQueuedDesc', {
                           defaultValue:
                             'The spot became unavailable before your payment could be confirmed. Your payment of {{amount}} {{cur}} is safe — a refund has been queued and will be added to your balance as Wanasa points once processed. No action needed.',
-                          amount: Number(
+                          amount: formatAmount(
                             booking.payment.refundAmount ??
                               booking.payment.amount ??
                               0,
-                          ).toLocaleString(),
-                          cur: currency,
+                          ),
+                          cur: currencyLabel(currency, lang),
                         })}
                       </p>
                     </div>
                   ) : (
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-jadwal-warning">
                         {t('booking.refundPendingTitle', {
                           defaultValue:
@@ -560,18 +579,18 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-success shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-success">
                       {t('booking.refundOutsideTitle', {
                         defaultValue: 'Refunded outside the website: {{amount}} {{cur}} by {{method}} on {{date}}',
-                        amount: Number(booking.payment.refundAmount ?? 0).toLocaleString(),
-                        cur: currency,
+                        amount: formatAmount(booking.payment.refundAmount ?? 0),
+                        cur: currencyLabel(currency, lang),
                         method: t(`booking.refundMethod.${booking.payment.refundMethod}`, {
                           defaultValue: REFUND_METHOD_FALLBACK[booking.payment.refundMethod] ?? String(booking.payment.refundMethod),
                         }),
                         date: booking.payment.refundedAt
                           ? new Date(booking.payment.refundedAt).toLocaleDateString(
-                              i18n.language === 'ar' ? 'ar-QA' : 'en-GB',
+                              locale,
                               { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions,
                             )
                           : '—',
@@ -594,15 +613,13 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-success shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-success">
                       {t('booking.refundApprovedTitle', {
                         defaultValue:
                           'Refund of {{amount}} {{cur}} added as Wanasa points',
-                        amount: Number(
-                          booking.payment.refundAmount ?? 0,
-                        ).toLocaleString(),
-                        cur: currency,
+                        amount: formatAmount(booking.payment.refundAmount ?? 0),
+                        cur: currencyLabel(currency, lang),
                       })}
                     </p>
                     <p className="text-xs text-jadwal-success/90 mt-0.5">
@@ -612,7 +629,7 @@ export default function BookingDetailPage() {
                       })}
                     </p>
                     {booking.refundDecisionNote ? (
-                      <p className="text-xs text-jadwal-success/90 mt-2 italic">
+                      <p className="user-text text-xs text-jadwal-success/90 mt-2 italic">
                         &ldquo;{booking.refundDecisionNote}&rdquo;
                       </p>
                     ) : null}
@@ -627,7 +644,7 @@ export default function BookingDetailPage() {
                     className="w-5 h-5 text-jadwal-danger shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-jadwal-danger">
                       {t('booking.refundRejectedTitle', {
                         defaultValue: 'Refund request declined',
@@ -640,7 +657,7 @@ export default function BookingDetailPage() {
                       })}
                     </p>
                     {booking.refundDecisionNote ? (
-                      <p className="text-xs text-jadwal-danger/90 mt-2 italic">
+                      <p className="user-text text-xs text-jadwal-danger/90 mt-2 italic">
                         &ldquo;{booking.refundDecisionNote}&rdquo;
                       </p>
                     ) : null}
@@ -653,13 +670,13 @@ export default function BookingDetailPage() {
                 <DetailRow
                   label={t('booking.activity', { defaultValue: 'Activity' })}
                 >
-                  <p className="text-sm font-semibold text-jadwal-text">
+                  <p className="user-text text-sm font-semibold text-jadwal-text">
                     {booking.activity ? localized(booking.activity, 'title') : ''}
                   </p>
                 </DetailRow>
 
                 <div className="grid grid-cols-2 border-b border-jadwal-border-subtle">
-                  <div className="px-5 py-4 border-e border-jadwal-border-subtle">
+                  <div className="min-w-0 px-5 py-4 border-e border-jadwal-border-subtle">
                     <p className="text-[11px] text-jadwal-text-muted uppercase tracking-[0.4px] mb-1">
                       {booking.activity?.bookingType === 'DAILY'
                         ? t('booking.checkIn')
@@ -670,7 +687,7 @@ export default function BookingDetailPage() {
                       suppressHydrationWarning
                     >
                       <Calendar
-                        className="w-3.5 h-3.5 text-jadwal-text-muted"
+                        className="w-3.5 h-3.5 shrink-0 text-jadwal-text-muted"
                         aria-hidden="true"
                       />
                       {new Date(booking.startDatetime).toLocaleDateString(
@@ -691,7 +708,7 @@ export default function BookingDetailPage() {
                     ) : null}
                   </div>
                   {booking.activity?.bookingType === 'DAILY' ? (
-                    <div className="px-5 py-4">
+                    <div className="min-w-0 px-5 py-4">
                       <p className="text-[11px] text-jadwal-text-muted uppercase tracking-[0.4px] mb-1">
                         {t('booking.checkOut')}
                       </p>
@@ -700,7 +717,7 @@ export default function BookingDetailPage() {
                         suppressHydrationWarning
                       >
                         <Calendar
-                          className="w-3.5 h-3.5 text-jadwal-text-muted"
+                          className="w-3.5 h-3.5 shrink-0 text-jadwal-text-muted"
                           aria-hidden="true"
                         />
                         {new Date(booking.endDatetime).toLocaleDateString(
@@ -716,7 +733,7 @@ export default function BookingDetailPage() {
                       ) : null}
                     </div>
                   ) : (
-                    <div className="px-5 py-4">
+                    <div className="min-w-0 px-5 py-4">
                       <p className="text-[11px] text-jadwal-text-muted uppercase tracking-[0.4px] mb-1">
                         {t('booking.time')}
                       </p>
@@ -725,7 +742,7 @@ export default function BookingDetailPage() {
                         suppressHydrationWarning
                       >
                         <Clock
-                          className="w-3.5 h-3.5 text-jadwal-text-muted"
+                          className="w-3.5 h-3.5 shrink-0 text-jadwal-text-muted"
                           aria-hidden="true"
                         />
                         {(() => {
@@ -748,7 +765,7 @@ export default function BookingDetailPage() {
                         );
                         return hours > 0 ? (
                           <p className="text-xs text-jadwal-text-muted mt-0.5 ms-5">
-                            {hours}h
+                            {t('booking.hoursCount', { count: hours })}
                           </p>
                         ) : null;
                       })()}
@@ -756,31 +773,28 @@ export default function BookingDetailPage() {
                   )}
                 </div>
 
-                <div className="px-5 py-4 border-b border-jadwal-border-subtle flex items-center justify-between">
-                  <div>
+                <div className="px-5 py-4 border-b border-jadwal-border-subtle flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-[11px] text-jadwal-text-muted uppercase tracking-[0.4px] mb-1">
                       {t('booking.guests')}
                     </p>
-                    <p className="text-sm font-medium text-jadwal-text flex items-center gap-1.5">
+                    {/* A guest breakdown can run to two lines on a phone: the icon stays on the first. */}
+                    <p className="text-sm font-medium text-jadwal-text flex items-start gap-1.5">
                       <Users
-                        className="w-3.5 h-3.5 text-jadwal-text-muted"
+                        className="w-3.5 h-3.5 shrink-0 mt-[3px] text-jadwal-text-muted"
                         aria-hidden="true"
                       />
-                      {formatGuestLines(booking.guestBreakdown, i18n.language) ?? (
-                        <>
-                          {booking.guests}{' '}
-                          {booking.guests === 1
-                            ? t('activity.person')
-                            : t('activity.people')}
-                        </>
-                      )}
+                      <span className="user-text">
+                        {formatGuestLines(booking.guestBreakdown, i18n.language) ??
+                          t('booking.guestsCount', { count: booking.guests })}
+                      </span>
                     </p>
                   </div>
-                  <div className="text-end">
+                  <div className="text-end shrink-0">
                     <p className="text-[11px] text-jadwal-text-muted uppercase tracking-[0.4px] mb-1">
                       {t('booking.statusLabel')}
                     </p>
-                    <Badge variant={statusVariant} size="sm">
+                    <Badge variant={statusVariant} size="sm" className="whitespace-nowrap">
                       {statusLabel}
                     </Badge>
                   </div>
@@ -795,30 +809,50 @@ export default function BookingDetailPage() {
                       {t('booking.bookingPhoneLabel', { defaultValue: 'Contact phone' })}
                     </p>
                     <p className="text-sm font-medium text-jadwal-text tabular-nums">
-                      {booking.bookingPhone}
+                      {/* "+974…" keeps its plus sign in front in Arabic. */}
+                      <bdi dir="ltr">{booking.bookingPhone}</bdi>
                     </p>
                   </div>
                 )}
 
-                {booking.activity?.locationAddress ? (
+                {addressText || address.url ? (
                   <DetailRow label={t('activity.location')}>
-                    <p className="text-sm text-jadwal-text flex items-start gap-1.5">
-                      <MapPin
-                        className="w-3.5 h-3.5 text-jadwal-text-muted shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      {booking.activity.locationAddress}
-                    </p>
+                    {addressText ? (
+                      <p className="text-sm text-jadwal-text flex items-start gap-1.5">
+                        <MapPin
+                          className="w-3.5 h-3.5 text-jadwal-text-muted shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        {/* One field for both languages: an English address keeps its own order on the Arabic page. */}
+                        <span className="user-text" dir="auto">{addressText}</span>
+                      </p>
+                    ) : null}
+                    {address.url ? (
+                      <a
+                        href={address.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="booking-address-link"
+                        className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-jadwal-primary hover:underline ${addressText ? 'ms-5' : ''}`}
+                      >
+                        {addressText ? null : (
+                          <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        {address.isGoogleMaps
+                          ? t('activity.openInMaps', { defaultValue: 'Open in Google Maps' })
+                          : t('activity.openMapLink', { defaultValue: 'Open the map link' })}
+                      </a>
+                    ) : null}
                   </DetailRow>
                 ) : null}
 
                 <div className="px-5 py-4 space-y-2.5">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-jadwal-text-muted">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="text-jadwal-text-muted min-w-0">
                       {t('booking.subtotal')}
                     </span>
-                    <span className="text-jadwal-text font-medium tabular-nums">
-                      {currency} {nominalSubtotal.toFixed(2)}
+                    <span className="text-jadwal-text font-medium tabular-nums shrink-0 whitespace-nowrap">
+                      {money(nominalSubtotal)}
                     </span>
                   </div>
                   {/* Paid add-ons as frozen on the booking: name, quantity and cost. */}
@@ -829,38 +863,46 @@ export default function BookingDetailPage() {
                         const qty = Math.max(1, Number(e.qty) || 1);
                         return (
                           <div key={e.name} className="flex justify-between text-sm gap-2">
-                            <span className="text-jadwal-text-muted min-w-0 truncate">
+                            {/* Wraps on phones: a cut-off line lost the "× guests" part that explains the amount. */}
+                            <span className="user-text text-jadwal-text-muted sm:truncate">
                               {localized(e, 'name')}{qty > 1 || e.perPerson ? ` · ${Number(e.price).toFixed(0)} × ${t('booking.guestsCount', { count: qty, defaultValue: '{{count}} guests' })}` : ''}
                             </span>
-                            <span className="text-jadwal-text font-medium tabular-nums whitespace-nowrap">{currency} {(Number(e.price) * qty).toFixed(2)}</span>
+                            <span className="text-jadwal-text font-medium tabular-nums shrink-0 whitespace-nowrap">{money(Number(e.price) * qty)}</span>
                           </div>
                         );
                       })}
                     </div>
                   ) : null}
                   {couponValue > 0 ? (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-jadwal-text-muted inline-flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                        {t('booking.couponDiscount', { defaultValue: 'Coupon' })}
-                        {booking.couponCode ? ` · ${booking.couponCode}` : ''}
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span className="text-jadwal-text-muted inline-flex items-center gap-1.5 min-w-0">
+                        <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span className="user-text">
+                          {t('booking.couponDiscount', { defaultValue: 'Coupon' })}
+                          {booking.couponCode ? (
+                            <>
+                              {' · '}
+                              <bdi dir="ltr">{booking.couponCode}</bdi>
+                            </>
+                          ) : null}
+                        </span>
                       </span>
-                      <span className="text-emerald-600 font-medium tabular-nums">
-                        − {currency} {couponValue.toFixed(2)}
+                      <span className="text-emerald-600 font-medium tabular-nums shrink-0 whitespace-nowrap">
+                        − {money(couponValue)}
                       </span>
                     </div>
                   ) : null}
                   {pointsUsed > 0 ? (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-jadwal-text-muted inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-purple-600" aria-hidden="true" />
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span className="text-jadwal-text-muted inline-flex items-center gap-1.5 min-w-0">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-purple-600" aria-hidden="true" />
                         {t('booking.pointsRedeemed', {
                           defaultValue: 'Wanasa points ({{n}})',
-                          n: pointsUsed.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                          n: formatAmount(pointsUsed, { decimals: 'always' }),
                         })}
                       </span>
-                      <span className="text-purple-600 font-medium tabular-nums">
-                        − {currency} {pointsValue.toFixed(2)}
+                      <span className="text-purple-600 font-medium tabular-nums shrink-0 whitespace-nowrap">
+                        − {money(pointsValue)}
                       </span>
                     </div>
                   ) : null}
@@ -871,39 +913,40 @@ export default function BookingDetailPage() {
                       badge so the customer knows it was a promotional
                       benefit rather than a config quirk. */}
                   {Number(booking.serviceFee) > 0 ? (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-jadwal-text-muted">
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span className="text-jadwal-text-muted min-w-0">
                         {t('booking.serviceFee')}
                       </span>
-                      <span className="text-jadwal-text font-medium tabular-nums">
-                        {currency} {Number(booking.serviceFee).toFixed(2)}
+                      <span className="text-jadwal-text font-medium tabular-nums shrink-0 whitespace-nowrap">
+                        {money(Number(booking.serviceFee))}
                       </span>
                     </div>
                   ) : paidWithWanasa ? (
-                    <div className="flex justify-between text-sm">
-                      <span className="inline-flex items-center gap-1.5 text-purple-600">
-                        <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span className="inline-flex items-center gap-1.5 text-purple-600 min-w-0">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         {t('booking.serviceFee')}
                       </span>
-                      <span className="text-purple-600 font-medium">
+                      <span className="text-purple-600 font-medium text-end">
                         {t('booking.feeWaived', { defaultValue: 'Waived with Wanasa' })}
                       </span>
                     </div>
                   ) : null}
-                  <div className="flex justify-between items-baseline pt-2.5 border-t border-jadwal-border-subtle">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex justify-between items-baseline gap-3 pt-2.5 border-t border-jadwal-border-subtle">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
                       <span className="text-jadwal-text font-semibold">
                         {t('booking.youPaid', { defaultValue: 'You paid' })}
                       </span>
                       {paidWithWanasa ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-purple-100 text-purple-700">
                           <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          {t('booking.paidWithWanasa', { defaultValue: 'Wanasa' })}
+                          {/* Its own one-word key: booking.paidWithWanasa is the longer tag on the list card. */}
+                          {t('booking.wanasaTag', { defaultValue: 'Wanasa' })}
                         </span>
                       ) : null}
                     </div>
-                    <span className="font-display text-xl font-bold text-jadwal-text tabular-nums">
-                      {currency} {(paidWithWanasa ? cashPaid : total).toFixed(2)}
+                    <span className="font-display text-xl font-bold text-jadwal-text tabular-nums shrink-0 whitespace-nowrap">
+                      {money(paidWithWanasa ? cashPaid : total)}
                     </span>
                   </div>
                 </div>
@@ -970,7 +1013,8 @@ export default function BookingDetailPage() {
                   full
                   size="lg"
                   onClick={() =>
-                    router.push(`/activity/${booking.activity.slug}`)
+                    // The listing has an Arabic address: stay in the page's language.
+                    router.push(localePath(`/activity/${booking.activity.slug}`, lang))
                   }
                 >
                   {t('booking.bookAgain')}
@@ -994,9 +1038,13 @@ export default function BookingDetailPage() {
       ) : null}
 
       {/* ── Wanasa points cancel confirmation popup ── */}
+      {/* z-100, not higher: level with the navbar (earlier in the page, so
+          this covers it) and with the toasts (later, so they show on top).
+          When cancelling fails the dialog stays open and the error toast must
+          be readable, not dimmed behind the backdrop. */}
       {showCancelConfirm ? (
         <div
-          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="cancel-dialog-title"
@@ -1004,7 +1052,7 @@ export default function BookingDetailPage() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-jadwal-surface rounded-2xl shadow-jadwal-lg border border-jadwal-border-subtle max-w-md w-full p-6"
+            className="bg-jadwal-surface rounded-2xl shadow-jadwal-lg border border-jadwal-border-subtle max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
             <div className="flex items-center gap-3 mb-4">
               <div className="p-2 rounded-full bg-jadwal-accent-soft">
@@ -1051,11 +1099,13 @@ export default function BookingDetailPage() {
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            {/* Stacked and full width on phones: side by side the two labels are wider than the dialog. */}
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
               <Button
                 variant="secondary"
                 onClick={() => setShowCancelConfirm(false)}
                 disabled={cancelling}
+                className="max-sm:w-full"
               >
                 {t('booking.keepBooking', { defaultValue: 'Keep booking' })}
               </Button>
@@ -1064,6 +1114,7 @@ export default function BookingDetailPage() {
                 onClick={handleCancelReservation}
                 disabled={cancelling}
                 loading={cancelling}
+                className="max-sm:w-full"
               >
                 {cancelling
                   ? t('common.cancelling', { defaultValue: 'Cancelling…' })
@@ -1131,7 +1182,12 @@ function PaymentButton({ bookingId }: { bookingId: string }) {
       setPay2mData(data);
     } catch (err) {
       toast(
-        getApiError(err, 'Could not start payment. Please try again.'),
+        getApiError(
+          err,
+          t('booking.toast.paymentStartFailed', {
+            defaultValue: 'Could not start payment. Please try again.',
+          }),
+        ),
         'error',
       );
       setInitiating(false);

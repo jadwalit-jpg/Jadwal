@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Phone, X, ChevronDown, Loader2, ArrowRight } from 'lucide-react';
 import { validatePhone } from '@/lib/validation';
+import { toLatinDigits } from '@/lib/latin-digits';
 import { trackEvent } from '@/lib/track';
 
 /* ─── Country codes ────────────────────────────────────────────
@@ -89,7 +90,8 @@ export function BookingPhoneModal({
   submitError = null,
   submitErrorAction = null,
 }: BookingPhoneModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isArabic = !!i18n.language?.toLowerCase().startsWith('ar');
   const [selectedCountry, setSelectedCountry] = useState(() => getDefaultCountry(detectedCountryIso));
   const [localNumber, setLocalNumber] = useState('');
   const [error, setError] = useState('');
@@ -167,21 +169,31 @@ export function BookingPhoneModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+      {/* The layer scrolls (the window can be taller than what is left of the
+          screen above the keyboard, and the country list hangs below it). On a
+          phone the window sits at the top, where the keyboard does not cover
+          it; from sm up `sm:my-auto` centres it as before.
+          z-100 on a phone, not higher: level with the navbar (earlier in the
+          page, so this covers it instead of sitting under it) and with the
+          toasts (later, so they show on top). */}
+      <div className="fixed inset-0 z-100 sm:z-50 flex max-h-dvh items-start justify-center overflow-y-auto overscroll-contain p-4 bg-black/50 backdrop-blur-sm">
+        {/* No overflow-hidden here: it cut the country list off below the
+            Save button, so the last countries could not be chosen. */}
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
           transition={{ duration: 0.2 }}
-          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 w-full max-w-md mx-4 overflow-hidden"
+          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 w-full max-w-md sm:my-auto"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 pt-6 pb-2">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/30">
+          {/* Header. px-4 on a phone (here and below): at 320px that leaves
+              the number field room for a 10-digit number at 16px. */}
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-6 pt-6 pb-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="shrink-0 p-2 rounded-xl bg-blue-100 dark:bg-blue-900/30">
                 <Phone className="h-5 w-5 text-blue-600 dark:text-blue-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   {t('phone.addPhone')}
                 </h3>
@@ -194,20 +206,23 @@ export function BookingPhoneModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              aria-label="Close"
+              className="shrink-0 p-1.5 max-sm:grid max-sm:size-11 max-sm:place-items-center max-sm:-me-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              aria-label={t('common.close', { defaultValue: 'Close' })}
             >
               <X className="h-5 w-5 text-gray-400" />
             </button>
           </div>
 
-          <div className="px-6 pb-6 pt-4">
+          <div className="px-4 sm:px-6 pb-6 pt-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
                 {t('phone.phoneNumber')}
               </label>
-              <div className="flex gap-2">
-                <div className="relative" ref={dropdownRef}>
+              {/* dir="ltr": the row reads [+974][number] in Arabic too, the way
+                  a phone number is written; mirrored, the code sat after the
+                  number and "+974" was drawn as "974+". */}
+              <div className="flex gap-2" dir="ltr">
+                <div className="relative shrink-0" ref={dropdownRef}>
                   <button
                     type="button"
                     onClick={() => setShowDropdown(v => !v)}
@@ -218,19 +233,22 @@ export function BookingPhoneModal({
                     <ChevronDown className={`h-3.5 w-3.5 text-gray-400 transition-transform ms-auto ${showDropdown ? 'rotate-180' : ''}`} />
                   </button>
                   {showDropdown && (
-                    <div className="absolute top-full mt-1 inset-s-0 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-xl z-10 max-h-60 overflow-y-auto">
+                    <div
+                      dir={isArabic ? 'rtl' : 'ltr'}
+                      className="absolute top-full mt-1 left-0 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-xl z-10 max-h-60 overflow-y-auto"
+                    >
                       {COUNTRY_CODES.map(c => (
                         <button
                           key={c.iso}
                           type="button"
                           onClick={() => { setSelectedCountry(c); setShowDropdown(false); }}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm text-start hover:bg-gray-50 dark:hover:bg-slate-800 transition cursor-pointer ${
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 max-sm:min-h-11 text-sm text-start hover:bg-gray-50 dark:hover:bg-slate-800 transition cursor-pointer ${
                             c.iso === selectedCountry.iso ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400' : 'text-gray-700 dark:text-slate-300'
                           }`}
                         >
                           <span className="text-base">{c.flag}</span>
-                          <span className="font-medium">{c.name}</span>
-                          <span className="text-gray-400 dark:text-slate-500 ms-auto">{c.code}</span>
+                          <span className="font-medium">{t(`phone.countries.${c.iso}`, { defaultValue: c.name })}</span>
+                          <span dir="ltr" className="text-gray-400 dark:text-slate-500 ms-auto">{c.code}</span>
                         </button>
                       ))}
                     </div>
@@ -239,14 +257,14 @@ export function BookingPhoneModal({
                 <input
                   type="tel"
                   value={localNumber}
-                  onChange={e => setLocalNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={e => setLocalNumber(toLatinDigits(e.target.value).replace(/[^0-9]/g, ''))}
                   onKeyDown={e => { if (e.key === 'Enter') handleSubmit(); }}
                   placeholder="55123456"
                   maxLength={14}
                   disabled={submitting}
                   aria-invalid={!!fieldError}
                   aria-describedby="booking-phone-hint"
-                  className={`flex-1 px-4 py-3 bg-white dark:bg-slate-800 border rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 transition-all disabled:opacity-60 ${
+                  className={`flex-1 min-w-0 px-4 max-sm:px-3 py-3 bg-white dark:bg-slate-800 border rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 transition-all disabled:opacity-60 ${
                     fieldError
                       ? 'border-red-400 dark:border-red-700 focus:border-red-500 focus:ring-red-500/20'
                       : 'border-gray-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20'
@@ -292,7 +310,7 @@ export function BookingPhoneModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full mt-2 py-2.5 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors cursor-pointer"
+                  className="w-full mt-2 py-2.5 max-sm:min-h-11 text-sm text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 transition-colors cursor-pointer"
                 >
                   {t('phone.skipForNow')}
                 </button>

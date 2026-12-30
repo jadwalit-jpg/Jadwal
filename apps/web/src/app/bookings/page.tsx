@@ -19,6 +19,8 @@ import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { localized } from '@/lib/localize';
 import { localePath } from '@/lib/locale-path';
+import { dateLocale } from '@/lib/date-locale';
+import { formatAmount, formatMoney } from '@/lib/money';
 import { useAuth } from '@/context/auth-context';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
@@ -132,7 +134,8 @@ function BookingCard({
 }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.language === 'ar';
-  const locale = isRtl ? 'ar-EG' : 'en-GB';
+  // Arabic month names with the same Western digits as the prices.
+  const locale = dateLocale(i18n.language, 'en-GB');
   const variant = STATUS_VARIANT[booking.status] ?? 'warning';
   const statusLabel = t(
     STATUS_LABEL_KEY[booking.status] ?? 'booking.status.pending',
@@ -212,11 +215,7 @@ function BookingCard({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={booking.activity.coverImage}
-              alt={
-                booking.activity
-                  ? localized(booking.activity, 'title')
-                  : 'Booking'
-              }
+              alt={localized(booking.activity, 'title')}
               width={120}
               height={90}
               loading="lazy"
@@ -235,17 +234,21 @@ function BookingCard({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1.5">
-            <Badge variant={variant} size="sm">
+            <Badge variant={variant} size="sm" className="whitespace-nowrap">
               {statusLabel}
             </Badge>
+            {/* dir="ltr": the reference is Latin, so "#" stays in front of it in Arabic. */}
             <span
+              dir="ltr"
               className="text-[11px] text-jadwal-text-muted font-mono"
-              aria-label="Booking reference"
+              aria-label={t('booking.reference')}
             >
               #{booking.ref}
             </span>
           </div>
-          <p className="text-[15px] font-semibold tracking-[-0.2px] text-jadwal-text truncate">
+          {/* On a phone the card is stacked and the whole title wraps; from sm
+              up it is one line, as before. */}
+          <p className="user-text text-[15px] font-semibold tracking-[-0.2px] text-jadwal-text sm:truncate">
             {booking.activity
               ? localized(booking.activity, 'title')
               : t('booking.activity', { defaultValue: 'Activity' })}
@@ -266,8 +269,7 @@ function BookingCard({
             ) : null}
             <span className="inline-flex items-center gap-1">
               <Users className="w-3 h-3" aria-hidden="true" />
-              {booking.guests}{' '}
-              {booking.guests === 1 ? t('activity.person') : t('activity.people')}
+              {t('booking.guestsCount', { count: booking.guests })}
             </span>
             {city ? (
               <span className="inline-flex items-center gap-1">
@@ -277,8 +279,8 @@ function BookingCard({
             ) : null}
           </div>
           <div className="mt-1 flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-jadwal-text tabular-nums">
-              {booking.currencyCode} {nominalTotal}
+            <span className="text-xs font-semibold text-jadwal-text tabular-nums whitespace-nowrap">
+              {formatMoney(nominalTotal, booking.currencyCode, i18n.language, { decimals: 'always' })}
             </span>
             {paidWithWanasa ? (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-purple-100 text-purple-700">
@@ -290,7 +292,7 @@ function BookingCard({
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
                 {t('booking.pointsUsed', {
                   defaultValue: '{{n}} pts used',
-                  n: pointsUsed.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                  n: formatAmount(pointsUsed, { decimals: 'always' }),
                 })}
               </span>
             ) : null}
@@ -304,7 +306,7 @@ function BookingCard({
 
         <div className="hidden md:flex items-center">
           <ChevronRight
-            className="w-4 h-4 text-jadwal-text-faint group-hover:text-jadwal-primary transition-colors"
+            className="w-4 h-4 text-jadwal-text-faint group-hover:text-jadwal-primary transition-colors rtl:-scale-x-100"
             aria-hidden="true"
           />
         </div>
@@ -350,7 +352,8 @@ function BookingCard({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MyBookingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
@@ -426,18 +429,17 @@ export default function MyBookingsPage() {
             </h1>
             <p className="mt-1.5 text-sm text-jadwal-text-muted">
               {total > 0
-                ? t('booking.totalCount', {
-                    defaultValue: '{{n}} bookings',
-                    n: total,
-                  })
+                ? t('booking.totalCount', { count: total })
                 : t('booking.trackReservations')}
             </p>
           </div>
 
-          {/* Status filter pills */}
+          {/* Status filter pills. On a phone they wrap onto a second row (the
+              sideways scroller hid the last ones with nothing to show they
+              were there) and are 44px tall. */}
           <div
             className={cn(
-              'flex gap-2 overflow-x-auto pb-2 mb-6',
+              'flex gap-2 overflow-x-auto pb-2 mb-6 max-sm:flex-wrap',
               '[&::-webkit-scrollbar]:hidden [scrollbar-width:none]',
             )}
           >
@@ -446,6 +448,7 @@ export default function MyBookingsPage() {
                 key={f.value}
                 active={statusFilter === f.value}
                 onClick={() => setStatusFilter(f.value)}
+                className="max-sm:h-11"
               >
                 {t(f.key)}
               </Chip>
@@ -468,8 +471,8 @@ export default function MyBookingsPage() {
                 {t('booking.failedToLoad')}
               </p>
               <Link
-                href="/"
-                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block"
+                href={localePath('/', lang)}
+                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:px-3"
               >
                 {t('common.backHome', { defaultValue: 'Back to home' })}
               </Link>
@@ -496,7 +499,8 @@ export default function MyBookingsPage() {
                     ? t('booking.noBookings')
                     : t('booking.noStatusBookings', {
                         defaultValue: 'No {{status}} bookings',
-                        status: statusFilter.toLowerCase(),
+                        // The status in the page's language, not the API's English word.
+                        status: t(`booking.status.${statusFilter.toLowerCase()}`).toLowerCase(),
                       })}
                 </p>
                 <p className="text-[13px] text-jadwal-text-muted mt-1 max-w-sm">
@@ -507,7 +511,7 @@ export default function MyBookingsPage() {
               </div>
               {statusFilter === 'all' ? (
                 <Button
-                  onClick={() => (window.location.href = '/explore')}
+                  onClick={() => (window.location.href = localePath('/explore', lang))}
                   className="mt-2"
                 >
                   {t('booking.browseActivities')}

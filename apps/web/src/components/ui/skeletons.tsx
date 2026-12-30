@@ -32,8 +32,8 @@ export function ActivityGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <SkeletonPage className="bg-gray-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8" label="Loading activities">
       <div className="max-w-7xl mx-auto">
-        <Skeleton className="h-8 w-64 mb-2" />
-        <Skeleton className="h-4 w-96 mb-8" />
+        <Skeleton className="h-8 w-64 mb-2 max-w-full" />
+        <Skeleton className="h-4 w-96 mb-8 max-w-full" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: count }).map((_, i) => (
             <div
@@ -93,8 +93,8 @@ export function ListSkeleton({ count = 5 }: { count?: number }) {
   return (
     <SkeletonPage className="bg-gray-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8" label="Loading">
       <div className="max-w-5xl mx-auto">
-        <Skeleton className="h-8 w-64 mb-2" />
-        <Skeleton className="h-4 w-80 mb-8" />
+        <Skeleton className="h-8 w-64 mb-2 max-w-full" />
+        <Skeleton className="h-4 w-80 mb-8 max-w-full" />
         <div className="space-y-4">
           {Array.from({ length: count }).map((_, i) => (
             <div
@@ -130,7 +130,7 @@ export function FormSkeleton() {
       <div className="w-full max-w-md space-y-5 bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-xl border border-gray-200/80 dark:border-slate-800/60">
         <div className="space-y-2">
           <Skeleton className="h-7 w-48 mx-auto" />
-          <Skeleton className="h-4 w-64 mx-auto" />
+          <Skeleton className="h-4 w-64 mx-auto max-w-full" />
         </div>
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
@@ -178,8 +178,8 @@ export function SidebarPageSkeleton() {
           </div>
         </aside>
         <main className="flex-1 p-6 lg:p-10">
-          <Skeleton className="h-9 w-64 mb-2" />
-          <Skeleton className="h-4 w-96 mb-8" />
+          <Skeleton className="h-9 w-64 mb-2 max-w-full" />
+          <Skeleton className="h-4 w-96 mb-8 max-w-full" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
@@ -228,7 +228,7 @@ export function ProfilePageSkeleton() {
         {/* Heading area — h1 + subtitle. */}
         <div className="mb-6 space-y-2">
           <Skeleton className="h-8 md:h-10 w-48" />
-          <Skeleton className="h-4 w-72" />
+          <Skeleton className="h-4 w-72 max-w-full" />
         </div>
         <div className="space-y-6">
           {/* Header card */}
@@ -304,7 +304,7 @@ export function BookActivityPageSkeleton() {
   return (
     <SkeletonPage className="bg-jadwal-bg" label="Loading booking form">
       <div className="pt-24 max-w-6xl mx-auto px-4 sm:px-6">
-        <Skeleton className="h-8 w-64 mb-8 rounded" />
+        <Skeleton className="h-8 w-64 mb-8 rounded max-w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 md:gap-8">
           <div className="lg:col-span-3 space-y-4">
             <Skeleton className="h-12 rounded-xl" />

@@ -24,8 +24,10 @@ export default function RegisterPage() {
           consent). Centered when it fits, scrolls without clipping when it
           doesn't — fixes the previous bottom cut-off on short screens. */}
       <div className="relative z-10 h-svh overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-6">
-          <div className="glass-surface w-full max-w-sm p-8">
+        {/* Phones: narrower gutters (16px page, 24px card) so the 16px form
+            fields and the consent line have room on a 320px screen. */}
+        <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
+          <div className="glass-surface w-full max-w-sm p-6 sm:p-8">
             <div className="absolute -top-20 -inset-e-20 w-40 h-40 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-20 -inset-s-20 w-40 h-40 bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
 

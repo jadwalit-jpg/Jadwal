@@ -25,7 +25,11 @@
     "logout": "تسجيل الخروج",
     "admin": "لوحة الإدارة",
     "vendor": "لوحة البائع",
-    "dashboard": "لوحة التحكم"
+    "dashboard": "لوحة التحكم",
+    "countryFallback": "نعرض قطر — بلدك غير متاح بعد",
+    "toggleTheme": "تبديل المظهر",
+    "toggleMenu": "فتح القائمة أو إغلاقها",
+    "menu": "القائمة"
   },
   "footer": {
     "explore": "استكشف",
@@ -90,7 +94,12 @@
     "getStarted": "ابدأ الآن",
     "searching": "جارٍ البحث…",
     "noSuggestions": "لا توجد نتائج مطابقة",
-    "viewAllResults": "عرض كل النتائج"
+    "viewAllResults": "عرض كل النتائج",
+    "noFeatured": "لا توجد أنشطة مميزة بعد",
+    "noTrending": "لا توجد فعاليات رائجة بعد",
+    "noNearYou": "لا توجد أنشطة في منطقتك بعد",
+    "checkBackSoon": "تحقق لاحقاً للحصول على تجارب جديدة",
+    "trendingIn": "الرائج في"
   },
   "activity": {
     "galleryPhotoAlt": "{{title}} – صورة {{n}}",
@@ -111,7 +120,7 @@
     "partialRefundShort": "استرداد جزئي",
     "nonRefundableShort": "غير قابل للاسترداد",
     "location": "الموقع",
-    "openInMaps": "فتح في خرائط جوجل",
+    "openInMaps": "افتح في خرائط Google",
     "duration": "المدة",
     "capacity": "السعة",
     "seatsLeft": "مقاعد متبقية",
@@ -162,13 +171,68 @@
       "linkCopied": "تم نسخ الرابط إلى الحافظة",
       "reviewSubmitted": "تم إرسال المراجعة!",
       "selectRating": "يرجى اختيار تقييم",
-      "couponApplied": "تم تطبيق القسيمة: -{{amount}} خصم"
+      "couponApplied": "تم تطبيق القسيمة: -{{amount}} خصم",
+      "likeFailed": "تعذّر حفظ الإعجاب. يرجى المحاولة مرة أخرى."
     },
     "minGuestsNote": "الحد الأدنى {{count}} ضيوف",
     "perPersonNight": "/ شخص · ليلة",
     "minimumShort": "الحد الأدنى",
     "reviewGuest": "ضيف",
-    "showMoreReviews": "عرض المزيد من التقييمات"
+    "showMoreReviews": "عرض المزيد من التقييمات",
+    "from": "يبدأ من",
+    "perUnit": "للوحدة",
+    "perUnitNight": "/ وحدة · ليلة",
+    "perPersonHours": "/ شخص · {{hours}} ساعة",
+    "perUnitHours": "/ وحدة · {{hours}} ساعة",
+    "scalesWithHours": "السعر يتغيّر حسب عدد الساعات المحجوزة",
+    "maxGuestsHint": "الحد الأقصى {{n}} ضيوف. تحتاج أماكن أكثر؟ قم بأكثر من حجز.",
+    "meetingPoint": "نقطة الالتقاء",
+    "viewAllPhotos": "عرض كل الصور",
+    "badge": {
+      "toprated": "الأعلى تقييماً",
+      "bestseller": "الأكثر مبيعاً",
+      "new": "جديد"
+    },
+    "unlike": "إلغاء الإعجاب",
+    "viewGallery": "عرض معرض الصور",
+    "openFullImage": "فتح الصورة بالحجم الكامل",
+    "imageGallery": "معرض الصور",
+    "mapLabel": "خريطة توضّح موقع {{title}}",
+    "shareFallbackTitle": "شاهد هذا النشاط",
+    "finalAfterDates": "يُحسب الإجمالي النهائي بعد اختيار التواريخ",
+    "instantConfirmation": "تأكيد فوري",
+    "openMapLink": "افتح رابط الخريطة",
+    "cantBookAdmin": "المسؤولون لا يمكنهم الحجز",
+    "durationHours_one": "ساعة واحدة",
+    "durationHours_other": "{{count}} ساعة",
+    "durationHours_zero": "{{count}} ساعة",
+    "durationHours_two": "ساعتان",
+    "durationHours_few": "{{count}} ساعات",
+    "durationHours_many": "{{count}} ساعة",
+    "durationNights_one": "ليلة واحدة",
+    "durationNights_other": "{{count}} ليلة",
+    "durationNights_zero": "{{count}} ليلة",
+    "durationNights_two": "ليلتان",
+    "durationNights_few": "{{count}} ليالٍ",
+    "durationNights_many": "{{count}} ليلة",
+    "minutesShort": "{{minutes}} د",
+    "cantBookVendor": "المضيفون لا يمكنهم الحجز",
+    "imageNumber": "صورة {{n}}",
+    "mapZoomIn": "تكبير",
+    "mapZoomOut": "تصغير",
+    "mapLabelAt": "خريطة توضّح الموقع عند {{lat}}، {{lng}}",
+    "reviewsCount_one": "تقييم واحد",
+    "reviewsCount_other": "{{n}} تقييم",
+    "reviewsCount_zero": "{{n}} تقييمات",
+    "reviewsCount_two": "تقييمان",
+    "reviewsCount_few": "{{n}} تقييمات",
+    "reviewsCount_many": "{{n}} تقييمًا",
+    "peopleCount_one": "شخص واحد",
+    "peopleCount_other": "{{count}} شخص",
+    "peopleCount_zero": "{{count}} أشخاص",
+    "peopleCount_two": "شخصان",
+    "peopleCount_few": "{{count}} أشخاص",
+    "peopleCount_many": "{{count}} شخصًا"
   },
   "booking": {
     "myBookings": "حجوزاتي",
@@ -219,7 +283,7 @@
       "reopenCta": "أدخل رمز التحقق"
     },
     "refundQueuedTitle": "تعذّر تأكيد حجزك",
-    "refundQueuedDesc": "أصبح المكان غير متاح قبل أن يتم تأكيد دفعتك. دفعتك البالغة {{amount}} {{cur}} آمنة — تمت جدولة استرداد سيُضاف إلى رصيدك كنقاط ونسة بمجرد معالجته. لا يلزم أي إجراء منك.",
+    "refundQueuedDesc": "أصبح المكان غير متاح قبل أن يتم تأكيد دفعتك. دفعتك البالغة {{amount}} {{cur}} آمنة — تمت جدولة استرداد سيُضاف إلى رصيدك كنقاط وناسة بمجرد معالجته. لا يلزم أي إجراء منك.",
     "cancel": "إلغاء",
     "bookAgain": "احجز مرة أخرى",
     "dateChangedTitle": "تم تغيير تاريخ حجزك",
@@ -283,10 +347,12 @@
     "duration": "المدة",
     "toast": {
       "cancelled": "تم إلغاء الحجز.",
-      "cancelFailed": "تعذر إلغاء هذا الحجز."
+      "cancelFailed": "تعذر إلغاء هذا الحجز.",
+      "cancelSubmitted": "تم إرسال طلب الإلغاء. سيراجع المضيف طلب الاسترداد، وأي مبلغ تتم الموافقة عليه سيُضاف كنقاط وناسة.",
+      "paymentStartFailed": "تعذّر بدء الدفع. يرجى المحاولة مرة أخرى."
     },
     "refundOutsideTitle": "تم رد المبلغ خارج الموقع: {{amount}} {{cur}} عن طريق {{method}} بتاريخ {{date}}",
-    "refundOutsideDesc": "تم رد هذا المبلغ خارج الموقع، ولم تُضَف نقاط ونَسة مقابله.",
+    "refundOutsideDesc": "تم رد هذا المبلغ خارج الموقع، ولم تُضَف نقاط وناسة مقابله.",
     "refundMethod": {
       "BANK_TRANSFER": "تحويل بنكي",
       "CASH": "نقداً",
@@ -323,7 +389,70 @@
     "addonPerBooking": "لكل حجز",
     "addonLess": "أقل من {{name}}",
     "addonMore": "المزيد من {{name}}",
-    "guestTypeFree": "مجاناً"
+    "guestTypeFree": "مجاناً",
+    "earnOnComplete": "ستكسب {{n}} نقطة عند اكتمال هذا الحجز",
+    "feeWaived": "معفاة بنقاط وناسة",
+    "paidWithPoints": "مدفوع بالنقاط",
+    "confirmWithPoints": "تأكيد الحجز بنقاط وناسة",
+    "maxGuestsNote": "الحد الأقصى {{count}} ضيوف",
+    "hoursShort": "{{hours}} ساعة",
+    "voucherPercentOff": "خصم {{value}}%",
+    "voucherPercentOffMax": "خصم {{value}}% (حد أقصى {{max}})",
+    "voucherAmountOff": "خصم {{value}} {{currency}}",
+    "createFailed": "تعذّر إنشاء الحجز. يرجى المحاولة مرة أخرى.",
+    "hourPickerLabel": "اختيار الوقت",
+    "activity": "النشاط",
+    "bookingPhoneLabel": "رقم التواصل",
+    "couponDiscount": "الكوبون",
+    "pointsRedeemed": "نقاط وناسة ({{n}})",
+    "youPaid": "المبلغ المدفوع",
+    "wanasaTag": "وناسة",
+    "paidWithWanasa": "مدفوع بنقاط وناسة",
+    "pointsUsed": "تم استخدام {{n}} نقطة",
+    "noStatusBookings": "لا توجد حجوزات بحالة «{{status}}»",
+    "reference": "رقم الحجز",
+    "reservationHoldTitle": "مكانك محجوز مؤقتًا",
+    "reservationHoldDesc": "أكمل الدفع خلال {{time}} لتأمين مكانك.",
+    "refundPendingTitle": "تم تسجيل الإلغاء · بانتظار مراجعة المضيف",
+    "refundPendingDesc": "سيراجع المضيف طلب الاسترداد. أي مبلغ تتم الموافقة عليه سيُضاف إلى رصيدك كنقاط وناسة.",
+    "refundApprovedTitle": "تمت إضافة مبلغ الاسترداد {{amount}} {{cur}} كنقاط وناسة",
+    "refundApprovedDesc": "تم تحويل مبلغ الاسترداد إلى نقاط ولاء وناسة وإضافته إلى رصيدك.",
+    "refundRejectedTitle": "تم رفض طلب الاسترداد",
+    "refundRejectedDesc": "لم يوافق المضيف على استرداد المبلغ لهذا الإلغاء.",
+    "cancelThisBooking": "إلغاء هذا الحجز",
+    "cancelConfirmTitle": "هل تريد إلغاء هذا الحجز؟",
+    "cancelConfirmIntro": "إذا ألغيت هذا الحجز، سيراجع المضيف طلب الاسترداد.",
+    "refundToWanasaTitle": "يُضاف مبلغ الاسترداد إلى رصيد وناسة",
+    "refundToWanasaDesc": "أي مبلغ استرداد تتم الموافقة عليه سيُحوَّل إلى نقاط ولاء وناسة ويُضاف إلى رصيدك، ولن يُعاد إلى وسيلة الدفع.",
+    "cancelReviewNote": "سيراجع المضيف طلبك ويحدد مبلغ الاسترداد وفق سياسة الإلغاء الخاصة بالنشاط.",
+    "keepBooking": "الإبقاء على الحجز",
+    "confirmCancel": "نعم، ألغِ الحجز",
+    "totalCount_one": "حجز واحد",
+    "totalCount_other": "{{count}} حجز",
+    "totalCount_zero": "لا توجد حجوزات",
+    "totalCount_two": "حجزان",
+    "totalCount_few": "{{count}} حجوزات",
+    "totalCount_many": "{{count}} حجزًا",
+    "hoursCount_one": "ساعة واحدة",
+    "hoursCount_other": "{{count}} ساعة",
+    "hoursCount_zero": "{{count}} ساعة",
+    "hoursCount_two": "ساعتان",
+    "hoursCount_few": "{{count}} ساعات",
+    "hoursCount_many": "{{count}} ساعة",
+    "nightsCount_one": "ليلة واحدة",
+    "nightsCount_other": "{{count}} ليلة",
+    "nightsCount_zero": "{{count}} ليلة",
+    "nightsCount_two": "ليلتان",
+    "nightsCount_few": "{{count}} ليالٍ",
+    "nightsCount_many": "{{count}} ليلة",
+    "voucherMin": "الحد الأدنى {{amount}}",
+    "sectionErrorMessage": "حدث خطأ غير متوقع أثناء تحميل صفحة الحجز. حاول مرة أخرى، أو حدّث الصفحة إذا استمرت المشكلة.",
+    "maxGuestsNote_one": "الحد الأقصى ضيف واحد",
+    "maxGuestsNote_other": "الحد الأقصى {{count}} ضيف",
+    "maxGuestsNote_zero": "الحد الأقصى {{count}} ضيوف",
+    "maxGuestsNote_two": "الحد الأقصى ضيفان",
+    "maxGuestsNote_few": "الحد الأقصى {{count}} ضيوف",
+    "maxGuestsNote_many": "الحد الأقصى {{count}} ضيفًا"
   },
   "reviewAsk": {
     "pageTitle": "قيّم تجربتك",
@@ -388,7 +517,8 @@
     "subtitle": "الأنشطة التي حفظتها لوقت لاحق",
     "empty": "لا توجد أنشطة مفضلة بعد",
     "emptyDesc": "اضغط على القلب في أي نشاط لحفظه هنا",
-    "explore": "استكشف الأنشطة"
+    "explore": "استكشف الأنشطة",
+    "count": "عدد الأنشطة المحفوظة: {{n}}"
   },
   "auth": {
     "welcomeBack": "مرحباً بعودتك",
@@ -483,7 +613,24 @@
     "toast": {
       "passwordsNoMatch": "كلمتا المرور غير متطابقتين",
       "invalidResetLink": "رابط إعادة التعيين غير صالح. يرجى طلب واحد جديد."
-    }
+    },
+    "wrongPortal": "يرجى استخدام البوابة المخصصة لنوع حسابك لتسجيل الدخول.",
+    "registrationFailed": "فشل إنشاء الحساب. يرجى المحاولة مرة أخرى.",
+    "fullNamePlaceholder": "محمد أحمد",
+    "resetFailed": "فشلت إعادة التعيين. ربما انتهت صلاحية الرابط.",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "noVerificationToken": "لم يتم العثور على رمز التحقق في الرابط.",
+    "verificationFailed": "فشل التحقق. ربما انتهت صلاحية الرابط.",
+    "confirmPasswordRequired": "يرجى تأكيد كلمة المرور",
+    "resendCooldown_one": "محاولات كثيرة. يرجى الانتظار دقيقة تقريباً ثم المحاولة مرة أخرى.",
+    "resendCooldown_other": "محاولات كثيرة. يرجى الانتظار نحو {{count}} دقيقة ثم المحاولة مرة أخرى.",
+    "resendCooldown_zero": "محاولات كثيرة. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
+    "resendCooldown_two": "محاولات كثيرة. يرجى الانتظار دقيقتين تقريباً ثم المحاولة مرة أخرى.",
+    "resendCooldown_few": "محاولات كثيرة. يرجى الانتظار نحو {{count}} دقائق ثم المحاولة مرة أخرى.",
+    "resendCooldown_many": "محاولات كثيرة. يرجى الانتظار نحو {{count}} دقيقة ثم المحاولة مرة أخرى.",
+    "newVerificationLinkSent": "تم إرسال رابط تحقق جديد.",
+    "newPasswordHint": "A-Z، a-z، 0-9، 8 أحرف على الأقل"
   },
   "profile": {
     "title": "ملفي الشخصي",
@@ -513,7 +660,10 @@
     "toast": {
       "updated": "تم تحديث الملف الشخصي بنجاح",
       "updateFailed": "فشل تحديث الملف الشخصي. يرجى المحاولة مرة أخرى."
-    }
+    },
+    "contactInfo": "معلومات الاتصال",
+    "bookingsCount": "الإجمالي: {{n}}",
+    "changePassword": "تغيير كلمة المرور"
   },
   "offers": {
     "title": "العروض والقسائم",
@@ -531,8 +681,19 @@
     "dayLeft": "يوم واحد متبقي",
     "daysLeft": "أيام متبقية",
     "toast": {
-      "claimed": "تم الحصول على العرض! يمكنك استخدامه عند الدفع."
-    }
+      "claimed": "تم الحصول على العرض! يمكنك استخدامه عند الدفع.",
+      "claimFailed": "تعذّر الحصول على العرض"
+    },
+    "percentOff": "خصم {{value}}%",
+    "upTo": "حتى {{amount}}",
+    "fixedOff": "خصم {{amount}}",
+    "minOrderAmount": "الحد الأدنى للطلب: {{amount}}",
+    "daysLeftCount_one": "يوم واحد متبقي",
+    "daysLeftCount_other": "{{count}} يوم متبقي",
+    "daysLeftCount_zero": "{{count}} يوم متبقي",
+    "daysLeftCount_two": "يومان متبقيان",
+    "daysLeftCount_few": "{{count}} أيام متبقية",
+    "daysLeftCount_many": "{{count}} يوماً متبقياً"
   },
   "contactPage": {
     "title": "تواصل معنا",
@@ -565,7 +726,25 @@
     "withoutCountryCode": "رقم الجوال القطري بدون رمز الدولة، مثال: 55123456",
     "saveAndContinue": "حفظ ومتابعة",
     "saving": "جارٍ الحفظ…",
-    "skipForNow": "تخطي الآن"
+    "skipForNow": "تخطي الآن",
+    "countries": {
+      "QA": "قطر",
+      "SA": "السعودية",
+      "AE": "الإمارات",
+      "BH": "البحرين",
+      "OM": "عُمان",
+      "KW": "الكويت",
+      "JO": "الأردن",
+      "EG": "مصر",
+      "GB": "بريطانيا",
+      "US": "أمريكا",
+      "IN": "الهند",
+      "PK": "باكستان",
+      "PH": "الفلبين",
+      "BD": "بنغلاديش",
+      "LK": "سريلانكا",
+      "NP": "نيبال"
+    }
   },
   "notifications": {
     "title": "الإشعارات",
@@ -577,12 +756,24 @@
     "enablePush": "تفعيل الإشعارات",
     "notNow": "ليس الآن",
     "pushEnabled": "تم تفعيل الإشعارات!",
-    "pushDenied": "تم رفض إذن الإشعارات"
+    "pushDenied": "تم رفض إذن الإشعارات",
+    "unreadCount": "{{n}} غير مقروءة",
+    "justNow": "الآن",
+    "minutesAgo": "منذ {{n}} د",
+    "hoursAgo": "منذ {{n}} س",
+    "daysAgo": "منذ {{n}} ي",
+    "loadMore": "تحميل المزيد",
+    "showingAll": "تم عرض جميع الإشعارات ({{n}})",
+    "openAria": "فتح: {{title}}",
+    "deleteAria": "حذف الإشعار: {{title}}"
   },
   "calendar": {
     "selected": "محدد",
     "available": "متاح",
-    "fullyBooked": "محجوز بالكامل"
+    "fullyBooked": "محجوز بالكامل",
+    "inRange": "ضمن الفترة",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي"
   },
   "payment": {
     "success": "تم الدفع بنجاح",
@@ -600,7 +791,38 @@
     "checkingWhatsapp": "مرحباً، دفعت للتو قيمة حجز على AL Jadwal وظهرت لي صفحة تقول إن دفعتي قيد التحقق. هل يمكنكم تأكيدها؟",
     "whatsappCta": "اسألنا عبر واتساب",
     "tryAgain": "حاول مرة أخرى",
-    "backToBookings": "العودة لحجوزاتي"
+    "backToBookings": "العودة لحجوزاتي",
+    "errorTitle": "تعذّر عرض صفحة الدفع",
+    "errorDesc": "لم نتمكن من عرض هذه الصفحة. حجزك وحالة أي دفعة جارية لم يتأثرا. حاول مرة أخرى، أو افتح \"حجوزاتي\" لمعرفة آخر حالة.",
+    "reasons": {
+      "notVerified": "تعذّر التحقق من عملية الدفع.",
+      "previouslyDeclined": "سبق أن رُفضت هذه الدفعة.",
+      "cancelledRefund": "أُلغي هذا الحجز قبل اكتمال الدفع. سيُعاد المبلغ إليك.",
+      "timedOut": "انتهت مهلة العملية. يرجى المحاولة مرة أخرى.",
+      "tryLater": "تعذّر تنفيذ طلبك حالياً. يرجى المحاولة لاحقاً.",
+      "accountInactive": "الحساب غير نشط. يرجى التواصل مع البنك.",
+      "accountClosed": "الحساب مغلق. يرجى استخدام بطاقة أخرى.",
+      "invalidAmount": "المبلغ غير صحيح. يرجى المحاولة مرة أخرى.",
+      "cardInactive": "بطاقتك غير مفعّلة. يرجى التواصل مع البنك.",
+      "verificationFailed": "فشل التحقق. يرجى مراجعة بياناتك والمحاولة مرة أخرى.",
+      "detailsMismatch": "البيانات غير متطابقة. يرجى المراجعة والمحاولة مرة أخرى.",
+      "cardExpired": "انتهت صلاحية بطاقتك. يرجى استخدام بطاقة أخرى.",
+      "pinAttempts": "تجاوزت الحد الأقصى لمحاولات إدخال الرقم السري. يرجى المحاولة لاحقاً.",
+      "insufficientBalance": "الرصيد غير كافٍ. يرجى استخدام وسيلة دفع أخرى.",
+      "detailsIncorrect": "البيانات المدخلة غير صحيحة. يرجى المحاولة مرة أخرى.",
+      "limitExceeded": "تم تجاوز حد العمليات. يرجى التواصل مع البنك.",
+      "invalidAccount": "بيانات الحساب غير صحيحة. يرجى المراجعة والمحاولة مرة أخرى.",
+      "codeLength": "عدد أرقام رمز التحقق غير صحيح. يرجى المحاولة مرة أخرى.",
+      "accountBlocked": "حسابك محظور. يرجى التواصل مع البنك.",
+      "accountDormant": "حسابك خامل. يرجى التواصل مع البنك.",
+      "codeExpired": "انتهت صلاحية رمز التحقق. يرجى المحاولة مرة أخرى.",
+      "invalidOtp": "رمز التحقق المُدخل غير صحيح. يرجى المحاولة مرة أخرى.",
+      "activateEcommerce": "يرجى تفعيل خدمة الشراء عبر الإنترنت لدى البنك.",
+      "insufficientFunds": "الرصيد غير كافٍ. يرجى تجربة بطاقة أخرى.",
+      "dailyLimit": "بلغت الحد اليومي للعمليات. يرجى المحاولة غداً.",
+      "activateLocalPayments": "يرجى تفعيل خدمة الدفع المحلي لدى البنك.",
+      "security": "رُفضت العملية لأسباب أمنية."
+    }
   },
   "terms": {
     "title": "شروط الخدمة",
@@ -843,7 +1065,22 @@
     "anyRating": "الكل",
     "clearAll": "مسح الكل",
     "nearMe": "بالقرب مني",
-    "nearbyActive": "مرتب حسب المسافة"
+    "nearbyActive": "مرتب حسب المسافة",
+    "allCountries": "جميع الدول",
+    "errorTitle": "تعذّر تحميل هذه القائمة",
+    "errorMessage": "حدث خطأ أثناء تحميل النتائج. حاول مرة أخرى أو تصفّح فئة أخرى.",
+    "hoursCount_one": "ساعة واحدة",
+    "hoursCount_other": "{{count}} ساعة",
+    "hoursCount_zero": "{{count}} ساعة",
+    "hoursCount_two": "ساعتان",
+    "hoursCount_few": "{{count}} ساعات",
+    "hoursCount_many": "{{count}} ساعة",
+    "resultsFound_zero": "لا توجد أنشطة متاحة",
+    "resultsFound_one": "نشاط واحد متاح",
+    "resultsFound_two": "نشاطان متاحان",
+    "resultsFound_few": "{{count}} أنشطة متاحة",
+    "resultsFound_many": "{{count}} نشاطًا متاحًا",
+    "resultsFound_other": "{{count}} نشاط متاح"
   },
   "loyalty": {
     "title": "نقاط الولاء",
@@ -868,14 +1105,26 @@
     "deductPoints": "خصم",
     "reason": "السبب",
     "earnedOnBooking": "مكتسبة من حجز",
-    "wanasa": "وناسة"
+    "wanasa": "وناسة",
+    "wanasaPoints": "نقاط وناسة",
+    "earnToRedeem": "اكسب نقاطاً مع كل حجز.",
+    "worthAmount": "بقيمة {{amount}}",
+    "partialPointsSave": "استخدم {{have}} نقطة · وفّر {{amount}}، وادفع الباقي"
   },
   "error": {
     "title": "حدث خطأ ما",
     "message": "حدث خطأ غير متوقع. يمكنك المحاولة مرة أخرى أو العودة إلى الصفحة الرئيسية.",
     "reference": "المرجع",
     "tryAgain": "حاول مرة أخرى",
-    "goHome": "العودة للرئيسية"
+    "goHome": "العودة للرئيسية",
+    "notFoundTitle": "الصفحة غير موجودة",
+    "boundaryMessage": "حدث خطأ غير متوقع وتم تسجيله للمراجعة. يمكنك المحاولة مرة أخرى أو إعادة تحميل الصفحة.",
+    "reload": "إعادة تحميل الصفحة",
+    "accountTitle": "حدث خطأ في صفحة الحساب",
+    "accountMessage": "حدث خطأ غير متوقع أثناء تحميل صفحة الحساب. يرجى المحاولة مرة أخرى، أو تحديث الصفحة إذا استمرت المشكلة.",
+    "activityTitle": "تعذّر تحميل هذا النشاط",
+    "activityMessage": "حدث خطأ أثناء تحميل هذا النشاط. يرجى المحاولة مرة أخرى أو اختيار نشاط آخر من القائمة.",
+    "bookingsTitle": "حدث خطأ في قسم الحجوزات"
   },
   "common": {
     "loading": "جاري التحميل...",
@@ -894,7 +1143,17 @@
     "noResults": "لا توجد نتائج",
     "seeAll": "عرض الكل",
     "viewDetails": "عرض التفاصيل",
-    "by": "بواسطة"
+    "by": "بواسطة",
+    "close": "إغلاق",
+    "breadcrumb": "مسار التنقل",
+    "decrease": "إنقاص",
+    "increase": "زيادة",
+    "backHome": "العودة للرئيسية",
+    "cancelling": "جاري الإلغاء…",
+    "submitting": "جاري الإرسال…",
+    "comingSoon": "قريباً",
+    "submit": "إرسال",
+    "previous": "السابق"
   },
   "status": {
     "booking": {
@@ -953,7 +1212,8 @@
       "NOT_FOUND": "لم يتم العثور على هذه التجربة",
       "NOT_HOURLY": "هذه التجربة غير متاحة للحجز بالساعة",
       "NOT_DAILY": "هذه التجربة غير متاحة للحجز بالليلة",
-      "CONFIG_INCOMPLETE": "إعدادات هذه التجربة غير مكتملة، تواصل مع مزود الخدمة"
+      "CONFIG_INCOMPLETE": "إعدادات هذه التجربة غير مكتملة، تواصل مع مزود الخدمة",
+      "UNAVAILABLE": "هذا النشاط غير متاح للحجز"
     },
     "BOOKING": {
       "SLOT_BUSY": "هذا الموعد قيد الحجز حاليًا، حاول مرة أخرى بعد لحظات",
@@ -969,7 +1229,17 @@
       "CANCEL_DEADLINE_PASSED": "انتهت مهلة الإلغاء لهذا الحجز",
       "ALREADY_CANCELLED": "تم إلغاء هذا الحجز سابقًا",
       "UNIT_UNAVAILABLE": "الوحدة المختارة لم تعد متاحة",
-      "MIN_ADULTS": "يحتاج هذا الحجز إلى {{count}} بالغين على الأقل، ويُضاف الأطفال فوق ذلك. لمجموعة مختلفة، راسلنا على واتساب وسنساعدك في الحجز."
+      "MIN_ADULTS": "يحتاج هذا الحجز إلى {{count}} بالغين على الأقل، ويُضاف الأطفال فوق ذلك. لمجموعة مختلفة، راسلنا على واتساب وسنساعدك في الحجز.",
+      "NOT_AVAILABLE": "هذا التاريخ أو الوقت غير متاح للحجز",
+      "SLOT_STARTED": "هذا الموعد بدأ بالفعل",
+      "SLOT_AFTER_CLOSE": "هذا الموعد يتجاوز وقت إغلاق النشاط",
+      "SLOT_BEFORE_OPEN": "هذا الموعد قبل وقت بدء النشاط",
+      "EXTRAS_UNAVAILABLE": "واحدة أو أكثر من الإضافات المختارة غير متاحة لهذا النشاط",
+      "CANCEL_STARTED": "لا يمكن إلغاء حجز بدأ بالفعل",
+      "CANCEL_COMPLETED": "لا يمكن إلغاء حجز مكتمل",
+      "CHANGED_REFRESH": "تغيّرت حالة الحجز. يرجى تحديث الصفحة.",
+      "CUSTOMERS_ONLY": "الحجز متاح لحسابات العملاء فقط",
+      "MAX_NIGHTS": "لا يمكن أن تتجاوز الإقامة {{count}} ليلة"
     },
     "COUPON": {
       "INVALID": "رمز الخصم غير صحيح",
@@ -979,30 +1249,168 @@
       "USAGE_LIMIT": "استُخدم رمز الخصم بأقصى عدد مسموح به",
       "NOT_FOR_ACTIVITY": "رمز الخصم لا ينطبق على هذه التجربة",
       "MIN_ORDER": "الحد الأدنى للطلب هو {{amount}}",
-      "FORMAT_INVALID": "صيغة رمز الخصم غير صحيحة"
+      "FORMAT_INVALID": "صيغة رمز الخصم غير صحيحة",
+      "NOT_WITH_VOUCHER": "لا يمكن استخدام رمز خصم وقسيمة معاً"
     },
     "AUTH": {
       "INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
       "ACCOUNT_LOCKED": "تم تعليق هذا الحساب مؤقتًا، حاول مرة أخرى بعد دقائق",
       "EMAIL_NOT_VERIFIED": "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول",
       "EMAIL_TAKEN": "يوجد حساب مسجَّل مسبقًا بهذا البريد",
-      "UNAUTHORIZED": "انتهت جلستك، الرجاء تسجيل الدخول من جديد"
+      "UNAUTHORIZED": "انتهت جلستك، الرجاء تسجيل الدخول من جديد",
+      "ACCOUNT_DEACTIVATED": "تم إلغاء تنشيط حسابك. يرجى التواصل مع الدعم.",
+      "RESET_LINK_INVALID": "رابط إعادة التعيين غير صالح أو منتهي الصلاحية",
+      "VERIFY_LINK_INVALID": "رابط التحقق غير صالح أو منتهي الصلاحية. يرجى طلب رابط جديد.",
+      "PHONE_TAKEN": "يرجى استخدام رقم هاتف آخر",
+      "SESSION_EXPIRED": "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.",
+      "ACCOUNT_NOT_FOUND": "الحساب غير موجود",
+      "EMAIL_UNVERIFIED_EXISTS": "يوجد حساب بهذا البريد الإلكتروني لكنه غير مفعّل. يرجى تأكيد بريدك الإلكتروني أولاً.",
+      "CURRENT_PASSWORD_WRONG": "كلمة المرور الحالية غير صحيحة",
+      "PASSWORD_SAME": "يجب أن تختلف كلمة المرور الجديدة عن الحالية",
+      "BUSINESS_ID_TAKEN": "رقم السجل التجاري مسجّل مسبقاً",
+      "COUNTRY_INVALID": "الدولة غير صالحة أو غير متاحة",
+      "VENDOR_PENDING": "حساب البائع بانتظار موافقة الإدارة",
+      "VENDOR_SUSPENDED": "تم تعليق حساب البائع"
     },
     "PAYMENT": {
       "FAILED": "فشلت عملية الدفع، الرجاء المحاولة مرة أخرى",
       "AMOUNT_MISMATCH": "مبلغ الدفع لا يطابق إجمالي الحجز",
-      "ALREADY_PROCESSED": "تمت معالجة هذه الدفعة مسبقًا"
+      "ALREADY_PROCESSED": "تمت معالجة هذه الدفعة مسبقًا",
+      "NOT_PAYABLE": "لا يمكن الدفع لهذا الحجز في حالته الحالية",
+      "UNAVAILABLE": "خدمة الدفع غير متاحة مؤقتاً",
+      "NOT_FOUND": "عملية الدفع غير موجودة",
+      "VERIFY_EMAIL_FIRST": "يرجى تأكيد بريدك الإلكتروني قبل المتابعة إلى الدفع.",
+      "RESERVATION_EXPIRED": "انتهت مدة الحجز المؤقت. يرجى إنشاء حجز جديد.",
+      "BUSY": "الحجز قيد المعالجة الآن. يرجى المحاولة مرة أخرى."
     },
     "COMMON": {
       "BAD_REQUEST": "الطلب غير صحيح",
-      "SERVER_ERROR": "حدث خطأ غير متوقع، الرجاء المحاولة لاحقًا"
+      "SERVER_ERROR": "حدث خطأ غير متوقع، الرجاء المحاولة لاحقًا",
+      "RATE_LIMITED": "طلبات كثيرة جداً. يرجى الانتظار {{seconds}} ثانية قبل المحاولة مرة أخرى."
     },
     "REVIEW": {
       "LINK_INVALID": "رابط التقييم هذا غير صالح. سجّل الدخول لتقييم حجزك.",
       "LINK_EXPIRED": "انتهت صلاحية رابط التقييم هذا. سجّل الدخول لتقييم حجزك.",
       "ALREADY_REVIEWED": "لقد قيّمت هذا النشاط من قبل.",
       "NOT_RATEABLE": "لا يمكن تقييم هذا الحجز.",
-      "COMMENT_TOO_LONG": "الحد الأقصى للتعليق 500 حرف."
+      "COMMENT_TOO_LONG": "الحد الأقصى للتعليق 500 حرف.",
+      "NOT_BOOKED": "يمكنك تقييم الأنشطة التي حجزتها فقط",
+      "CUSTOMERS_ONLY": "التقييم متاح لحسابات العملاء فقط"
+    },
+    "OTP": {
+      "INVALID": "الرمز غير صحيح.",
+      "TOO_MANY": "محاولات كثيرة جداً. يرجى طلب رمز جديد.",
+      "EXPIRED": "انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد.",
+      "NONE": "لا يوجد رمز تحقق فعّال. يرجى طلب رمز جديد."
+    },
+    "VOUCHER": {
+      "USED": "تم استخدام هذه القسيمة من قبل",
+      "EXPIRED": "انتهت صلاحية هذه القسيمة",
+      "INACTIVE": "هذه القسيمة لم تعد فعّالة",
+      "NOT_FOR_ACTIVITY": "هذه القسيمة غير صالحة لهذا النشاط",
+      "USAGE_LIMIT": "وصلت هذه القسيمة إلى الحد الأقصى للاستخدام",
+      "NOT_YOURS": "هذه القسيمة ليست لحسابك"
+    },
+    "OFFER": {
+      "UNAVAILABLE": "هذا العرض غير متاح",
+      "EXPIRED": "انتهى هذا العرض",
+      "NOT_YET_ACTIVE": "هذا العرض لم يبدأ بعد",
+      "LIMIT_REACHED": "وصل هذا العرض إلى الحد الأقصى",
+      "ALREADY_CLAIMED": "لقد حصلت على هذا العرض من قبل",
+      "CUSTOMERS_ONLY": "العروض متاحة لحسابات العملاء فقط"
+    },
+    "LIKE": {
+      "CUSTOMERS_ONLY": "حفظ الأنشطة متاح لحسابات العملاء فقط"
     }
+  },
+  "changePassword": {
+    "title": "تغيير كلمة المرور",
+    "subtitle": "أدخل كلمة المرور الحالية واختر كلمة مرور جديدة. سيتم تسجيل الخروج من الأجهزة الأخرى.",
+    "currentPassword": "كلمة المرور الحالية",
+    "newPassword": "كلمة المرور الجديدة",
+    "showCurrent": "إظهار كلمة المرور الحالية",
+    "hideCurrent": "إخفاء كلمة المرور الحالية",
+    "showNew": "إظهار كلمة المرور الجديدة",
+    "hideNew": "إخفاء كلمة المرور الجديدة",
+    "currentRequired": "يرجى إدخال كلمة المرور الحالية",
+    "sameAsCurrent": "يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية",
+    "success": "تم تغيير كلمة المرور. تم تسجيل الخروج من الجلسات الأخرى.",
+    "failed": "تعذّر تغيير كلمة المرور. يرجى المحاولة مرة أخرى.",
+    "saving": "جاري الحفظ…",
+    "submit": "تغيير كلمة المرور"
+  },
+  "account": {
+    "dangerZone": "بيانات الحساب وحذفه",
+    "dangerZoneNote": "حمّل نسخة من بياناتك أو احذف حسابك نهائياً.",
+    "exportButton": "تحميل بياناتي",
+    "exportNote": "ملف JSON يتضمن ملفك الشخصي وحجوزاتك وتقييماتك وسجلّك.",
+    "exportSuccess": "تم تحميل نسخة بياناتك.",
+    "exportCooldown": "يمكنك طلب نسخة من بياناتك مرة واحدة كل 24 ساعة.",
+    "exportFailed": "تعذّر تصدير بياناتك. يرجى المحاولة مرة أخرى.",
+    "deleteButton": "حذف حسابي",
+    "deleteNote": "إجراء نهائي. تُحفظ الحجوزات والمدفوعات للسجلات القانونية، لكن تُزال بياناتك الشخصية من ملفك.",
+    "confirmDeleteTitle": "هل تريد حذف حسابك؟",
+    "confirmDeleteBody": "ستُزال بياناتك الشخصية من ملفك وسيتم تسجيل خروجك. تُحفظ الحجوزات والمدفوعات للأغراض القانونية دون ربطها بحساب يمكن التعرّف عليه.",
+    "confirmPhraseLabel": "اكتب DELETE للتأكيد",
+    "deleteConfirmationRequired": "اكتب DELETE للتأكيد.",
+    "deleteWrongConfirmation": "اكتب DELETE للتأكيد.",
+    "deleteForbidden": "لا يمكن حذف حسابات البائعين ذاتياً. يرجى التواصل مع الدعم.",
+    "deleteCooldown": "محاولات كثيرة. يرجى الانتظار ثم المحاولة مرة أخرى.",
+    "deleteFailed": "تعذّر حذف حسابك.",
+    "deleteSuccess": "تم حذف حسابك.",
+    "deleting": "جاري الحذف…",
+    "confirmDeleteAction": "حذف نهائي"
+  },
+  "validation": {
+    "emailRequired": "البريد الإلكتروني مطلوب",
+    "emailInvalid": "عنوان البريد الإلكتروني غير صحيح",
+    "emailTooLong": "البريد الإلكتروني طويل جداً",
+    "passwordRequired": "كلمة المرور مطلوبة",
+    "passwordMin": "يجب ألا تقل كلمة المرور عن 8 أحرف",
+    "passwordTooLong": "كلمة المرور طويلة جداً",
+    "passwordLowercase": "يجب أن تحتوي كلمة المرور على حرف صغير واحد على الأقل",
+    "passwordUppercase": "يجب أن تحتوي كلمة المرور على حرف كبير واحد على الأقل",
+    "passwordNumber": "يجب أن تحتوي كلمة المرور على رقم واحد على الأقل",
+    "nameRequired": "الاسم الكامل مطلوب",
+    "nameTooShort": "الاسم قصير جداً",
+    "nameTooLong": "الاسم طويل جداً",
+    "nameNoNumbers": "لا يمكن أن يحتوي الاسم على أرقام",
+    "nameInvalidChars": "يحتوي الاسم على أحرف غير مسموح بها",
+    "phoneInvalid": "رقم الهاتف غير صحيح",
+    "phoneDigitsOnly": "يجب أن يحتوي رقم الهاتف على أرقام فقط",
+    "phoneExpectedDigits": "يجب أن يتكون الرقم من {{digits}} أرقام ({{example}})",
+    "businessNameEnRequired": "اسم الشركة (بالإنجليزية) مطلوب",
+    "businessNameArRequired": "اسم الشركة (بالعربية) مطلوب",
+    "businessNameTooLong": "اسم الشركة طويل جداً",
+    "businessNameEnLatinOnly": "يجب كتابة اسم الشركة الإنجليزي بأحرف إنجليزية — اكتب الاسم العربي في حقل الاسم العربي.",
+    "businessNameEnInvalid": "اسم الشركة الإنجليزي يحتوي على رموز غير مسموح بها",
+    "businessNameArArabicOnly": "يجب أن يحتوي اسم الشركة العربي على نص عربي — اكتب الاسم الإنجليزي في حقل الاسم الإنجليزي.",
+    "businessNameArInvalid": "اسم الشركة العربي يحتوي على رموز غير مسموح بها",
+    "slugRequired": "اسم الرابط مطلوب",
+    "slugInvalid": "استخدم أحرفاً إنجليزية صغيرة وأرقاماً وشرطات فقط",
+    "slugTooLong": "اسم الرابط طويل جداً"
+  },
+  "days": {
+    "everyDay": "كل يوم",
+    "short": {
+      "SUN": "الأحد",
+      "MON": "الاثنين",
+      "TUE": "الثلاثاء",
+      "WED": "الأربعاء",
+      "THU": "الخميس",
+      "FRI": "الجمعة",
+      "SAT": "السبت"
+    }
+  },
+  "time": {
+    "am": "ص",
+    "pm": "م"
+  },
+  "vendorSignup": {
+    "accessDenied": "تم رفض الوصول. هذه البوابة مخصصة للبائعين فقط.",
+    "businessIdRequired": "رقم السجل التجاري مطلوب",
+    "countryRequired": "يرجى اختيار الدولة",
+    "registrationFailed": "فشل التسجيل. يرجى المحاولة مرة أخرى.",
+    "slugAutoHint": "يُنشأ تلقائياً من اسم الشركة"
   }
 }

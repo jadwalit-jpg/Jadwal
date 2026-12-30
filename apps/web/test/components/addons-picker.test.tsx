@@ -105,6 +105,35 @@ describe('AddonsPicker', () => {
     expect(screen.getByTestId('addon-2')).toHaveTextContent('Photographer'); // no Arabic name: English stays
   });
 
+  it('Arabic pages read the amounts the Arabic way, with the same numbers', () => {
+    lang = 'ar';
+    setup(new Map([['Lunch box', 2]]), 3);
+    // The whole-group sentence gets the Arabic currency name to place itself.
+    expect(screen.getByTestId('addon-0-switch')).toHaveTextContent('ر.ق');
+    expect(screen.getByTestId('addon-0-switch')).not.toHaveTextContent('QAR');
+    expect(screen.getByTestId('addon-1')).toHaveTextContent('50 ر.ق · per person');
+    expect(screen.getByTestId('addon-1')).toHaveTextContent('+100 ر.ق');
+    expect(screen.getByTestId('addon-2')).toHaveTextContent('+200 ر.ق');
+    expect(document.body.textContent).not.toMatch(/QAR/);
+  });
+
+  it('English amounts read as before, decimals included', () => {
+    render(<AddonsPicker extras={[{ name: 'Towel', price: 12.5 }]} selected={new Map()} guests={2} currency="QAR" onChange={jest.fn()} />);
+    expect(screen.getByTestId('addon-0')).toHaveTextContent('+QAR 12.50');
+  });
+
+  it('a long add-on name wraps on a phone and is cut on one line from sm up, as before', () => {
+    setup();
+    for (const name of ['Lunch box', 'Photographer']) {
+      expect(screen.getByText(name)).toHaveClass('user-text', 'sm:truncate');
+      expect(screen.getByText(name).className.split(/\s+/)).not.toContain('truncate');
+    }
+    // The whole-group sentence always wrapped; a name with no spaces now breaks too.
+    expect(screen.getByText(/Upgrade to VIP cabin/)).toHaveClass('user-text');
+    // The checkbox keeps its size beside a long name.
+    expect(screen.getByTestId('addon-2-checkbox')).toHaveClass('shrink-0');
+  });
+
   it('renders nothing when the listing has no paid add-ons', () => {
     const { container } = render(<AddonsPicker extras={[{ name: 'Water', price: 0 }]} selected={new Map()} guests={2} currency="QAR" onChange={jest.fn()} />);
     expect(container).toBeEmptyDOMElement();

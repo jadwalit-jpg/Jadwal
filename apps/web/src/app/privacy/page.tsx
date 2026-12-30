@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
+import { dateLocale } from '@/lib/date-locale';
 
 const LAST_UPDATED = '2026-06-28';
 
@@ -15,7 +16,17 @@ type SectionDef =
   | { key: string; labeledItems: Array<{ labelKey: string; textKey: string }>; paragraphs?: string[]; bulletsKey?: string };
 
 export default function PrivacyPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Arabic reads "28 يونيو 2026" (Western digits, as everywhere on the site);
+  // English keeps the form it always had.
+  const lastUpdated = i18n.language?.startsWith('ar')
+    ? new Date(`${LAST_UPDATED}T00:00:00Z`).toLocaleDateString(dateLocale(i18n.language), {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : LAST_UPDATED;
 
   const sections = [
     { key: 'collect', labeledItems: [
@@ -63,7 +74,9 @@ export default function PrivacyPage() {
               {t('privacy.title')}
             </h1>
             <p className="text-sm text-gray-400 dark:text-slate-500 mt-2">
-              {t('privacy.lastUpdated')}: {LAST_UPDATED}
+              {/* The browser formats the date again on hydration: same text, and
+                  a differing month spelling must not count as a mismatch. */}
+              {t('privacy.lastUpdated')}: <span suppressHydrationWarning>{lastUpdated}</span>
             </p>
           </motion.div>
 

@@ -22,6 +22,7 @@ import { CheckCircle, Star } from 'lucide-react';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
 import { localized } from '@/lib/localize';
+import { localePath } from '@/lib/locale-path';
 import { REVIEW_TOKEN_PARAM as TOKEN_PARAM, reviewTokenKey as tokenKey } from '@/lib/review-link';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
@@ -125,7 +126,7 @@ function clipComment(value: string): string {
 }
 
 export default function ReviewByRefPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { ref } = useParams<{ ref: string }>();
   const router = useRouter();
   const pathname = usePathname();
@@ -265,7 +266,12 @@ export default function ReviewByRefPage() {
 
   const notFound = !!error && httpStatus(error) === 404;
   const activityTitle = data ? localized(data.prompt.activity, 'title') : '';
-  const listingHref = data ? `/activity/${data.prompt.activity.slug}` : '/explore';
+  // The listing has an Arabic address: a customer who came in on the Arabic
+  // link (often with no language cookie yet) stays in Arabic.
+  const listingHref = localePath(
+    data ? `/activity/${data.prompt.activity.slug}` : '/explore',
+    i18n.language === 'ar' ? 'ar' : 'en',
+  );
   const loadingLine = (
     <p className="text-sm text-jadwal-text-muted">{t('common.loading', { defaultValue: 'Loading…' })}</p>
   );
@@ -321,12 +327,12 @@ export default function ReviewByRefPage() {
             ) : null}
             <div className="p-6">
               <p className="text-[11px] uppercase tracking-[0.4px] text-jadwal-text-muted">{data.prompt.bookingRef}</p>
-              <h2 className="mt-1 text-xl font-semibold text-jadwal-text">{activityTitle}</h2>
+              <h2 className="user-text mt-1 text-xl font-semibold text-jadwal-text">{activityTitle}</h2>
 
               {done || reviewedElsewhere || data.alreadyReviewed ? (
                 <div className="mt-5 flex items-start gap-3" data-testid="review-thanks">
                   <CheckCircle className="h-6 w-6 text-jadwal-success shrink-0" aria-hidden="true" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-semibold text-jadwal-text">{t('reviewAsk.thanksTitle', { defaultValue: 'Thank you!' })}</p>
                     <p className="mt-1 text-sm text-jadwal-text-muted">
                       {done
@@ -343,11 +349,12 @@ export default function ReviewByRefPage() {
                     {data.googleReviewUrl ? (
                       <p className="mt-3 text-sm text-jadwal-text-muted" data-testid="google-review">
                         {t('reviewAsk.googleLine', { defaultValue: 'Enjoyed it? A Google review helps other families find us.' })}{' '}
+                        {/* On a phone the link gets its own line, 44px tall to tap. */}
                         <a
                           href={data.googleReviewUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-jadwal-accent underline underline-offset-2"
+                          className="font-semibold text-jadwal-accent underline underline-offset-2 max-sm:flex max-sm:w-fit max-sm:min-h-11 max-sm:items-center"
                         >
                           {t('reviewAsk.googleLink', { defaultValue: 'Review us on Google' })}
                         </a>
@@ -363,7 +370,7 @@ export default function ReviewByRefPage() {
               ) : (
                 <>
                   <p className="mt-3 text-sm text-jadwal-text-muted inline-flex items-center gap-1.5">
-                    <Star className="h-4 w-4 text-jadwal-accent" aria-hidden="true" />
+                    <Star className="h-4 w-4 shrink-0 text-jadwal-accent" aria-hidden="true" />
                     {t('reviewAsk.promptSubtitle', { defaultValue: 'Tap a star to rate it. It takes a few seconds.' })}
                   </p>
                   <div className="mt-4">

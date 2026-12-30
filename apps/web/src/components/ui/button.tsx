@@ -28,9 +28,12 @@ const variantClass: Record<Variant, string> = {
   gold: 'bg-jadwal-accent text-white border border-jadwal-accent shadow-jadwal-gold hover:opacity-95 dark:text-[#1e1304]',
 };
 
+// `cphone:` = phones on customer pages only (globals.css): there every button
+// is at least 44px tall, the size a thumb needs. Staff screens and wider
+// screens keep the compact sizes.
 const sizeClass: Record<Size, string> = {
-  sm: 'h-[34px] px-[14px] text-[13px] rounded-[8px] gap-1.5',
-  md: 'h-[42px] px-[18px] text-sm rounded-[10px] gap-2',
+  sm: 'h-[34px] cphone:h-11 px-[14px] text-[13px] rounded-[8px] gap-1.5',
+  md: 'h-[42px] cphone:h-11 px-[18px] text-sm rounded-[10px] gap-2',
   lg: 'h-[52px] px-6 text-[15px] rounded-[12px] gap-2.5',
   xl: 'h-[60px] px-7 text-base rounded-[14px] gap-2.5',
 };

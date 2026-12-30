@@ -5,23 +5,21 @@
  * to a wa.me chat with Jadwal support. `inset-e-*` is the RTL-aware logical
  * property — bottom-right in LTR, bottom-left in RTL.
  *
- * Responsive positioning:
- *   - Mobile (default): bottom = max(1rem, env(safe-area-inset-bottom)) →
- *     16px on devices with no home indicator, 34px on iPhones with the home
- *     indicator. inset-e-4 (16px from the corner). Icon is 48px → corner-
- *     anchored, never floats up into the hero content.
- *   - sm+ : bottom-6 (24px), inset-e-6 (24px), icon scales to 56px.
- *
- * Page-aware hiding:
- *   - /activity/[slug] on mobile/tablet has a `lg:hidden sticky bottom-0`
- *     Book Now bar (~70-80px tall). The icon would overlap the Book Now
- *     button. We hide it at < lg there; desktop has no bar, so the icon
- *     still shows.
+ * Position:
+ *   - 16px from the bottom corner on phones (48px icon), 24px from sm up (56px
+ *     icon), and never under the iPhone home indicator.
+ *   - On a page with its own bottom bar it sits ABOVE the bar. The listing page
+ *     has a Book bar below lg; the button used to be hidden there by a check
+ *     on the path, which missed the Arabic address (/ar/activity/...), so on
+ *     Arabic listings it sat on top of the "احجز الآن" button. The bar now
+ *     publishes its height (lib/bottom-bar.ts) and `.jadwal-float-bottom`
+ *     (globals.css) lifts the button by that much, in both languages.
+ *   - Hidden below sm on /redsea: that page's bottom bar is itself the
+ *     WhatsApp button.
  *
  * Stacking:
- *   - z-40 sits above the activity sticky bar (z-30) and below modals /
- *     push-prompt (z-50) and toasts (z-[100]). A toast briefly covers the
- *     icon during its 3-5s lifetime — accepted trade-off.
+ *   - z-40 sits above the listing's Book bar (z-30) and below dialogs and
+ *     prompts (z-50). Toasts appear above it, not on it.
  *
  * Wired into CustomerShell so it auto-skips admin / vendor / auth routes
  * (same gating as GeoProvider). target="_blank" + rel="noopener noreferrer"
@@ -37,6 +35,7 @@ import { usePathname } from 'next/navigation';
 // Number + link format live in lib/whatsapp.ts so the Red Sea package buttons
 // and the desert-safari cards reuse exactly the same wa.me deep link.
 import { whatsappHref } from '@/lib/whatsapp';
+import { stripLocalePrefix } from '@/lib/locale-path';
 
 export function WhatsAppFloat() {
   const { i18n } = useTranslation();
@@ -49,15 +48,11 @@ export function WhatsAppFloat() {
   useEffect(() => setMounted(true), []);
   const isRtl = i18n.dir() === 'rtl';
 
-  // Activity detail (`/activity/[slug]`) has a mobile-only sticky Book Now
-  // bar; hide the icon at < lg there so it doesn't overlap the primary CTA.
-  // Plain `/activity` (no slug) and `/activity/[slug]/book` keep the icon —
-  // the book page has its own layout without the sticky bar.
-  const isActivityDetail =
-    !!pathname &&
-    pathname.startsWith('/activity/') &&
-    !pathname.endsWith('/book') &&
-    pathname.split('/').filter(Boolean).length === 2;
+  // The Red Sea page has its own WhatsApp bar on phones (below sm), so a second
+  // WhatsApp button there is noise. Arabic pages live under /ar, so the prefix
+  // comes off before the path is compared.
+  const { path } = stripLocalePrefix(pathname ?? '/');
+  const hasOwnWhatsAppBar = path === '/redsea';
 
   const greeting = isRtl
     ? 'مرحبًا، لدي سؤال بخصوص الجدول'
@@ -66,10 +61,7 @@ export function WhatsAppFloat() {
   const href = whatsappHref(greeting);
   const label = isRtl ? 'تواصل معنا على واتساب' : 'Chat with us on WhatsApp';
 
-  // Compose responsive visibility:
-  //   - non-activity-detail: always show (`grid`).
-  //   - activity-detail: hide on mobile/tablet, show on desktop (`hidden lg:grid`).
-  const visibility = isActivityDetail ? 'hidden lg:grid' : 'grid';
+  const visibility = hasOwnWhatsAppBar ? 'hidden sm:grid' : 'grid';
 
   if (!mounted) return null;
 
@@ -83,7 +75,7 @@ export function WhatsAppFloat() {
       className={`
         ${visibility}
         fixed inset-e-4 sm:inset-e-6 z-40
-        bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6
+        jadwal-float-bottom
         h-12 w-12 sm:h-14 sm:w-14 place-items-center
         rounded-full bg-[#25D366]
         shadow-lg shadow-black/25

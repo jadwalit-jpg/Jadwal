@@ -5,11 +5,22 @@ import { motion } from 'framer-motion';
 import { ScrollText } from 'lucide-react';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
+import { dateLocale } from '@/lib/date-locale';
 
 const LAST_UPDATED = '2026-05-22';
 
 export default function TermsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Arabic reads "22 مايو 2026" (Western digits, as everywhere on the site);
+  // English keeps the form it always had.
+  const lastUpdated = i18n.language?.startsWith('ar')
+    ? new Date(`${LAST_UPDATED}T00:00:00Z`).toLocaleDateString(dateLocale(i18n.language), {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : LAST_UPDATED;
 
   const sections = [
     { key: 'acceptance', paragraphs: ['terms.acceptance.p1'] },
@@ -48,7 +59,9 @@ export default function TermsPage() {
               {t('terms.title')}
             </h1>
             <p className="text-sm text-gray-400 dark:text-slate-500 mt-2">
-              {t('terms.lastUpdated')}: {LAST_UPDATED}
+              {/* The browser formats the date again on hydration: same text, and
+                  a differing month spelling must not count as a mismatch. */}
+              {t('terms.lastUpdated')}: <span suppressHydrationWarning>{lastUpdated}</span>
             </p>
           </motion.div>
 

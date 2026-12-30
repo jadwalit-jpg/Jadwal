@@ -1,12 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-// Translator: pass the key through unless a defaultValue is supplied.
+// Translator: pass the key through unless a defaultValue is supplied. Like
+// i18next it fills {{params}} and takes `defaultValue_one` for a count of 1.
+// The language is a variable so one test can render the Arabic card.
+const mockI18n = { language: 'en' };
+const mockT = jest.fn((key: string, opts?: any) => {
+  const text = (opts?.count === 1 && opts?.defaultValue_one) || opts?.defaultValue || key;
+  return String(text).replace(/\{\{(\w+)\}\}/g, (_m, name) => String(opts?.[name] ?? ''));
+});
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: any) => opts?.defaultValue ?? key,
-    i18n: { language: 'en' },
-  }),
+  useTranslation: () => ({ t: mockT, i18n: mockI18n }),
 }));
 
 // @/lib/localize imports @/lib/i18n which boots the real i18next instance —
@@ -38,6 +42,11 @@ const base: ActivityCardActivity = {
 };
 
 describe('<ActivityCard />', () => {
+  afterEach(() => {
+    mockI18n.language = 'en';
+    mockT.mockClear();
+  });
+
   it('renders title, city, vendor, and linked image with alt=title', () => {
     render(<ActivityCard activity={base} />);
 
@@ -63,6 +72,26 @@ describe('<ActivityCard />', () => {
   it('formats the price with the country currency (QAR 250)', () => {
     render(<ActivityCard activity={base} />);
     expect(screen.getByText(/QAR\s*250/i)).toBeInTheDocument();
+  });
+
+  it('groups thousands and keeps decimals only when the price has them', () => {
+    const { rerender } = render(<ActivityCard activity={{ ...base, pricePerPerson: 1500 }} />);
+    expect(screen.getByText('QAR 1,500')).toBeInTheDocument();
+    rerender(<ActivityCard activity={{ ...base, pricePerPerson: 99.5 }} />);
+    expect(screen.getByText('QAR 99.50')).toBeInTheDocument();
+  });
+
+  it('formats a price the API sent as text the same way', () => {
+    // The catalog API sends Decimal prices as strings ("1500").
+    render(<ActivityCard activity={{ ...base, pricePerPerson: '1500' as unknown as number }} />);
+    expect(screen.getByText('QAR 1,500')).toBeInTheDocument();
+  });
+
+  it('Arabic: the currency is the Arabic name, after the number', () => {
+    mockI18n.language = 'ar';
+    render(<ActivityCard activity={{ ...base, pricePerPerson: 1500 }} />);
+    expect(screen.getByText('1,500 ر.ق')).toBeInTheDocument();
+    expect(screen.queryByText(/QAR/)).not.toBeInTheDocument();
   });
 
   it('shows the strikethrough previous price when priceWas is set', () => {
@@ -125,8 +154,19 @@ describe('<ActivityCard />', () => {
   });
 
   it('shows duration for daily activities as nights (durationValue × "night[s]")', () => {
-    render(<ActivityCard activity={{ ...base, durationValue: 2, bookingType: 'DAILY' }} />);
+    const { rerender } = render(<ActivityCard activity={{ ...base, durationValue: 2, bookingType: 'DAILY' }} />);
     expect(screen.getByText(/2 nights/i)).toBeInTheDocument();
+    rerender(<ActivityCard activity={{ ...base, durationValue: 1, bookingType: 'DAILY' }} />);
+    expect(screen.getByText('1 night')).toBeInTheDocument();
+  });
+
+  it('takes the duration from plural keys with a count (Arabic has six plural forms)', () => {
+    // The card used to print the Arabic singular after every number
+    // ("3 ساعة"); the words now come from the locale file, by count.
+    const { rerender } = render(<ActivityCard activity={{ ...base, durationValue: 3, bookingType: 'HOURLY' }} />);
+    expect(mockT).toHaveBeenCalledWith('activity.durationHours', expect.objectContaining({ count: 3 }));
+    rerender(<ActivityCard activity={{ ...base, durationValue: 2, bookingType: 'DAILY' }} />);
+    expect(mockT).toHaveBeenCalledWith('activity.durationNights', expect.objectContaining({ count: 2 }));
   });
 
   it('falls back to durationMinutes when durationValue is absent', () => {
