@@ -39,17 +39,18 @@ export default async function MoreLikeThis({
       data-testid="more-like-this"
       className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 md:pb-20"
     >
-      <div className="flex items-end justify-between gap-4 mb-5">
+      {/* On a phone "See all" is a 44px target, centred on the heading. */}
+      <div className="flex items-end max-sm:items-center justify-between gap-4 mb-5">
         <h2
           id="more-like-this-heading"
-          className="font-display text-[20px] md:text-[24px] font-semibold tracking-[-0.4px] text-jadwal-text m-0"
+          className="min-w-0 font-display text-[20px] md:text-[24px] font-semibold tracking-[-0.4px] text-jadwal-text m-0"
         >
           {isAr ? 'تجارب مشابهة' : 'More like this'}
         </h2>
         <Link
           href={localePath(`/${landing.slug}`, lang)}
           aria-label={`${seeAll} – ${h1}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-jadwal-accent hover:underline shrink-0"
+          className="inline-flex max-sm:min-h-11 items-center gap-1.5 text-sm font-semibold text-jadwal-accent hover:underline shrink-0"
         >
           {seeAll}
           <ArrowRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />

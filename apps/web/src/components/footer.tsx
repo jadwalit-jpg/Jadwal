@@ -33,11 +33,19 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-gray-100 dark:border-slate-800/60 bg-white dark:bg-slate-950">
-      <div className="max-w-7xl mx-auto px-6 py-16">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-10">
+      {/* Phones: the WhatsApp button floats over the bottom corner (48px tall,
+          1rem or the home-indicator inset from the bottom edge). The copyright
+          line is centred and as wide as the screen, so the bottom padding is
+          the button's top edge plus 12px: the line ends above the button in
+          both directions instead of under it. */}
+      <div className="max-w-7xl mx-auto px-6 py-16 max-sm:pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+3.75rem)]">
+        {/* Phones: link rows are 44px tall (no extra gap between them), the two
+            link columns get a narrower gutter, and Contact takes the full
+            width so the email address fits on one line. */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-10 max-sm:gap-x-6">
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <Link href="/" className="flex items-center gap-1">
+            <Link href="/" className="flex items-center gap-1 max-sm:min-h-11">
               <span className="text-xl font-bold text-gray-900 dark:text-white">{name}</span>
               {/* Arabic accent only in non-Arabic locales — avoids "الجدول جدول". */}
               {!isAr && <span className="text-xl font-bold text-blue-600">{t('brandAr')}</span>}
@@ -50,32 +58,32 @@ export default function Footer() {
           {/* Explore */}
           <div>
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('footer.explore')}</h2>
-            <ul className="space-y-2.5">
-              <li><Link href="/explore" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.allActivities')}</Link></li>
+            <ul className="space-y-2.5 max-sm:space-y-0">
+              <li><Link href="/explore" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.allActivities')}</Link></li>
               {/* Every launched landing page (Desert Safari, Water Sports, Resorts,
                   Yacht, Caravan, Boat Tours…), labelled with its H1. LocaleLink →
                   /ar/... on the Arabic site. */}
               {landingNav.map((item) => (
                 <li key={item.slug}>
-                  <Link href={`/${item.slug}`} className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{isAr ? item.h1.ar : item.h1.en}</Link>
+                  <Link href={`/${item.slug}`} className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{isAr ? item.h1.ar : item.h1.en}</Link>
                 </li>
               ))}
               {/* Real anchors to the home page sections (/#featured, /ar#featured):
                   crawlable, and they work without JavaScript. */}
-              <li><Link href="/#featured" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.featured')}</Link></li>
-              <li><Link href="/#trending" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.trending')}</Link></li>
+              <li><Link href="/#featured" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.featured')}</Link></li>
+              <li><Link href="/#trending" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.trending')}</Link></li>
             </ul>
           </div>
 
           {/* Company */}
           <div>
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('footer.company')}</h2>
-            <ul className="space-y-2.5">
-              <li><Link href="/about" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.about')}</Link></li>
-              <li><Link href="/contact" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.contactUs')}</Link></li>
-              <li><Link href="/register/vendor" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.becomeVendor')}</Link></li>
-              <li><Link href="/terms" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.terms')}</Link></li>
-              <li><Link href="/privacy" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{t('footer.privacy')}</Link></li>
+            <ul className="space-y-2.5 max-sm:space-y-0">
+              <li><Link href="/about" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.about')}</Link></li>
+              <li><Link href="/contact" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.contactUs')}</Link></li>
+              <li><Link href="/register/vendor" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.becomeVendor')}</Link></li>
+              <li><Link href="/terms" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.terms')}</Link></li>
+              <li><Link href="/privacy" className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:flex max-sm:min-h-11 max-sm:items-center">{t('footer.privacy')}</Link></li>
               {/* Re-opens the consent banner. This is the ONLY way to change an
                   analytics/marketing choice once it has been made — the banner
                   itself never reappears on its own — so without it the PDPPL
@@ -85,7 +93,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={reopen}
-                  className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors text-start"
+                  className="text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors text-start max-sm:flex max-sm:min-h-11 max-sm:w-full max-sm:items-center"
                 >
                   {t('footer.cookiePreferences')}
                 </button>
@@ -94,14 +102,14 @@ export default function Footer() {
           </div>
 
           {/* Contact */}
-          <div>
+          <div className="max-sm:col-span-2">
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('footer.contact')}</h2>
-            <ul className="space-y-2.5">
+            <ul className="space-y-2.5 max-sm:space-y-0">
               {platform?.supportEmail && (
                 <li>
-                  <a href={`mailto:${platform.supportEmail}`} className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                  <a href={`mailto:${platform.supportEmail}`} className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:min-h-11">
                     <Mail className="h-3.5 w-3.5 shrink-0" />
-                    {platform.supportEmail}
+                    <span dir="ltr" className="user-text">{platform.supportEmail}</span>
                   </a>
                 </li>
               )}
@@ -113,17 +121,19 @@ export default function Footer() {
                   href="https://www.instagram.com/jadwal.qtr/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-400 transition-colors"
+                  className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-400 transition-colors max-sm:min-h-11"
                 >
                   <Instagram className="h-3.5 w-3.5 shrink-0" />
-                  @jadwal.qtr
+                  {/* dir=ltr: in Arabic the "@" would otherwise jump to the end
+                      of the handle, and the phone number's groups would swap. */}
+                  <span dir="ltr">@jadwal.qtr</span>
                 </a>
               </li>
               {platform?.supportPhone && (
                 <li>
-                  <a href={`tel:${platform.supportPhone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                  <a href={`tel:${platform.supportPhone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:min-h-11">
                     <Phone className="h-3.5 w-3.5 shrink-0" />
-                    {platform.supportPhone}
+                    <span dir="ltr">{platform.supportPhone}</span>
                   </a>
                 </li>
               )}

@@ -195,15 +195,21 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
             : 'bg-transparent border-b border-transparent'
         }`}
       >
-        <nav className="max-w-7xl mx-auto flex items-center justify-between px-6 py-4 gap-3">
-        {/* Wordmark — switches `AL Jadwal` ↔ `الجدول` with the lang. Gated on
-            `mounted` to avoid an SSR mismatch (the cookie may not match the
-            client-side i18n state on first paint). */}
+        {/* Phones: the three header buttons are 44px tall, so the row's padding
+            is 13px instead of 16px and the header keeps its 71px height (the
+            menu panel below is placed at top-[72px]). */}
+        <nav className="max-w-7xl mx-auto flex items-center justify-between px-6 py-4 max-sm:py-[13px] gap-3">
+        {/* Wordmark — switches `AL Jadwal` ↔ `الجدول` with the lang. The server
+            and the first client render resolve the same language (see
+            I18nProvider), so there is no mounted gate: an Arabic page no longer
+            shows the English wordmark until hydration. Phones: the padding makes
+            the tap area 44px tall and the negative margin keeps the layout (the
+            gradient text itself is left alone). */}
         <Link
           href="/"
-          className="text-lg sm:text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent shrink-0"
+          className="text-lg sm:text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent shrink-0 max-sm:py-2 max-sm:-my-2"
         >
-          {!mounted ? 'AL Jadwal' : isAr ? 'الجدول' : 'AL Jadwal'}
+          {isAr ? 'الجدول' : 'AL Jadwal'}
         </Link>
 
         {/* Desktop links — Home / Explore / Offers (+ Become a Vendor for
@@ -308,12 +314,12 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
           <button
             type="button"
             onClick={toggleLanguage}
-            aria-label={!mounted ? 'Switch language' : isAr ? 'EN: Switch to English' : 'التبديل إلى العربية'}
-            title={!mounted ? '' : isAr ? 'English' : 'العربية'}
-            className={`flex items-center justify-center w-9 h-9 rounded-lg border transition-colors ${iconBtnCls}`}
+            aria-label={isAr ? 'EN: Switch to English' : 'التبديل إلى العربية'}
+            title={isAr ? 'English' : 'العربية'}
+            className={`flex items-center justify-center w-9 h-9 max-sm:w-11 max-sm:h-11 rounded-lg border transition-colors ${iconBtnCls}`}
           >
             <span className="text-xs font-bold leading-none">
-              {!mounted ? '' : isAr ? 'EN' : 'ع'}
+              {isAr ? 'EN' : 'ع'}
             </span>
           </button>
 
@@ -328,8 +334,8 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
           <button
             type="button"
             onClick={() => { if (mounted) setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'); }}
-            aria-label="Toggle theme"
-            className={`p-2 rounded-lg border transition-colors ${iconBtnCls}`}
+            aria-label={t('nav.toggleTheme')}
+            className={`p-2 max-sm:grid max-sm:size-11 max-sm:place-items-center rounded-lg border transition-colors ${iconBtnCls}`}
           >
             <Sun className="hidden h-4 w-4 dark:block" aria-hidden="true" />
             <Moon className="block h-4 w-4 dark:hidden" aria-hidden="true" />
@@ -490,10 +496,10 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-label="Toggle menu"
+            aria-label={t('nav.toggleMenu')}
             aria-expanded={open}
             aria-controls="navbar-basic-mobile-menu"
-            className={`lg:hidden p-2 rounded-lg border transition-colors ${iconBtnCls}`}
+            className={`lg:hidden p-2 max-sm:grid max-sm:size-11 max-sm:place-items-center rounded-lg border transition-colors ${iconBtnCls}`}
           >
             {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
@@ -533,7 +539,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
               id="navbar-basic-mobile-menu"
               role="dialog"
               aria-modal="true"
-              aria-label="Menu"
+              aria-label={t('nav.menu')}
               className="rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-gray-200/50 dark:border-slate-700/50 shadow-2xl shadow-black/10 dark:shadow-black/30 max-h-[calc(100svh-5.5rem)] overflow-y-auto overscroll-contain"
             >
               <div className="p-3 space-y-1">
@@ -542,7 +548,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href={l.href}
                       onClick={() => setOpen(false)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-gray-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-white'}`}
+                      className={`flex min-h-11 items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E] hover:text-[#7D6231] dark:hover:text-[#E6C988]' : 'text-gray-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-white'}`}
                     >
                       <l.icon aria-hidden="true" className={`h-4 w-4 ${l.href === '/redsea' ? 'text-[#856A21] dark:text-[#D4AF6E]' : 'text-gray-400 dark:text-slate-500'}`} />
                       {l.label}
@@ -554,7 +560,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                           aria-expanded={mobileActivitiesOpen}
                           aria-controls="navbar-mobile-activities"
                           onClick={() => setMobileActivitiesOpen((v) => !v)}
-                          className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                          className="flex w-full min-h-11 items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
                         >
                           <Sparkles aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                           {t('nav.activities')}
@@ -570,7 +576,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                                 <Link
                                   href={`/${item.slug}`}
                                   onClick={() => setOpen(false)}
-                                  className="block px-4 py-2.5 rounded-xl text-sm text-gray-600 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                                  className="flex max-sm:min-h-11 items-center px-4 py-2.5 rounded-xl text-sm text-gray-600 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
                                 >
                                   {isAr ? item.h1.ar : item.h1.en}
                                 </Link>
@@ -588,7 +594,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                   <Link
                     href="/register/vendor"
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
                   >
                     <Store aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                     {t('nav.becomeVendor')}
@@ -603,11 +609,11 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                 <button
                   type="button"
                   onClick={() => { toggleLanguage(); setOpen(false); }}
-                  aria-label={!mounted ? 'Switch language' : isAr ? 'Switch to English' : 'التبديل إلى العربية'}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
+                  aria-label={isAr ? 'Switch to English' : 'التبديل إلى العربية'}
+                  className="flex w-full min-h-11 items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-colors"
                 >
                   <Globe aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
-                  <span>{!mounted ? '' : isAr ? 'English' : 'العربية'}</span>
+                  <span>{isAr ? 'English' : 'العربية'}</span>
                 </button>
               </div>
 
@@ -621,7 +627,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href="/login"
                       onClick={() => setOpen(false)}
-                      className="block w-full py-3 text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl transition-colors"
+                      className="flex w-full min-h-11 items-center justify-center py-3 text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl transition-colors"
                     >
                       {t('nav.login')}
                     </Link>
@@ -636,14 +642,14 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href={user.role === 'ADMIN' ? '/admin/dashboard' : `/vendor/${user.vendor?.slug ?? 'portal'}/dashboard`}
                       onClick={() => setOpen(false)}
-                      className="block w-full py-3 text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl transition-colors"
+                      className="flex w-full min-h-11 items-center justify-center py-3 text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl transition-colors"
                     >
                       {t('nav.dashboard')}
                     </Link>
                     <button
                       type="button"
                       onClick={() => { setOpen(false); logout(); }}
-                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                      className="w-full flex min-h-11 items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                     >
                       <LogOut aria-hidden="true" className="h-4 w-4" />
                       {t('nav.logout')}
@@ -656,9 +662,12 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
               {user && user.role === 'CUSTOMER' && (
                 <div className="p-3 pt-0">
                   <div className="border-t border-gray-100 dark:border-slate-800 pt-3 space-y-1">
+                    {/* Name and email wrap instead of being cut off: the panel
+                        scrolls, so a second line costs nothing. The email is
+                        LTR text; in Arabic it stays on the right. */}
                     <div className="px-3 py-2 mb-1">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user.fullName}</p>
-                      <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{user.email}</p>
+                      <p className="user-text text-sm font-semibold text-gray-900 dark:text-white">{user.fullName}</p>
+                      <p dir="ltr" className="user-text text-xs text-gray-400 dark:text-slate-500 rtl:text-right">{user.email}</p>
                     </div>
                     {/* Notifications row — replaces the missing bar bell on
                         `/home-test`. Links to the full-page list (`/notifications`)
@@ -669,7 +678,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href="/notifications"
                       onClick={() => setOpen(false)}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
+                      className="flex max-sm:min-h-11 items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
                     >
                       <span className="flex items-center gap-3">
                         <Bell aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
@@ -684,7 +693,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href="/bookings"
                       onClick={() => setOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
+                      className="flex max-sm:min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
                     >
                       <CalendarDays aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                       {t('nav.myBookings')}
@@ -692,7 +701,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href="/likes"
                       onClick={() => setOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
+                      className="flex max-sm:min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
                     >
                       <Heart aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                       {t('nav.likedActivities')}
@@ -700,7 +709,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <Link
                       href="/profile"
                       onClick={() => setOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
+                      className="flex max-sm:min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-white transition-all"
                     >
                       <User aria-hidden="true" className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                       {t('nav.profile')}
@@ -708,7 +717,7 @@ export default function Navbar({ variant = 'transparent' }: { variant?: 'transpa
                     <button
                       type="button"
                       onClick={() => { setOpen(false); logout(); }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all"
+                      className="w-full flex max-sm:min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all"
                     >
                       <LogOut aria-hidden="true" className="h-4 w-4" />
                       {t('nav.logout')}

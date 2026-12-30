@@ -90,12 +90,14 @@ export default function TermsAcceptModal({ open, onAccepted, onCancel }: Props) 
           {' '}{t('auth.and')}{' '}
           <Link href="/privacy" target="_blank" className="underline text-[#1d4f35] dark:text-emerald-400 font-medium">{t('privacy.title')}</Link>.
         </p>
+        {/* cphone: 44px tall buttons on customer phones only; the vendor
+            listing form opens this dialog too and keeps its size. */}
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+            className="cphone:min-h-11 px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
           >
             {t('auth.termsGate.cancel', 'Cancel')}
           </button>
@@ -103,7 +105,7 @@ export default function TermsAcceptModal({ open, onAccepted, onCancel }: Props) 
             type="button"
             onClick={accept}
             disabled={submitting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1d4f35] hover:bg-[#163e29] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 cphone:min-h-11 px-5 py-2.5 rounded-xl bg-[#1d4f35] hover:bg-[#163e29] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('auth.termsGate.accept', 'Accept')}

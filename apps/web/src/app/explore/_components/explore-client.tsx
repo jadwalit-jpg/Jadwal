@@ -10,10 +10,12 @@ import { useTranslation } from 'react-i18next';
 import api from '@/lib/api';
 import { localized } from '@/lib/localize';
 import { displayableAddress } from '@/lib/location';
+import { formatMoney } from '@/lib/money';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import CustomSelect from '@/components/custom-select';
 import { useGeo } from '@/context/geo-context';
+import { phonePageClass } from './page-window';
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -126,7 +128,7 @@ function ExploreContent({
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [searchDebounced, setSearchDebounced] = useState(search);
@@ -393,14 +395,16 @@ function ExploreContent({
           {/* Search Bar */}
           <div className="mt-6 max-w-2xl">
             <div className="flex items-center bg-white/95 dark:bg-slate-800/95 backdrop-blur-xl rounded-xl shadow-lg overflow-hidden">
-              <div className="flex-1 flex items-center gap-3 px-4">
+              <div className="flex-1 min-w-0 flex items-center gap-3 px-4">
                 <Search className="h-5 w-5 text-gray-400 shrink-0" />
+                {/* 16px on phones (globals.css), so iOS does not zoom the page
+                    on focus; a placeholder longer than the field ends with "…". */}
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder={t('explore.searchPlaceholder')}
-                  className="w-full py-3.5 bg-transparent text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none"
+                  className="w-full min-w-0 py-3.5 bg-transparent text-sm text-gray-900 dark:text-white placeholder:text-gray-400 text-ellipsis outline-none"
                 />
               </div>
               {/* Near Me button */}
@@ -439,12 +443,16 @@ function ExploreContent({
             costliest kind; it shows/hides instantly, which is fine). */}
         {showFilters && (
           <div
-            className="mb-8 p-6 rounded-2xl border border-gray-200/80 dark:border-slate-800/60 bg-white dark:bg-slate-900/50"
+            // p-4 on phones: at 320px every control (the four rating chips are
+            // the widest row) then fits inside the panel.
+            className="mb-8 p-4 sm:p-6 rounded-2xl border border-gray-200/80 dark:border-slate-800/60 bg-white dark:bg-slate-900/50"
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-gray-900 dark:text-white">{t('explore.filters')}</h3>
               {hasActiveFilters && (
-                <button onClick={clearFilters} className="text-xs text-red-500 hover:text-red-600 flex items-center gap-1">
+                // Phones: a 44px tap area around the one line of text; the
+                // negative margins keep the text where it was.
+                <button onClick={clearFilters} className="max-sm:min-h-11 max-sm:-my-3 max-sm:px-2 max-sm:-mx-2 text-xs text-red-500 hover:text-red-600 flex items-center gap-1">
                   <X className="h-3 w-3" /> {t('explore.clearAll')}
                 </button>
               )}
@@ -458,7 +466,7 @@ function ExploreContent({
                   options={countries.map(c => ({ value: c.id, label: localized(c, 'name') }))}
                   value={selectedCountry}
                   onChange={(val) => { setSelectedCountry(val); setSelectedCity(''); setPage(1); }}
-                  placeholder="All Countries"
+                  placeholder={t('explore.allCountries')}
                 />
               </div>
               <div>
@@ -493,7 +501,7 @@ function ExploreContent({
                     value={minPrice}
                     onChange={(e) => handleMinPriceChange(e.target.value)}
                     placeholder={t('explore.minPrice')}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
+                    className="w-full min-w-0 max-sm:min-h-11 px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
                   />
                   <span className="text-xs text-gray-500 dark:text-slate-400 shrink-0">-</span>
                   <input
@@ -502,7 +510,7 @@ function ExploreContent({
                     value={maxPrice}
                     onChange={(e) => handleMaxPriceChange(e.target.value)}
                     placeholder={t('explore.maxPrice')}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
+                    className="w-full min-w-0 max-sm:min-h-11 px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
                   />
                 </div>
               </div>
@@ -510,7 +518,7 @@ function ExploreContent({
               {/* Booking Type */}
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1.5">{t('explore.bookingType')}</label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { value: '', label: t('explore.allTypes') },
                     { value: 'HOURLY', label: t('explore.hourly') },
@@ -519,7 +527,7 @@ function ExploreContent({
                     <button
                       key={opt.value}
                       onClick={() => { setBookingType(opt.value); setPage(1); }}
-                      className={`flex-1 px-3 py-2 text-xs font-medium rounded-xl border transition-all ${
+                      className={`flex-1 max-sm:min-h-11 px-3 py-2 text-xs font-medium rounded-xl border transition-all ${
                         bookingType === opt.value
                           ? 'bg-sky-600 text-white border-sky-600'
                           : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'
@@ -534,7 +542,9 @@ function ExploreContent({
               {/* Rating */}
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1.5">{t('explore.rating')}</label>
-                <div className="flex items-center gap-1.5">
+                {/* Four chips in one row: narrower side padding on phones so
+                    the row fits a 320px screen; it wraps if it still cannot. */}
+                <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { value: '', label: t('explore.anyRating') },
                     { value: '3', label: '3+' },
@@ -544,7 +554,7 @@ function ExploreContent({
                     <button
                       key={opt.value}
                       onClick={() => { setRatingFilter(opt.value); setPage(1); }}
-                      className={`flex-1 px-3 py-2 text-xs font-medium rounded-xl border transition-all ${
+                      className={`flex-1 max-sm:min-h-11 max-sm:px-2 px-3 py-2 text-xs font-medium rounded-xl border transition-all ${
                         ratingFilter === opt.value
                           ? 'bg-sky-600 text-white border-sky-600'
                           : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'
@@ -563,12 +573,12 @@ function ExploreContent({
         )}
 
         {/* Results Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between gap-3 mb-6">
           <p className="text-sm text-gray-500 dark:text-slate-400">
             {isLoading ? t('explore.loading') : t('explore.resultsFound', { count: activitiesData?.total ?? 0 })}
           </p>
           {hasActiveFilters && !showFilters && (
-            <button onClick={clearFilters} className="text-xs text-sky-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+            <button onClick={clearFilters} className="shrink-0 max-sm:min-h-11 max-sm:-my-3 max-sm:px-2 max-sm:-mx-2 text-xs text-sky-600 dark:text-blue-400 hover:underline flex items-center gap-1">
               <X className="h-3 w-3" /> {t('explore.clearFilters')}
             </button>
           )}
@@ -655,7 +665,9 @@ function ExploreContent({
                       </div>
                     )}
                     {activity.category && (
-                      <span className="absolute top-3 inset-s-3 px-2.5 py-1 rounded-lg text-xs font-medium bg-white/90 dark:bg-slate-900/90 text-gray-700 dark:text-slate-300 backdrop-blur-sm">
+                      // A long category name ends with "…" before it reaches the
+                      // rating badge in the other corner.
+                      <span className="absolute top-3 inset-s-3 max-w-[65%] truncate px-2.5 py-1 rounded-lg text-xs font-medium bg-white/90 dark:bg-slate-900/90 text-gray-700 dark:text-slate-300 backdrop-blur-sm">
                         {localized(activity.category, 'name')}
                       </span>
                     )}
@@ -671,7 +683,8 @@ function ExploreContent({
 
                   {/* Content */}
                   <div className="p-5">
-                    <h2 className="font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1">
+                    {/* Two lines on phones: one line cut most titles short there. */}
+                    <h2 className="user-text font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 sm:line-clamp-1">
                       {localized(activity, 'title')}
                     </h2>
 
@@ -699,14 +712,22 @@ function ExploreContent({
                         // means "no minimum" → show NO label (not a generic
                         // "Multi-day"), matching the shared ActivityCard. When set
                         // (>=1) we show the actual minimum ("N nights").
-                        const durLabel =
-                          activity.bookingType === 'DAILY'
-                            ? activity.durationValue
-                              ? `${activity.durationValue} ${t(activity.durationValue > 1 ? 'explore.nights' : 'explore.night')}`
-                              : null
-                            : activity.durationValue
-                              ? `${activity.durationValue} ${t(activity.durationValue > 1 ? 'explore.hours' : 'explore.hour')}`
-                              : null;
+                        // Plural keys: Arabic has its own forms for 1, 2, 3-10
+                        // and 11+ ("ليلتان", "3 ليالٍ", "11 ليلة"). English
+                        // reads as before ("1 night", "2 nights", "3 hrs").
+                        const durLabel = !activity.durationValue
+                          ? null
+                          : activity.bookingType === 'DAILY'
+                            ? t('activity.durationNights', {
+                                count: activity.durationValue,
+                                defaultValue: '{{count}} nights',
+                                defaultValue_one: '{{count}} night',
+                              })
+                            : t('explore.hoursCount', {
+                                count: activity.durationValue,
+                                defaultValue: '{{count}} hrs',
+                                defaultValue_one: '{{count}} hr',
+                              });
                         return durLabel ? (
                           <span className="flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" />
@@ -728,13 +749,21 @@ function ExploreContent({
                       )}
                     </div>
 
-                    <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800/60 flex items-center justify-between">
-                      <div>
+                    <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800/60 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
                         <span className="text-xs text-gray-500 dark:text-slate-400">{t('explore.from')}</span>
                         <p className="text-lg font-bold text-gray-900 dark:text-white">
-                          {Number(activity.pricePerPerson).toFixed(0)}{' '}
-                          <span className="text-xs font-normal text-gray-500 dark:text-slate-400">
-                            {activity.country?.currencyCode ?? 'QAR'}{' '}
+                          {/* Currency in the page language ("QAR 1,500" /
+                              "1,500 ر.ق"), like the cards on the home page.
+                              Whole numbers, as this card always showed. */}
+                          <span className="whitespace-nowrap">
+                            {formatMoney(
+                              Number(activity.pricePerPerson).toFixed(0),
+                              activity.country?.currencyCode,
+                              i18n.language,
+                            )}
+                          </span>{' '}
+                          <span className="text-xs font-normal text-gray-500 dark:text-slate-400 whitespace-nowrap">
                             {activity.bookingType === 'DAILY'
                               ? t('explore.perNight')
                               : activity.pricingModel === 'PER_UNIT'
@@ -743,7 +772,7 @@ function ExploreContent({
                           </span>
                         </p>
                       </div>
-                      <span className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-xl transition-all">
+                      <span className="shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-xl transition-all">
                         {t('explore.view')}
                       </span>
                     </div>
@@ -757,7 +786,7 @@ function ExploreContent({
             <h3 className="text-lg font-semibold text-gray-700 dark:text-slate-300">{t('explore.noActivitiesFound')}</h3>
             <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{t('explore.tryAdjusting')}</p>
             {hasActiveFilters && (
-              <button onClick={clearFilters} className="mt-4 px-4 py-2 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-colors">
+              <button onClick={clearFilters} className="mt-4 max-sm:min-h-11 px-4 py-2 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-colors">
                 {t('explore.clearAll')}
               </button>
             )}
@@ -765,16 +794,19 @@ function ExploreContent({
         )}
         </div>
 
-        {/* Pagination */}
+        {/* Pagination. Phones: 44px buttons and fewer page numbers (see
+            page-window.ts), so the row fits from 320px; it wraps if it ever
+            cannot. The arrows turn round in Arabic, where "previous" is on
+            the right. */}
         {totalPages > 1 && (
-          <div className="mt-10 flex items-center justify-center gap-2">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-2 max-sm:gap-1">
             <button
               aria-label={t('common.previousPage', { defaultValue: 'Previous page' })}
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-30 transition-colors"
+              className="max-sm:grid max-sm:place-items-center max-sm:h-11 max-sm:w-11 p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-30 transition-colors"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
             </button>
             {Array.from({ length: Math.min(totalPages, 7) }).map((_, i) => {
               let pageNum: number;
@@ -791,7 +823,7 @@ function ExploreContent({
                 <button
                   key={pageNum}
                   onClick={() => setPage(pageNum)}
-                  className={`w-10 h-10 rounded-xl text-sm font-medium transition-colors ${page === pageNum ? 'bg-sky-600 text-white' : 'border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}
+                  className={`w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-xl text-sm font-medium transition-colors ${phonePageClass(pageNum, page, totalPages)} ${page === pageNum ? 'bg-sky-600 text-white' : 'border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800'}`}
                 >
                   {pageNum}
                 </button>
@@ -801,9 +833,9 @@ function ExploreContent({
               aria-label={t('common.nextPage', { defaultValue: 'Next page' })}
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-30 transition-colors"
+              className="max-sm:grid max-sm:place-items-center max-sm:h-11 max-sm:w-11 p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-30 transition-colors"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </div>
         )}

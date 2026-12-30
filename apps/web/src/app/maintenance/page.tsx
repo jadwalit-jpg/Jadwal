@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { getServerT } from '@/lib/i18n.server';
+import { readLangServer } from '@/lib/lang-cookie.server';
 
 /**
  * `/maintenance` — holding page for the `LAUNCH_DISABLED` kill-switch.
@@ -13,7 +15,10 @@ import type { Metadata } from 'next';
  * "Coming Soon" page; on launch the real home was swapped onto `/` and this
  * was preserved here so the kill-switch still has somewhere to point.
  *
- * Pure static SSR; no client interactivity, no fetch, no navbar/footer.
+ * Server-rendered; no client interactivity, no fetch, no navbar/footer. The
+ * phrase follows the visitor's saved language (this page has no /ar address):
+ * Arabic shows "قريباً" as one word, because Arabic letters join and cannot
+ * be split into bouncing letters.
  *
  * Animation strategy: each letter uses Tailwind's built-in `animate-bounce`
  * utility (definitely emits `@keyframes bounce` because it's also used in
@@ -57,7 +62,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function MaintenancePage() {
+export default async function MaintenancePage() {
+  const lang = await readLangServer();
+  const comingSoon = getServerT(lang)('common.comingSoon', { defaultValue: 'Coming Soon' });
   return (
     <main className="fixed inset-0 flex items-center justify-center bg-black overflow-hidden">
       {/* Subtle radial vignette for depth. */}
@@ -72,22 +79,35 @@ export default function MaintenancePage() {
             don't announce them one at a time. Each letter ships with a
             distinct literal Tailwind class string so the JIT emits both
             animate-bounce and the per-letter [animation-delay:Nms] rules. */}
-        <h1
-          aria-label="Coming Soon"
-          className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-[0.12em] text-white text-center leading-[1.1]"
-        >
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:0ms]">C</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:80ms]">O</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:160ms]">M</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:240ms]">I</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:320ms]">N</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:400ms]">G</span>
-          <span aria-hidden="true" className="inline-block w-[0.4em]">&nbsp;</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:480ms]">S</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:560ms]">O</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:640ms]">O</span>
-          <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:720ms]">N</span>
-        </h1>
+        {lang === 'ar' ? (
+          // No letter-spacing either: it pulls joined Arabic letters apart.
+          <h1 className="text-4xl sm:text-6xl md:text-7xl font-bold text-white text-center leading-[1.1]">
+            {comingSoon}
+          </h1>
+        ) : (
+          <h1
+            aria-label={comingSoon}
+            className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-[0.12em] text-white text-center leading-[1.1]"
+          >
+            {/* Each word is one unbreakable group: on a 320px phone the phrase
+                wraps between the words, never in the middle of one. */}
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:0ms]">C</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:80ms]">O</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:160ms]">M</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:240ms]">I</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:320ms]">N</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:400ms]">G</span>
+            </span>
+            <span aria-hidden="true" className="inline-block w-[0.4em]">&nbsp;</span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:480ms]">S</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:560ms]">O</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:640ms]">O</span>
+              <span aria-hidden="true" className="inline-block animate-bounce [animation-delay:720ms]">N</span>
+            </span>
+          </h1>
+        )}
         <div className="flex items-center gap-1.5 mt-6" aria-hidden="true">
           {Array.from({ length: 5 }).map((_, i) => (
             <span key={i} className="block h-1 w-1 rounded-full bg-white/55" />

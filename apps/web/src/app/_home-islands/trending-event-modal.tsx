@@ -25,6 +25,7 @@
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { Calendar, X } from 'lucide-react';
+import { dateLocale } from '@/lib/date-locale';
 import { localized } from '@/lib/localize';
 import { CARD_IMG_BLUR } from '@/components/ui/activity-card';
 
@@ -78,15 +79,20 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
     }
   };
 
+  // Arabic month names with Western digits, like the prices on the page.
+  const locale = dateLocale(isRtl ? 'ar' : 'en');
+
   return (
     <dialog
       ref={dialogRef}
       onClose={handleClose}
       onClick={handleDialogClick}
+      // 100dvh where the browser knows it: on iOS Safari 100vh is the height
+      // with the toolbars hidden, so the end of the card sat under the toolbar.
       className="
         bg-transparent p-0 m-auto
         max-w-[640px] w-[calc(100vw-2rem)]
-        max-h-[calc(100vh-2rem)]
+        max-h-[calc(100vh-2rem)] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]
         backdrop:bg-black/70 backdrop:backdrop-blur-sm
       "
       aria-labelledby={event ? `trending-modal-title-${event.id}` : undefined}
@@ -99,7 +105,7 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
             relative flex flex-col overflow-hidden rounded-[20px]
             border border-jadwal-border-subtle bg-jadwal-surface
             text-jadwal-text shadow-jadwal-lg
-            max-h-[calc(100vh-2rem)]
+            max-h-[calc(100vh-2rem)] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]
           "
           dir={isRtl ? 'rtl' : 'ltr'}
         >
@@ -110,7 +116,7 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
             className="
               absolute top-3 end-3 z-10
               inline-flex items-center justify-center
-              h-9 w-9 rounded-full
+              h-11 w-11 sm:h-9 sm:w-9 rounded-full
               bg-jadwal-bg/80 backdrop-blur-sm
               text-jadwal-text hover:bg-jadwal-bg
               border border-jadwal-border-subtle
@@ -158,9 +164,11 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
           ) : null}
 
           <div className="p-5 sm:p-6 overflow-y-auto">
+            {/* With no image the title starts beside the close button: pe-12
+                keeps its first lines out from under it. */}
             <h2
               id={`trending-modal-title-${event.id}`}
-              className="font-display text-[20px] sm:text-[24px] font-semibold tracking-[-0.4px] text-jadwal-text text-balance mb-3"
+              className={`user-text font-display text-[20px] sm:text-[24px] font-semibold ltr:tracking-[-0.4px] text-jadwal-text text-balance mb-3 ${event.image ? '' : 'pe-12'}`}
             >
               {localized(event, 'title')}
             </h2>
@@ -172,14 +180,14 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
               >
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 {new Date(event.eventDate).toLocaleDateString(
-                  isRtl ? 'ar-EG' : 'en-US',
+                  locale,
                   { month: 'short', day: 'numeric', year: 'numeric' },
                 )}
                 {event.eventEndDate ? (
                   <>
                     {' – '}
                     {new Date(event.eventEndDate).toLocaleDateString(
-                      isRtl ? 'ar-EG' : 'en-US',
+                      locale,
                       { month: 'short', day: 'numeric', year: 'numeric' },
                     )}
                   </>
@@ -190,7 +198,7 @@ export function TrendingEventModal({ event, onClose, isRtl, closeLabel }: Trendi
             {(() => {
               const desc = localized(event, 'description');
               return desc ? (
-                <p className="text-[14px] sm:text-[15px] text-jadwal-text-muted leading-relaxed whitespace-pre-line">
+                <p className="user-text text-[14px] sm:text-[15px] text-jadwal-text-muted leading-relaxed whitespace-pre-line">
                   {desc}
                 </p>
               ) : null;

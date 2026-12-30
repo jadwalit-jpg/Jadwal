@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Star, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { dateLocale } from '@/lib/date-locale';
 import { Button } from '@/components/ui';
 
 /** A review as the public listing endpoint sends it (newest first). */
@@ -39,7 +40,9 @@ export default function ReviewList({ reviews }: { reviews: PublicReview[] }) {
     if (showAll) firstRevealed.current?.focus({ preventScroll: true });
   }, [showAll]);
 
-  const dateLocale = i18n.language === 'ar' ? 'ar-EG' : 'en-US';
+  // Arabic month names with the same Western digits as the prices and the
+  // booking calendar (it was 'ar-EG': Arabic-Indic digits on this card only).
+  const reviewDateLocale = dateLocale(i18n.language);
   const shown = showAll ? reviews : reviews.slice(0, FIRST_SHOWN);
 
   return (
@@ -78,13 +81,13 @@ export default function ReviewList({ reviews }: { reviews: PublicReview[] }) {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex gap-0.5">
+                  <div className="flex max-sm:flex-wrap items-center gap-x-1.5">
+                    <div className="flex shrink-0 gap-0.5">
                       {[1, 2, 3, 4, 5].map((i) => (
                         <Star
                           key={i}
                           className={cn(
-                            'h-[10px] w-[10px]',
+                            'h-3 w-3 sm:h-[10px] sm:w-[10px]',
                             i <= review.rating
                               ? 'fill-jadwal-accent text-jadwal-accent'
                               : 'text-jadwal-text-faint',
@@ -97,7 +100,7 @@ export default function ReviewList({ reviews }: { reviews: PublicReview[] }) {
                       className="text-[11px] text-jadwal-text-muted"
                       suppressHydrationWarning
                     >
-                      {new Date(review.createdAt).toLocaleDateString(dateLocale, {
+                      {new Date(review.createdAt).toLocaleDateString(reviewDateLocale, {
                         month: 'short',
                         day: 'numeric',
                         year: 'numeric',

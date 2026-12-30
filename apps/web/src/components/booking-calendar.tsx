@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addMonthsClampedLocal } from '@/lib/date-window';
+import { dateLocale } from '@/lib/date-locale';
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -83,14 +84,12 @@ interface BookingCalendarProps {
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
-// Localised month/weekday names. Arabic uses Latin numerals (`-u-nu-latn`) so
-// the header year stays consistent with the Western day numbers in the cells.
-function dateLocale(lang: string | undefined): string {
-  return lang?.toLowerCase().startsWith('ar') ? 'ar-u-nu-latn' : 'en-US';
-}
+// Localised month/weekday names come from `dateLocale` (lib/date-locale):
+// Arabic uses Latin numerals (`-u-nu-latn`) so the header year stays consistent
+// with the Western day numbers in the cells.
 const WEEKDAY_REF = Date.UTC(2023, 0, 1); // 2023-01-01 is a Sunday
-function localizedWeekdays(locale: string): string[] {
-  const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+function localizedWeekdays(locale: string, width: 'short' | 'narrow' = 'short'): string[] {
+  const fmt = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' });
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(WEEKDAY_REF + i * 86_400_000)));
 }
 
@@ -111,8 +110,11 @@ function monthLabel(month: string, locale: string): string {
   return date.toLocaleString(locale, { month: 'long', year: 'numeric' });
 }
 
-function formatPrice(price: number): string {
-  if (price >= 1000) return `${(price / 1000).toFixed(1)}k`;
+// The small price under a day number. Arabic pages print the whole number up
+// to 9,999 instead of the Latin "k" ("2600", not "2.6k"); four digits fit the
+// cell. Label only: the price itself is not touched.
+function formatPrice(price: number, arabic = false): string {
+  if (price >= 1000 && !(arabic && price < 10000)) return `${(price / 1000).toFixed(1)}k`;
   return price.toFixed(0);
 }
 
@@ -316,7 +318,15 @@ function MonthGrid({
   const { t, i18n } = useTranslation();
   const [shakeDate, setShakeDate] = useState<string | null>(null);
   const locale = dateLocale(i18n.language);
+  const isArabic = locale.startsWith('ar');
   const weekdays = useMemo(() => localizedWeekdays(locale), [locale]);
+  // Arabic "short" day names are the full words ("الأربعاء") and are cut off in
+  // a phone-width column at 14px, so a phone shows the one-letter names
+  // (ح ن ث ر خ ج س). English "Sun".."Sat" fit and stay as they are.
+  const weekdaysPhone = useMemo(
+    () => (isArabic ? localizedWeekdays(locale, 'narrow') : null),
+    [locale, isArabic],
+  );
   const { year, mon } = parseMonth(month);
   const firstDayOfWeek = new Date(Date.UTC(year, mon - 1, 1)).getUTCDay(); // 0=Sun
 
@@ -358,7 +368,12 @@ function MonthGrid({
       <div className="grid grid-cols-7 gap-0 mb-1">
         {weekdays.map((wd, i) => (
           <div key={i} className="min-w-0 truncate text-center text-[10px] sm:text-[11px] font-medium text-gray-400 dark:text-slate-500 py-1">
-            {wd}
+            {weekdaysPhone ? (
+              <>
+                <span className="sm:hidden" aria-hidden="true">{weekdaysPhone[i]}</span>
+                <span className="max-sm:sr-only">{wd}</span>
+              </>
+            ) : wd}
           </div>
         ))}
       </div>
@@ -442,7 +457,7 @@ function MonthGrid({
                           ? 'text-gray-300 dark:text-slate-700'
                           : 'text-gray-400 dark:text-slate-500'
                   }`}>
-                  {formatPrice(day.price)}
+                  {formatPrice(day.price, isArabic)}
                 </span>
               )}
               {day.isFullyBooked && !day.isPast && (
@@ -511,26 +526,29 @@ export default function BookingCalendar({
   // every booking page.)
   return (
     <div
-      className="p-4 sm:p-6 rounded-2xl border border-gray-200/80 dark:border-slate-800/60 bg-white dark:bg-slate-900/50"
+      className="px-2 py-4 sm:p-6 rounded-2xl border border-gray-200/80 dark:border-slate-800/60 bg-white dark:bg-slate-900/50"
       aria-busy={isLoading}
     >
-      {/* Navigation */}
+      {/* Navigation: 44px buttons on a phone; the arrows point outwards in
+          Arabic too, where the row is mirrored. */}
       <div className="flex items-center justify-between mb-4">
         <button
           type="button"
           onClick={() => onMonthChange(-1)}
           disabled={!canGoBack}
-          className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500 dark:text-slate-400 disabled:opacity-30 transition-colors"
+          aria-label={t('calendar.previousMonth', { defaultValue: 'Previous month' })}
+          className="p-2 max-sm:grid max-sm:size-11 max-sm:place-items-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500 dark:text-slate-400 disabled:opacity-30 transition-colors"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={() => onMonthChange(1)}
           disabled={!canGoForward}
-          className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500 dark:text-slate-400 disabled:opacity-30 transition-colors"
+          aria-label={t('calendar.nextMonth', { defaultValue: 'Next month' })}
+          className="p-2 max-sm:grid max-sm:size-11 max-sm:place-items-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500 dark:text-slate-400 disabled:opacity-30 transition-colors"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
         </button>
       </div>
 
@@ -571,12 +589,12 @@ export default function BookingCalendar({
       </div>
 
       {/* Legend */}
-      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800/60 flex flex-wrap items-center gap-4 text-[11px] text-gray-400 dark:text-slate-500">
+      <div className="mt-4 pt-3 max-sm:mx-2 border-t border-gray-100 dark:border-slate-800/60 flex flex-wrap items-center gap-4 max-sm:gap-y-2 text-[11px] text-gray-400 dark:text-slate-500">
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-sky-600" /> {t('calendar.selected')}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-sky-100 dark:bg-sky-900/30" /> In range
+          <span className="w-3 h-3 rounded bg-sky-100 dark:bg-sky-900/30" /> {t('calendar.inRange', { defaultValue: 'In range' })}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-gray-100 dark:bg-slate-800 relative">

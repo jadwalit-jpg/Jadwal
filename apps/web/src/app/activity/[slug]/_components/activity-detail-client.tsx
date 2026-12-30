@@ -34,7 +34,11 @@ const ActivityLocationMap = dynamic(() => import('@/components/activity-location
 import { getApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { localized } from '@/lib/localize';
-import { displayableAddress } from '@/lib/location';
+import { addressParts } from '@/lib/location';
+import { localePath } from '@/lib/locale-path';
+import { currencyLabel, formatAmount } from '@/lib/money';
+import { formatActiveDays } from '@/lib/weekdays';
+import { useBottomBarSpace } from '@/lib/bottom-bar';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import TermsAcceptModal from '@/components/terms-accept-modal';
@@ -51,6 +55,7 @@ import {
   Stepper,
 } from '@/components/ui';
 import ReviewList, { type PublicReview } from './review-list';
+import { foreignTextDir } from './text-direction';
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -124,6 +129,11 @@ function ratingDistribution(reviews: Review[], counts?: ActivityDetail['ratingCo
   }));
 }
 
+// For a link the host typed into the address box. It is their link, not one
+// the site vouches for: search engines are told not to follow it, so a listing
+// cannot be used to hand out links from our pages.
+const HOST_LINK_REL = 'noopener noreferrer nofollow ugc';
+
 function cancelLevel(
   policy: string | null,
 ): 'free' | 'partial' | 'none' | null {
@@ -152,6 +162,25 @@ function Section({
       </h2>
       {children}
     </section>
+  );
+}
+
+/* ─── Book bar (phones and tablets) ───────────────────────── */
+
+/**
+ * The shell of the pinned Book bar. Its own component so the height is
+ * measured when the bar itself mounts (the page can start as a skeleton): the
+ * WhatsApp button and toasts then sit above the bar instead of on its button.
+ */
+function BookBar({ children }: { children: React.ReactNode }) {
+  const barRef = useBottomBarSpace<HTMLDivElement>();
+  return (
+    <div
+      ref={barRef}
+      className="lg:hidden sticky bottom-0 inset-x-0 z-30 border-t border-jadwal-border-subtle bg-jadwal-surface/95 backdrop-blur-md"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -195,14 +224,19 @@ export default function ActivityDetailClient({
     // the sessionStorage key it already restores on mount (tab-scoped, survives
     // the login round-trip, keeps add-on names out of the URL).
     saveBookingPrefill(slug, { guests, selectedExtras });
-    const url = `/activity/${slug}/book${guests > 1 ? `?guests=${guests}` : ''}`;
+    // Same page as before; on the Arabic site it keeps its /ar address, so the
+    // booking page does not come up in English.
+    const url = localePath(
+      `/activity/${slug}/book${guests > 1 ? `?guests=${guests}` : ''}`,
+      isRtl ? 'ar' : 'en',
+    );
     if (user?.needsTermsAcceptance) {
       setPendingBookUrl(url);
       setTermsModalOpen(true);
       return;
     }
     router.push(url);
-  }, [slug, guests, user?.needsTermsAcceptance, router, selectedExtras]);
+  }, [slug, guests, user?.needsTermsAcceptance, router, selectedExtras, isRtl]);
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewHover, setReviewHover] = useState(0);
 
@@ -258,7 +292,7 @@ export default function ActivityDetailClient({
       // Roll back to the snapshot; if there was none, drop the key so it refetches.
       if (ctx?.prev !== undefined) queryClient.setQueryData(ctx.key, ctx.prev);
       else if (ctx?.key) queryClient.removeQueries({ queryKey: ctx.key });
-      toast(getApiError(err, 'Failed to like'), 'error');
+      toast(getApiError(err, t('activity.toast.likeFailed')), 'error');
     },
     onSettled: () => {
       // Reconcile with the server's real state (success or after a rollback).
@@ -268,9 +302,10 @@ export default function ActivityDetailClient({
   });
 
   const redirectToLogin = useCallback(() => {
-    const returnPath = `/activity/${slug}`;
+    // The login page has no /ar address; the page to come back to does.
+    const returnPath = localePath(`/activity/${slug}`, isRtl ? 'ar' : 'en');
     router.push(`/login?callbackUrl=${encodeURIComponent(returnPath)}`);
-  }, [router, slug]);
+  }, [router, slug, isRtl]);
 
   const handleLike = useCallback(() => {
     if (!user) {
@@ -282,11 +317,11 @@ export default function ActivityDetailClient({
       return;
     }
     likeMutation.mutate();
-  }, [user, redirectToLogin, likeMutation, toast]);
+  }, [user, redirectToLogin, likeMutation, toast, t]);
 
   const handleShare = useCallback(async () => {
     const url = window.location.href;
-    const title = localized(activity, 'title') || 'Check out this activity';
+    const title = localized(activity, 'title') || t('activity.shareFallbackTitle');
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
@@ -297,7 +332,7 @@ export default function ActivityDetailClient({
       await navigator.clipboard.writeText(url);
       toast(t('activity.toast.linkCopied'));
     }
-  }, [activity, toast]);
+  }, [activity, toast, t]);
 
   const reviewMutation = useMutation({
     mutationFn: (payload: { activityId: string; rating: number; text?: string }) =>
@@ -307,7 +342,7 @@ export default function ActivityDetailClient({
       setReviewRating(0);
       toast(t('activity.toast.reviewSubmitted'));
     },
-    onError: (err) => toast(getApiError(err, 'Failed to submit review'), 'error'),
+    onError: (err) => toast(getApiError(err, t('reviewAsk.submitFailed')), 'error'),
   });
 
   const handleSubmitReview = useCallback(() => {
@@ -320,7 +355,7 @@ export default function ActivityDetailClient({
       return;
     }
     reviewMutation.mutate({ activityId: activity!.id, rating: reviewRating });
-  }, [user, redirectToLogin, reviewRating, reviewMutation, activity, toast]);
+  }, [user, redirectToLogin, reviewRating, reviewMutation, activity, toast, t]);
 
   // The average over every review, as the API works it out (the same number
   // the listing cards show). Every rating counts at once, whether or not its
@@ -354,12 +389,20 @@ export default function ActivityDetailClient({
 
   const totalPrice = isDaily || isPerUnit ? price : price * pricedGuests;
 
+  // How this page prints money: the amount, then the currency's short name in
+  // the page's language ("2,500 QAR", "2,500 ر.ق"). Display only. The amount
+  // is rounded to a whole number exactly as the page always rounded it.
+  const lang = i18n.language;
+  const currencyName = currencyLabel(currency, lang);
+  const wholeAmount = (amount: number) => formatAmount(amount.toFixed(0));
+  const money = (amount: number) => `${wholeAmount(amount)} ${currencyName}`;
+
   // Kids prices: "Kids (3-10) QAR 150 · Under 3 free" next to the price, only
   // when the listing has guest types.
   const guestTypesLine = guestTypesPriceLine(
     activeGuestTypes(activity),
     currency,
-    i18n.language,
+    lang,
     t('booking.guestTypeFree', { defaultValue: 'free' }),
   );
 
@@ -383,17 +426,17 @@ export default function ActivityDetailClient({
           <div className="text-center py-20">
             <AlertCircle className="h-12 w-12 text-jadwal-text-faint mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-jadwal-text">
-              Activity Not Found
+              {t('activity.notFound')}
             </h2>
             <p className="mt-2 text-sm text-jadwal-text-muted">
-              This activity may have been removed or is no longer available.
+              {t('activity.notFoundDesc')}
             </p>
             <Button
-              onClick={() => router.push('/explore')}
+              onClick={() => router.push(localePath('/explore', isRtl ? 'ar' : 'en'))}
               className="mt-6"
-              iconEnd={<ChevronRight className="h-4 w-4" />}
+              iconEnd={<ChevronRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />}
             >
-              Back to Explore
+              {t('activity.backToExplore')}
             </Button>
           </div>
         </div>
@@ -440,13 +483,34 @@ export default function ActivityDetailClient({
   const mainImage = activity.gallery?.[selectedImage] ?? activity.coverImage ?? null;
   const thumbs = activity.gallery ?? [];
 
+  // Schedule days by name and in week order ("Sun, Tue, Fri" / "الأحد، الثلاثاء،
+  // الجمعة"), not the stored codes. Older listings hold full names ("Sunday"):
+  // the first three letters are the code. Anything else is shown as it is.
+  const activeDays = activity.activeDays ?? [];
+  const activeDaysLine =
+    formatActiveDays(activeDays.map((d) => String(d).trim().slice(0, 3)), t, lang) || activeDays.join(', ');
+
+  // Meeting point. A link the vendor pasted into the address box is shown as a
+  // short "Open in Google Maps" link and never as text: one listing's address
+  // was a 300-character link, a single word with nowhere to break, which made
+  // the whole page wider than the phone.
+  const address = addressParts(activity.locationAddress);
+  const placeText = address.text || localized(activity.city, 'name');
+  const hasCoordinates = Boolean(activity.locationLat && activity.locationLng);
+  // One "Open in Google Maps" link in the card, never two with the same name
+  // and different targets. With a map on the page, the host's Google Maps link
+  // is the link under the map (which otherwise opens the pin). With no map,
+  // or when the host's link goes to another site, it sits with the address.
+  const mapLinkFromHost = hasCoordinates && address.isGoogleMaps ? address.url : null;
+  const addressLink = mapLinkFromHost ? null : address.url;
+
   return (
     <div className="min-h-screen bg-jadwal-bg font-outfit">
       <Navbar variant="solid" />
 
       {/* Breadcrumbs (desktop) */}
       <div className="hidden md:block pt-24 max-w-7xl mx-auto px-6">
-        <nav className="text-sm font-medium text-jadwal-text-muted" aria-label="Breadcrumb">
+        <nav className="text-sm font-medium text-jadwal-text-muted" aria-label={t('common.breadcrumb')}>
           <ol className="flex items-center gap-2 flex-wrap">
             <li>
               <Link
@@ -507,8 +571,8 @@ export default function ActivityDetailClient({
           ) : null}
         </div>
 
-        <h1 className="font-display text-[26px] md:text-[36px] font-semibold tracking-[-0.8px] md:tracking-[-1px] text-jadwal-text m-0 leading-[1.15] text-balance wrap-break-word">
-          {title}
+        <h1 className="user-text font-display text-[26px] md:text-[36px] font-semibold tracking-[-0.8px] md:tracking-[-1px] text-jadwal-text m-0 leading-[1.15] text-balance wrap-break-word">
+          <span dir={foreignTextDir(title, lang)}>{title}</span>
         </h1>
 
         <div className="mt-3 flex items-center gap-3.5 flex-wrap text-[13px]">
@@ -519,20 +583,22 @@ export default function ActivityDetailClient({
             <span className="inline-flex items-center gap-1.5 text-jadwal-text-muted">
               <MapPin className="h-[13px] w-[13px]" aria-hidden="true" />
               {city}
-              {activity.country ? `, ${localized(activity.country, 'name')}` : ''}
+              {/* The Arabic comma on the Arabic page: "الدوحة، قطر". */}
+              {activity.country ? `${isRtl ? '، ' : ', '}${localized(activity.country, 'name')}` : ''}
             </span>
           ) : null}
           {activity.durationValue ? (
             <span className="inline-flex items-center gap-1.5 text-jadwal-text-muted">
               <Clock className="h-[13px] w-[13px]" aria-hidden="true" />
-              {activity.durationValue}{' '}
+              {/* Plural keys: Arabic counts are not "number + one word"
+                  ("ساعتان", "3 ساعات", "11 ساعة"). English reads as before. */}
               {isHourly
-                ? t(activity.durationValue === 1 ? 'activity.hour' : 'activity.hours')
-                : t(activity.durationValue === 1 ? 'activity.night' : 'activity.nights')}
+                ? t('booking.hoursCount', { count: activity.durationValue })
+                : t('activity.durationNights', { count: activity.durationValue })}
             </span>
           ) : null}
           {vendorName ? (
-            <span className="text-jadwal-primary font-medium">
+            <span className="user-text text-jadwal-primary font-medium">
               {isRtl ? `بواسطة ${vendorName}` : `by ${vendorName}`}
             </span>
           ) : null}
@@ -577,7 +643,7 @@ export default function ActivityDetailClient({
                     type="button"
                     onClick={() => setLightbox({ images: thumbs, index: 0 })}
                     className="block w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40 focus-visible:ring-inset"
-                    aria-label="View gallery"
+                    aria-label={t('activity.viewGallery')}
                   >
                     {thumbs[0] ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -604,7 +670,7 @@ export default function ActivityDetailClient({
                       type="button"
                       onClick={handleLike}
                       disabled={likeMutation.isPending}
-                      aria-label={isLiked ? 'Unlike' : 'Like'}
+                      aria-label={isLiked ? t('activity.unlike') : t('activity.like')}
                       className={cn(
                         'inline-flex items-center gap-1.5 px-3 h-9 rounded-xl backdrop-blur-md text-xs font-semibold transition-colors',
                         isLiked
@@ -621,7 +687,7 @@ export default function ActivityDetailClient({
                     <button
                       type="button"
                       onClick={handleShare}
-                      aria-label="Share"
+                      aria-label={t('activity.share')}
                       className="inline-grid place-items-center h-9 w-9 rounded-xl bg-white/90 text-slate-900 hover:bg-white backdrop-blur-md transition-colors"
                     >
                       <Share2 className="h-4 w-4" aria-hidden="true" />
@@ -685,7 +751,7 @@ export default function ActivityDetailClient({
                 type="button"
                 onClick={() => setLightbox({ images: thumbs, index: selectedImage })}
                 className="h-full w-full cursor-pointer"
-                aria-label="Open full-size image"
+                aria-label={t('activity.openFullImage')}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -711,9 +777,10 @@ export default function ActivityDetailClient({
                 type="button"
                 onClick={handleLike}
                 disabled={likeMutation.isPending}
-                aria-label={isLiked ? 'Unlike' : 'Like'}
+                aria-label={isLiked ? t('activity.unlike') : t('activity.like')}
                 className={cn(
-                  'inline-grid place-items-center h-9 w-9 rounded-xl backdrop-blur-md transition-colors',
+                  // 44px to tap on a phone; the old 36px from 640px up.
+                  'inline-grid place-items-center h-11 w-11 sm:h-9 sm:w-9 rounded-xl backdrop-blur-md transition-colors',
                   isLiked
                     ? 'bg-red-500/90 text-white'
                     : 'bg-white/90 text-slate-900',
@@ -727,15 +794,18 @@ export default function ActivityDetailClient({
               <button
                 type="button"
                 onClick={handleShare}
-                aria-label="Share"
-                className="inline-grid place-items-center h-9 w-9 rounded-xl bg-white/90 text-slate-900 backdrop-blur-md"
+                aria-label={t('activity.share')}
+                className="inline-grid place-items-center h-11 w-11 sm:h-9 sm:w-9 rounded-xl bg-white/90 text-slate-900 backdrop-blur-md"
               >
                 <Share2 className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             {thumbs.length > 1 ? (
               <span className="absolute bottom-3 inset-e-3 px-2.5 py-1 rounded-full bg-black/70 text-white text-xs font-medium">
-                {selectedImage + 1} / {thumbs.length}
+                {/* dir="ltr": "1 / 5" must not read "5 / 1" on the Arabic page. */}
+                <span dir="ltr">
+                  {selectedImage + 1} / {thumbs.length}
+                </span>
               </span>
             ) : null}
           </div>
@@ -780,7 +850,10 @@ export default function ActivityDetailClient({
                 defaultValue: 'About this experience',
               })}
             >
-              <p className="text-[15px] leading-[1.7] text-jadwal-text whitespace-pre-line text-pretty wrap-break-word">
+              <p
+                dir={foreignTextDir(desc, lang)}
+                className="user-text text-[15px] leading-[1.7] text-jadwal-text whitespace-pre-line text-pretty wrap-break-word"
+              >
                 {desc}
               </p>
             </Section>
@@ -802,8 +875,10 @@ export default function ActivityDetailClient({
                                 className="h-[18px] w-[18px] text-jadwal-success shrink-0"
                                 aria-hidden="true"
                               />
-                              <span className="text-sm text-jadwal-text leading-relaxed">
-                                {localized(svc, 'name')}
+                              <span className="user-text text-sm text-jadwal-text leading-relaxed">
+                                <span dir={foreignTextDir(localized(svc, 'name'), lang)}>
+                                  {localized(svc, 'name')}
+                                </span>
                               </span>
                             </div>
                           ))}
@@ -872,8 +947,8 @@ export default function ActivityDetailClient({
                   className="h-4 w-4 text-jadwal-primary shrink-0"
                   aria-hidden="true"
                 />
-                {activity.activeDays?.length > 0 ? (
-                  <span>{activity.activeDays.join(', ')}</span>
+                {activeDays.length > 0 ? (
+                  <span>{activeDaysLine}</span>
                 ) : (
                   <span>
                     {t('activity.allDays', { defaultValue: 'All days' })}
@@ -922,23 +997,41 @@ export default function ActivityDetailClient({
               point), but drop it when it is just coordinates and use the city
               instead. The section must still render for a coordinates-only
               activity, because the map below it is the useful part. */}
-          {displayableAddress(activity.locationAddress) ||
-          localized(activity.city, 'name') ||
-          (activity.locationLat && activity.locationLng) ? (
+          {placeText || addressLink || hasCoordinates ? (
             <Section
               title={t('activity.meetingPoint', {
                 defaultValue: 'Meeting point',
               })}
             >
-              {displayableAddress(activity.locationAddress) || localized(activity.city, 'name') ? (
-                <div className="flex items-start gap-2 text-sm text-jadwal-text">
+              {placeText || addressLink ? (
+                <div
+                  className={cn(
+                    'flex gap-2 text-sm text-jadwal-text',
+                    // The pin sits beside the first line of the address, or
+                    // beside the link when the link is all there is.
+                    placeText ? 'items-start' : 'items-center',
+                  )}
+                >
                   <MapPin
-                    className="h-4 w-4 mt-0.5 shrink-0 text-jadwal-primary"
+                    className={cn('h-4 w-4 shrink-0 text-jadwal-primary', placeText && 'mt-0.5')}
                     aria-hidden="true"
                   />
-                  <span>
-                    {displayableAddress(activity.locationAddress) || localized(activity.city, 'name')}
-                  </span>
+                  <div className="user-text">
+                    {placeText ? <span dir={foreignTextDir(placeText, lang)}>{placeText}</span> : null}
+                    {addressLink ? (
+                      // A block of its own under the address, 44px tall to tap.
+                      <a
+                        href={addressLink}
+                        target="_blank"
+                        rel={HOST_LINK_REL}
+                        className="flex w-fit min-h-11 items-center font-semibold text-jadwal-primary underline underline-offset-4 decoration-jadwal-primary/40 hover:decoration-jadwal-primary"
+                      >
+                        {address.isGoogleMaps
+                          ? t('activity.openInMaps', { defaultValue: 'Open in Google Maps' })
+                          : t('activity.openMapLink', { defaultValue: 'Open the map link' })}
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
               {activity.locationLat && activity.locationLng ? (
@@ -954,13 +1047,16 @@ export default function ActivityDetailClient({
                   <ActivityLocationMap
                     lat={activity.locationLat}
                     lng={activity.locationLng}
-                    ariaLabel={`Map showing the location of ${title}`}
+                    ariaLabel={t('activity.mapLabel', { title })}
                   />
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${activity.locationLat},${activity.locationLng}`}
+                    href={
+                      mapLinkFromHost ??
+                      `https://www.google.com/maps/search/?api=1&query=${activity.locationLat},${activity.locationLng}`
+                    }
                     target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-jadwal-primary hover:bg-jadwal-surface-muted transition-colors border-t border-jadwal-border-subtle"
+                    rel={mapLinkFromHost ? HOST_LINK_REL : 'noopener noreferrer'}
+                    className="flex items-center justify-center gap-1.5 py-2.5 max-sm:min-h-11 text-xs font-semibold text-jadwal-primary hover:bg-jadwal-surface-muted transition-colors border-t border-jadwal-border-subtle"
                   >
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                     {t('activity.openInMaps', {
@@ -1002,7 +1098,15 @@ export default function ActivityDetailClient({
                     ))}
                   </div>
                   <div className="mt-1 text-xs text-jadwal-text-muted">
-                    {activity._count.reviews.toLocaleString()} {t('activity.reviews')}
+                    {/* `count` picks the form ("تقييمان", "5 تقييمات"); `n` is the
+                        number as printed, in a fixed locale: the phone's own
+                        would differ from the server's text. */}
+                    {t('activity.reviewsCount', {
+                      count: activity._count.reviews,
+                      n: activity._count.reviews.toLocaleString('en-US'),
+                      defaultValue_one: '{{n}} Review',
+                      defaultValue_other: '{{n}} Reviews',
+                    })}
                   </div>
                 </div>
                 <div className="flex-1 min-w-[200px]">
@@ -1026,13 +1130,17 @@ export default function ActivityDetailClient({
             ) : null}
 
             {!user || user.role === 'CUSTOMER' ? (
-              <div className="mb-5 p-4 rounded-xl border border-jadwal-border-subtle bg-jadwal-surface-muted">
+              <div className="mb-5 p-4 max-sm:px-3 rounded-xl border border-jadwal-border-subtle bg-jadwal-surface-muted">
                 <p className="text-sm font-medium text-jadwal-text mb-3">
                   {t('activity.rateActivity', {
                     defaultValue: 'Rate this activity',
                   })}
                 </p>
-                <div className="flex items-center gap-1 mb-3">
+                {/* On a phone each star is a 44px target. Five of them need
+                    220px: with 12px at the sides of the box (max-sm:px-3) the
+                    row is exactly that wide on a 320px phone. They share the
+                    row, so they can never push the box wider. */}
+                <div className="flex items-center gap-1 max-sm:gap-0 mb-3">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <button
                       key={i}
@@ -1046,8 +1154,8 @@ export default function ActivityDetailClient({
                       }}
                       onMouseEnter={() => setReviewHover(i + 1)}
                       onMouseLeave={() => setReviewHover(0)}
-                      aria-label={`${i + 1} star${i > 0 ? 's' : ''}`}
-                      className="p-0.5 cursor-pointer transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40 rounded"
+                      aria-label={t('reviewAsk.stars', { count: i + 1, defaultValue: '{{count}} stars' })}
+                      className="p-0.5 max-sm:p-0 max-sm:inline-grid max-sm:h-11 max-sm:max-w-11 max-sm:flex-1 max-sm:place-items-center cursor-pointer transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40 rounded"
                     >
                       <Star
                         className={cn(
@@ -1094,9 +1202,7 @@ export default function ActivityDetailClient({
                 )
               : (
                 <p className="text-sm text-jadwal-text-muted text-center py-6">
-                  {t('activity.noReviewsYet', {
-                    defaultValue: 'No reviews yet',
-                  })}
+                  {t('activity.noReviews', { defaultValue: 'No reviews yet' })}
                 </p>
               )}
           </Section>
@@ -1139,13 +1245,13 @@ export default function ActivityDetailClient({
                         <h3 className="text-sm font-semibold text-jadwal-text truncate">
                           {localized(item, 'title')}
                         </h3>
-                        <div className="flex items-center justify-between mt-1">
-                          <span className="text-xs text-jadwal-text-muted truncate">
+                        <div className="flex items-center justify-between gap-2 mt-1">
+                          <span className="min-w-0 text-xs text-jadwal-text-muted truncate">
                             {item.city ? localized(item.city, 'name') : ''}
                           </span>
-                          <span className="text-xs font-bold text-jadwal-text whitespace-nowrap tabular-nums">
-                            {Number(item.pricePerPerson).toFixed(0)}{' '}
-                            {item.country?.currencyCode ?? 'QAR'}
+                          <span className="shrink-0 text-xs font-bold text-jadwal-text whitespace-nowrap tabular-nums">
+                            {wholeAmount(Number(item.pricePerPerson))}{' '}
+                            {currencyLabel(item.country?.currencyCode, lang)}
                           </span>
                         </div>
                       </div>
@@ -1167,19 +1273,21 @@ export default function ActivityDetailClient({
                 </div>
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-display text-[26px] font-bold tracking-[-0.6px] text-jadwal-text tabular-nums">
-                    {price.toFixed(0)}
+                    {wholeAmount(price)}
                   </span>
                   <span className="text-sm text-jadwal-text-muted">
-                    {currency}{' '}
+                    {currencyName}{' '}
                     {isDaily
                       ? dailyUnitLabel
                       : isHourly
                         ? isPerUnit
                           ? t('activity.perUnitHours', {
-                              defaultValue: `/ unit · ${activity.durationValue ?? ''}h`,
+                              hours: activity.durationValue ?? '',
+                              defaultValue: '/ unit · {{hours}}h',
                             })
                           : t('activity.perPersonHours', {
-                              defaultValue: `/ person · ${activity.durationValue ?? ''}h`,
+                              hours: activity.durationValue ?? '',
+                              defaultValue: '/ person · {{hours}}h',
                             })
                         : isPerUnit
                           ? t('activity.perUnit', { defaultValue: '/ unit' })
@@ -1192,7 +1300,7 @@ export default function ActivityDetailClient({
                     higher than the headline number. */}
                 {isHourly && activity.durationValue && activity.durationValue > 0 ? (
                   <div className="text-[11px] text-jadwal-text-muted mt-1">
-                    ≈ {(price / activity.durationValue).toFixed(0)} {currency} /{' '}
+                    ≈ {money(price / activity.durationValue)} /{' '}
                     {t('activity.hour', { defaultValue: 'hour' })}{' '}
                     ·{' '}
                     {t('activity.scalesWithHours', {
@@ -1219,10 +1327,11 @@ export default function ActivityDetailClient({
                       {t('activity.guests', { defaultValue: 'Guests' })}
                     </div>
                     <div className="text-sm font-semibold text-jadwal-text mt-0.5">
-                      {guests}{' '}
-                      {guests === 1
-                        ? t('activity.person')
-                        : t('activity.people')}
+                      {t('activity.peopleCount', {
+                        count: guests,
+                        defaultValue_one: '{{count}} person',
+                        defaultValue_other: '{{count}} people',
+                      })}
                     </div>
                   </div>
                   <Stepper
@@ -1230,7 +1339,7 @@ export default function ActivityDetailClient({
                     min={1}
                     max={maxGuests}
                     onChange={setGuests}
-                    ariaLabel="Guests"
+                    ariaLabel={t('activity.guests', { defaultValue: 'Guests' })}
                   />
                 </div>
               ) : null}
@@ -1248,13 +1357,13 @@ export default function ActivityDetailClient({
                   ) : null}
                   <div className="mt-4 pt-4 border-t border-jadwal-border-subtle flex items-center justify-between text-sm">
                     <span className="text-jadwal-text-muted">
-                      {price.toFixed(0)} {currency} × {pricedGuests}
+                      {money(price)} × {pricedGuests}
                       {pricedGuests > guests
                         ? ` (${t('activity.minimumShort', { defaultValue: 'minimum' })})`
                         : ''}
                     </span>
                     <span className="font-semibold text-jadwal-text tabular-nums">
-                      {totalPrice.toFixed(0)} {currency}
+                      {money(totalPrice)}
                     </span>
                   </div>
                 </>
@@ -1273,14 +1382,15 @@ export default function ActivityDetailClient({
                   {t('booking.total')}
                 </span>
                 <span className="font-display text-2xl font-bold tracking-[-0.5px] text-jadwal-text tabular-nums">
-                  {(isDaily ? price : totalPrice).toFixed(0)} {currency}
+                  {money(isDaily ? price : totalPrice)}
                 </span>
               </div>
 
               {user?.role === 'ADMIN' || user?.role === 'VENDOR' ? (
                 <div className="mt-4 py-3 px-4 rounded-xl bg-jadwal-surface-muted text-center text-sm text-jadwal-text-muted">
-                  {user?.role === 'ADMIN' ? 'Admins' : 'Vendors'} cannot make
-                  bookings
+                  {user?.role === 'ADMIN'
+                    ? t('activity.adminsCannotBook')
+                    : t('activity.vendorsCannotBook')}
                 </div>
               ) : (
                 <Button
@@ -1328,39 +1438,57 @@ export default function ActivityDetailClient({
       {moreLikeThis}
 
       {/* Mobile pinned booking CTA */}
-      <div className="lg:hidden sticky bottom-0 inset-x-0 z-30 border-t border-jadwal-border-subtle bg-jadwal-surface/95 backdrop-blur-md">
-        <div className="flex items-center gap-3 p-3 max-w-7xl mx-auto">
-          <div className="flex-1">
+      <BookBar>
+        {/* Two columns: the price, and the Book button at its own width. The
+            price column may shrink (minmax(0,1fr)) and wrap, so the two always
+            fit side by side, down to 320px and in Arabic. On a phone the kids
+            prices and the minimum-guests note get the full width under them
+            instead of a narrow column that made the bar five lines tall; from
+            640px up they stay under the price as before. `jadwal-bar-safe`
+            keeps the button clear of the iPhone home indicator. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 p-3 jadwal-bar-safe max-w-7xl mx-auto">
+          <div className="col-start-1 row-start-1 min-w-0">
             <div className="text-[11px] text-jadwal-text-muted">
               {t('activity.from', { defaultValue: 'from' })}
             </div>
             <div className="font-display text-lg font-bold tracking-[-0.3px] text-jadwal-text tabular-nums">
-              {price.toFixed(0)}{' '}
+              {wholeAmount(price)}{' '}
               <span className="text-xs font-normal text-jadwal-text-muted">
-                {currency}{' '}
-                {isDaily
-                  ? dailyUnitLabel
-                  : isPerUnit
-                    ? t('activity.perUnit', { defaultValue: '/ unit' })
-                    : t('activity.perPerson', { defaultValue: '/ person' })}
+                {currencyName}{' '}
+                {/* Kept whole: on a narrow phone "/ unit · night" moves to a
+                    second line together instead of leaving one word behind. */}
+                <span className="whitespace-nowrap">
+                  {isDaily
+                    ? dailyUnitLabel
+                    : isPerUnit
+                      ? t('activity.perUnit', { defaultValue: '/ unit' })
+                      : t('activity.perPerson', { defaultValue: '/ person' })}
+                </span>
               </span>
             </div>
-            {guestTypesLine ? (
-              <div className="text-[11px] text-jadwal-text-muted">{guestTypesLine}</div>
-            ) : null}
-            {showMinGuests ? (
-              <div className="text-[11px] text-jadwal-text-muted">
-                {t('activity.minGuestsNote', { count: minGuests, defaultValue: 'Minimum {{count}} guests' })}
-              </div>
-            ) : null}
           </div>
+          {guestTypesLine || showMinGuests ? (
+            <div className="col-start-1 row-start-2 max-sm:col-span-2 min-w-0">
+              {guestTypesLine ? (
+                <div className="user-text text-[11px] text-jadwal-text-muted">{guestTypesLine}</div>
+              ) : null}
+              {showMinGuests ? (
+                <div className="text-[11px] text-jadwal-text-muted">
+                  {t('activity.minGuestsNote', { count: minGuests, defaultValue: 'Minimum {{count}} guests' })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {user?.role === 'ADMIN' || user?.role === 'VENDOR' ? (
-            <span className="text-xs text-jadwal-text-muted">
-              {user?.role === 'ADMIN' ? 'Admins' : 'Vendors'} can't book
+            <span className="col-start-2 row-start-1 sm:row-span-2 max-w-36 text-end text-xs text-jadwal-text-muted">
+              {user?.role === 'ADMIN'
+                ? t('activity.cantBookAdmin', { defaultValue: "Admins can't book" })
+                : t('activity.cantBookVendor', { defaultValue: "Vendors can't book" })}
             </span>
           ) : (
             <Button
               size="md"
+              className="col-start-2 row-start-1 sm:row-span-2"
               iconEnd={
                 isRtl ? (
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -1374,7 +1502,7 @@ export default function ActivityDetailClient({
             </Button>
           )}
         </div>
-      </div>
+      </BookBar>
 
       <Footer />
 
@@ -1384,18 +1512,21 @@ export default function ActivityDetailClient({
           className="fixed inset-0 z-9999 flex items-center justify-center bg-black/90 backdrop-blur-sm"
           onClick={() => setLightbox(null)}
           role="dialog"
-          aria-label="Image gallery"
+          aria-label={t('activity.imageGallery')}
         >
+          {/* Close, previous and next: 40px, and 44px to tap on a phone. */}
           <button
             type="button"
             onClick={() => setLightbox(null)}
-            aria-label="Close"
-            className="absolute top-4 inset-e-4 z-10 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+            aria-label={t('common.close')}
+            className="absolute top-4 inset-e-4 z-10 p-2 max-sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
           >
             <X className="h-6 w-6" aria-hidden="true" />
           </button>
           <div className="absolute top-4 inset-s-4 z-10 px-3 py-1 rounded-lg bg-white/10 text-white text-sm font-medium">
-            {lightbox.index + 1} / {lightbox.images.length}
+            <span dir="ltr">
+              {lightbox.index + 1} / {lightbox.images.length}
+            </span>
           </div>
           {lightbox.images.length > 1 ? (
             <button
@@ -1410,12 +1541,17 @@ export default function ActivityDetailClient({
                     },
                 );
               }}
-              aria-label="Previous"
-              className="absolute inset-s-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+              aria-label={t('common.previous', { defaultValue: 'Previous' })}
+              className="absolute inset-s-4 p-2 max-sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
             >
-              <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+              {/* Mirrored in Arabic: the button is on the right there and
+                  the arrow must point away from the photo, not into it. */}
+              <ChevronLeft className="h-6 w-6 rtl:-scale-x-100" aria-hidden="true" />
             </button>
           ) : null}
+          {/* On a phone the photo stops short of the close button and the
+              thumbnails. `dvh` is the height actually visible: with Safari's
+              toolbar showing, 85vh ran underneath both. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={lightbox.images[lightbox.index]}
@@ -1423,7 +1559,7 @@ export default function ActivityDetailClient({
             width={1600}
             height={1000}
             decoding="async"
-            className="max-h-[85vh] max-w-[90vw] rounded-xl object-contain shadow-2xl"
+            className="max-h-[85vh] max-sm:max-h-[calc(100dvh-12rem)] max-w-[90vw] rounded-xl object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
           {lightbox.images.length > 1 ? (
@@ -1436,14 +1572,14 @@ export default function ActivityDetailClient({
                     lb && { ...lb, index: (lb.index + 1) % lb.images.length },
                 );
               }}
-              aria-label="Next"
-              className="absolute inset-e-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+              aria-label={t('common.next')}
+              className="absolute inset-e-4 p-2 max-sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
             >
-              <ChevronRight className="h-6 w-6" aria-hidden="true" />
+              <ChevronRight className="h-6 w-6 rtl:-scale-x-100" aria-hidden="true" />
             </button>
           ) : null}
           {lightbox.images.length > 1 ? (
-            <div className="absolute bottom-4 flex gap-2 overflow-x-auto max-w-[90vw] px-2">
+            <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom,0px))] flex gap-2 overflow-x-auto max-w-[90vw] px-2">
               {lightbox.images.map((img, i) => (
                 <button
                   key={i}
@@ -1458,7 +1594,7 @@ export default function ActivityDetailClient({
                       ? 'border-white'
                       : 'border-white/20 opacity-60 hover:opacity-100',
                   )}
-                  aria-label={`Image ${i + 1}`}
+                  aria-label={t('activity.imageNumber', { n: i + 1, defaultValue: 'Image {{n}}' })}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

@@ -161,7 +161,10 @@ export default async function GuidePage({
       <main className="min-h-[60vh] bg-jadwal-bg">
         <article className="max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-12 md:pt-28 md:pb-16">
           <nav className="mb-6 text-sm text-jadwal-text-muted">
-            <Link href={localePath('/blog', lang)} className="hover:text-jadwal-accent">
+            {/* Phones: padding makes the tap area 44px tall and, for the short
+                Arabic word, 44px wide; the negative margins keep the word and
+                the heading below where they were. */}
+            <Link href={localePath('/blog', lang)} className="hover:text-jadwal-accent max-sm:inline-block max-sm:min-h-11 max-sm:min-w-11 max-sm:py-3 max-sm:-my-3 max-sm:px-2 max-sm:-mx-2">
               {isAr ? 'الدليل' : 'Guides'}
             </Link>
           </nav>
@@ -202,7 +205,7 @@ export default async function GuidePage({
               </div>
               <Link
                 href={localePath('/explore', lang)}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-jadwal-accent hover:underline"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-jadwal-accent hover:underline max-sm:mt-2 max-sm:-mb-3 max-sm:min-h-11 max-sm:py-3"
               >
                 {isAr ? 'تصفّح جميع الأنشطة' : 'Browse all activities'}
                 <ArrowRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
@@ -220,10 +223,10 @@ export default async function GuidePage({
                   <Link
                     key={r.slug}
                     href={localePath(`/${r.slug}`, lang)}
-                    className="inline-flex items-center gap-2 rounded-full bg-jadwal-accent px-4 py-2 text-sm font-semibold text-white"
+                    className="inline-flex max-sm:min-h-11 items-center gap-2 rounded-full bg-jadwal-accent px-4 py-2 text-sm font-semibold text-white"
                   >
                     {landingCopy(r, lang).h1}
-                    <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" aria-hidden="true" />
                   </Link>
                 ))}
               </div>

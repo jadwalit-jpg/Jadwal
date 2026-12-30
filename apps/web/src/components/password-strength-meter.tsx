@@ -32,7 +32,7 @@ interface Props {
  * handler runs the authoritative check.
  */
 export default function PasswordStrengthMeter({ password, identityParts = [], onResult }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [strength, setStrength] = useState<PasswordStrength | null>(null);
 
   // Keep the latest onResult without making it an effect dependency (avoids
@@ -74,7 +74,10 @@ export default function PasswordStrengthMeter({ password, identityParts = [], on
   const label = t(`auth.passwordStrength.${STRENGTH_KEYS[strength.score]}`, {
     defaultValue: STRENGTH_FALLBACK[strength.score],
   });
-  const tip = strength.warning || strength.suggestions[0] || '';
+  // zxcvbn writes its tips in English only. An Arabic page shows the translated
+  // strength word and "use a stronger password" line, without the English tip.
+  const isArabic = i18n.language?.toLowerCase().startsWith('ar');
+  const tip = isArabic ? '' : strength.warning || strength.suggestions[0] || '';
 
   return (
     <div className="mt-2 space-y-1.5">

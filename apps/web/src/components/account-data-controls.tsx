@@ -138,7 +138,7 @@ export function AccountDataControls() {
           type="button"
           onClick={handleDownload}
           disabled={downloading}
-          className="w-full flex items-center gap-3.5 px-5 py-4 hover:bg-jadwal-surface-muted transition-colors text-left disabled:opacity-60"
+          className="w-full flex items-center gap-3.5 px-5 py-4 hover:bg-jadwal-surface-muted transition-colors text-start disabled:opacity-60"
         >
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -161,7 +161,7 @@ export function AccountDataControls() {
         <button
           type="button"
           onClick={() => setConfirmOpen(true)}
-          className="w-full flex items-center gap-3.5 px-5 py-4 hover:bg-red-50/60 dark:hover:bg-red-950/20 transition-colors text-left"
+          className="w-full flex items-center gap-3.5 px-5 py-4 hover:bg-red-50/60 dark:hover:bg-red-950/20 transition-colors text-start"
         >
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 shrink-0">
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -181,15 +181,19 @@ export function AccountDataControls() {
       </div>
 
       {confirmOpen ? (
+        // Scrolls when the dialog is taller than the screen (phone on its
+        // side, keyboard open); `my-auto` on the card centres it when it fits.
+        // On a phone or a short screen it starts below the site header, which
+        // stays on top of this layer. z-[60]: above the Terms banner (z-50).
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+          className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-sm px-4 py-4 max-sm:pt-20 [@media(max-height:600px)]:pt-20"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-account-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-jadwal-surface shadow-xl overflow-hidden">
-            <div className="flex items-start justify-between px-5 pt-5 pb-3">
-              <div>
+          <div className="my-auto w-full max-w-md rounded-2xl bg-white dark:bg-jadwal-surface shadow-xl overflow-hidden">
+            <div className="flex items-start justify-between max-sm:gap-2 px-5 pt-5 pb-3">
+              <div className="min-w-0">
                 <h3 id="delete-account-title" className="text-lg font-bold text-jadwal-text">
                   {t('account.confirmDeleteTitle', { defaultValue: 'Delete your account?' })}
                 </h3>
@@ -206,7 +210,7 @@ export function AccountDataControls() {
                   setConfirmOpen(false);
                   setConfirmation('');
                 }}
-                className="rounded-full p-1 text-jadwal-text-muted hover:bg-jadwal-surface-muted transition-colors"
+                className="shrink-0 rounded-full p-1 max-sm:grid max-sm:size-11 max-sm:place-items-center max-sm:-mt-2 max-sm:-me-2 text-jadwal-text-muted hover:bg-jadwal-surface-muted transition-colors"
                 aria-label={t('common.close', { defaultValue: 'Close' })}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -222,9 +226,11 @@ export function AccountDataControls() {
                   defaultValue: 'Type DELETE to confirm',
                 })}
               </label>
+              {/* dir="ltr": the word to type is Latin, also on the Arabic page. */}
               <input
                 id="delete-account-confirmation"
                 type="text"
+                dir="ltr"
                 value={confirmation}
                 onChange={(e) => setConfirmation(e.target.value)}
                 autoComplete="off"
@@ -234,7 +240,7 @@ export function AccountDataControls() {
                 maxLength={50}
                 placeholder={CONFIRM_PHRASE}
                 aria-invalid={confirmation.length > 0 && !confirmationMatches}
-                className="w-full rounded-xl border border-jadwal-border-subtle bg-white dark:bg-jadwal-surface-raised px-3.5 py-2.5 text-sm font-mono tracking-wider text-jadwal-text focus:outline-none focus:ring-2 focus:ring-red-500/40"
+                className="w-full rounded-xl border border-jadwal-border-subtle bg-white dark:bg-jadwal-surface-raised px-3.5 py-2.5 max-sm:min-h-11 text-sm font-mono tracking-wider text-jadwal-text rtl:text-right focus:outline-none focus:ring-2 focus:ring-red-500/40"
               />
 
               <div className="flex flex-col sm:flex-row gap-3 mt-5">
@@ -244,7 +250,7 @@ export function AccountDataControls() {
                     setConfirmOpen(false);
                     setConfirmation('');
                   }}
-                  className="px-5 py-2.5 rounded-xl border border-jadwal-border-strong hover:bg-jadwal-surface-muted text-jadwal-text text-sm font-semibold transition-colors"
+                  className="px-5 py-2.5 max-sm:min-h-11 rounded-xl border border-jadwal-border-strong hover:bg-jadwal-surface-muted text-jadwal-text text-sm font-semibold transition-colors"
                 >
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </button>
@@ -252,7 +258,7 @@ export function AccountDataControls() {
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting || !confirmationMatches}
-                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 max-sm:min-h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {deleting
                     ? t('account.deleting', { defaultValue: 'Deleting…' })

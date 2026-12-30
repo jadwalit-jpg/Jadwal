@@ -15,11 +15,13 @@
 
 import { useInfiniteQuery, useMutation, useQueryClient, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Bell, CheckCheck, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/auth-context';
 import api from '@/lib/api';
+import { dateLocale } from '@/lib/date-locale';
 import { isSafeRelativePath } from '@/lib/utils';
 import { inAppReviewLink } from '@/lib/review-link';
 import Navbar from '@/components/navbar';
@@ -68,16 +70,18 @@ const TYPE_COLORS: Record<string, string> = {
   SYSTEM: 'bg-slate-500',
 };
 
-function timeAgo(dateStr: string): string {
+// In the page's language: "5m ago" / "منذ 5 د", then the date with Arabic
+// month names and the same Western digits as the rest of the site.
+function timeAgo(dateStr: string, t: TFunction, lang: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t('notifications.justNow');
+  if (mins < 60) return t('notifications.minutesAgo', { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('notifications.hoursAgo', { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (days < 7) return t('notifications.daysAgo', { n: days });
+  return new Date(dateStr).toLocaleDateString(dateLocale(lang), { month: 'short', day: 'numeric' });
 }
 
 function NotificationRowSkeleton() {
@@ -98,7 +102,11 @@ function NotificationRowSkeleton() {
 const PAGE_SIZE = 20;
 
 export default function NotificationsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Titles and messages are stored text (mostly English today). `dir="auto"`
+  // lays each one out by its own script; this keeps every row aligned to the
+  // page's side all the same.
+  const textAlign = i18n.language === 'ar' ? 'text-right' : 'text-left';
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -281,18 +289,18 @@ export default function NotificationsPage() {
               </h1>
               {unread > 0 && (
                 <p className="text-sm text-jadwal-text-muted mt-1">
-                  {unread} unread
+                  {t('notifications.unreadCount', { n: unread })}
                 </p>
               )}
             </div>
             {notifications.length > 0 && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-1 max-sm:-mx-3">
                 {unread > 0 && (
                   <button
                     type="button"
                     onClick={() => markAllReadMutation.mutate()}
                     disabled={markAllReadMutation.isPending}
-                    className="flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
+                    className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:px-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
                   >
                     <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" />
                     {t('notifications.markAllRead')}
@@ -302,7 +310,7 @@ export default function NotificationsPage() {
                   type="button"
                   onClick={() => clearAllMutation.mutate()}
                   disabled={clearAllMutation.isPending}
-                  className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:underline disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:px-3 text-xs font-medium text-red-600 dark:text-red-400 hover:underline disabled:opacity-50 cursor-pointer"
                 >
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                   {t('notifications.clearAll')}
@@ -348,7 +356,7 @@ export default function NotificationsPage() {
                 return (
                   <li key={n.id}>
                     <div
-                      className={`relative flex items-start gap-3 p-4 pe-12 rounded-2xl border transition-colors ${
+                      className={`relative flex items-start gap-3 p-4 pe-12 max-sm:pe-2 rounded-2xl border transition-colors ${
                         n.read
                           ? 'bg-jadwal-surface border-jadwal-border-subtle hover:bg-gray-50 dark:hover:bg-slate-800/60'
                           : 'bg-blue-50/60 dark:bg-blue-500/5 border-blue-100 dark:border-blue-500/20 hover:bg-blue-50 dark:hover:bg-blue-500/10'
@@ -361,18 +369,18 @@ export default function NotificationsPage() {
                         type="button"
                         onClick={() => handleClick(n)}
                         className={`absolute inset-0 rounded-2xl ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
-                        aria-label={clickable ? `Open: ${n.title}` : n.title}
+                        aria-label={clickable ? t('notifications.openAria', { title: n.title }) : n.title}
                       />
                       <span className={`relative mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
                       <div className="relative flex-1 min-w-0 pointer-events-none">
                         <div className="flex items-start justify-between gap-3">
-                          <p className={`text-sm leading-snug text-start ${n.read ? 'text-jadwal-text' : 'font-semibold text-jadwal-text'}`}>
+                          <p dir="auto" className={`user-text text-sm leading-snug ${textAlign} ${n.read ? 'text-jadwal-text' : 'font-semibold text-jadwal-text'}`}>
                             {n.title}
                           </p>
-                          <span className="text-xs text-jadwal-text-muted shrink-0 mt-0.5">{timeAgo(n.createdAt)}</span>
+                          <span className="text-xs text-jadwal-text-muted shrink-0 mt-0.5">{timeAgo(n.createdAt, t, i18n.language)}</span>
                         </div>
                         {n.message && (
-                          <p className="text-sm text-jadwal-text-muted mt-1 leading-snug text-start">{n.message}</p>
+                          <p dir="auto" className={`user-text text-sm text-jadwal-text-muted mt-1 leading-snug ${textAlign}`}>{n.message}</p>
                         )}
                       </div>
                       {/* Per-row delete — relative-positioned so it sits over
@@ -386,8 +394,8 @@ export default function NotificationsPage() {
                           deleteOneMutation.mutate(n.id);
                         }}
                         disabled={isDeleting}
-                        aria-label={`Delete notification: ${n.title}`}
-                        className="relative -me-1 p-2 rounded-full text-jadwal-text-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50 cursor-pointer"
+                        aria-label={t('notifications.deleteAria', { title: n.title })}
+                        className="relative -me-1 p-2 max-sm:grid max-sm:size-11 max-sm:shrink-0 max-sm:place-items-center max-sm:-my-2 max-sm:-ms-2 max-sm:me-0 rounded-full text-jadwal-text-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         <X aria-hidden="true" className="h-4 w-4" />
                       </button>
@@ -407,16 +415,16 @@ export default function NotificationsPage() {
                 type="button"
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
-                className="px-5 py-2.5 rounded-full text-sm font-medium text-jadwal-text bg-jadwal-surface border border-jadwal-border-subtle hover:bg-gray-50 dark:hover:bg-slate-800/60 disabled:opacity-50 cursor-pointer transition-colors"
+                className="px-5 py-2.5 max-sm:min-h-11 rounded-full text-sm font-medium text-jadwal-text bg-jadwal-surface border border-jadwal-border-subtle hover:bg-gray-50 dark:hover:bg-slate-800/60 disabled:opacity-50 cursor-pointer transition-colors"
               >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
+                {isFetchingNextPage ? t('booking.loading') : t('notifications.loadMore')}
               </button>
             </div>
           )}
           {/* End-of-list hint when we've fetched everything */}
           {notifications.length > 0 && !hasNextPage && total > PAGE_SIZE && (
             <p className="mt-6 text-center text-xs text-jadwal-text-muted">
-              {`Showing all ${total}`}
+              {t('notifications.showingAll', { n: total })}
             </p>
           )}
         </div>

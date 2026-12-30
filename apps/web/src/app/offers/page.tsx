@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import { CheckCircle, Clock, Gift, Tag } from 'lucide-react';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
+import { localePath } from '@/lib/locale-path';
+import { formatMoney } from '@/lib/money';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
 import Navbar from '@/components/navbar';
@@ -30,7 +32,11 @@ interface ClaimedVoucher {
 }
 
 export default function OffersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
+  // Vouchers are in Qatari riyals (the API sends no currency). Shown in the
+  // page language: "QAR 50" in English, "50 ر.ق" in Arabic.
+  const money = (amount: number) => formatMoney(amount, 'QAR', lang);
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -62,7 +68,7 @@ export default function OffersPage() {
       queryClient.invalidateQueries({ queryKey: ['my-vouchers'] });
       toast(t('offers.toast.claimed'), 'success');
     },
-    onError: (err) => toast(getApiError(err, 'Could not claim offer'), 'error'),
+    onError: (err) => toast(getApiError(err, t('offers.toast.claimFailed')), 'error'),
   });
 
   const daysLeft = (date: string) => {
@@ -70,8 +76,12 @@ export default function OffersPage() {
       (new Date(date).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
     );
     if (diff <= 0) return t('offers.expired');
-    if (diff === 1) return t('offers.dayLeft');
-    return `${diff} ${t('offers.daysLeft')}`;
+    // Plural key: Arabic has its own forms for 1, 2, 3-10 and 11+ days.
+    return t('offers.daysLeftCount', {
+      count: diff,
+      defaultValue: '{{count}} days left',
+      defaultValue_one: '{{count}} day left',
+    });
   };
 
   return (
@@ -91,7 +101,7 @@ export default function OffersPage() {
                 aria-hidden="true"
               />
             </div>
-            <h1 className="font-display text-[28px] md:text-[34px] font-semibold tracking-[-0.8px] md:tracking-[-1px] text-jadwal-text leading-[1.15] m-0">
+            <h1 className="font-display text-[28px] md:text-[34px] font-semibold ltr:tracking-[-0.8px] md:ltr:tracking-[-1px] text-jadwal-text leading-[1.15] m-0">
               {t('offers.title')}
             </h1>
             <p className="text-sm text-jadwal-text-muted mt-2 max-w-md mx-auto">
@@ -142,10 +152,12 @@ export default function OffersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {offers.map((offer, i) => {
                 const isClaimed = claimedIds.has(offer.id);
+                // One key per sentence, so Arabic can put the word first
+                // ("خصم 20%", "خصم 50 ر.ق").
                 const discountLabel =
                   offer.discountType === 'PERCENTAGE'
-                    ? `${offer.discountValue}% ${t('offers.off')}`
-                    : `${offer.discountValue} QAR ${t('offers.off')}`;
+                    ? t('offers.percentOff', { value: offer.discountValue })
+                    : t('offers.fixedOff', { amount: money(offer.discountValue) });
 
                 return (
                   <motion.div
@@ -163,17 +175,13 @@ export default function OffersPage() {
                     className="rounded-2xl bg-jadwal-surface border border-jadwal-border-subtle shadow-jadwal overflow-hidden min-h-60"
                   >
                     <div className="px-6 py-4 text-white bg-[linear-gradient(135deg,var(--color-jadwal-gold-500)_0%,var(--color-jadwal-gold-700)_100%)]">
-                      <p className="font-display text-2xl font-bold tracking-[-0.5px] tabular-nums">
+                      <p className="font-display text-2xl font-bold ltr:tracking-[-0.5px] tabular-nums">
                         {discountLabel}
                       </p>
                       {offer.maxDiscount &&
                       offer.discountType === 'PERCENTAGE' ? (
                         <p className="text-xs opacity-90 mt-0.5">
-                          {t('offers.upTo', {
-                            defaultValue: 'Up to {{n}} QAR',
-                            n: offer.maxDiscount,
-                          })}{' '}
-                          {t('offers.maxDiscount')}
+                          {t('offers.upTo', { amount: money(offer.maxDiscount) })}
                         </p>
                       ) : null}
                     </div>
@@ -186,7 +194,7 @@ export default function OffersPage() {
 
                       {offer.minOrderAmount ? (
                         <p className="text-xs text-jadwal-text-faint">
-                          {t('offers.minOrder')}: {offer.minOrderAmount} QAR
+                          {t('offers.minOrderAmount', { amount: money(offer.minOrderAmount) })}
                         </p>
                       ) : null}
 
@@ -206,8 +214,10 @@ export default function OffersPage() {
                         <Button
                           full
                           variant="gold"
+                          // Back to the offers page in the same language after
+                          // signing in (/ar/offers from the Arabic page).
                           onClick={() =>
-                            router.push(`/login?callbackUrl=/offers`)
+                            router.push(`/login?callbackUrl=${localePath('/offers', lang)}`)
                           }
                         >
                           {t('offers.loginToClaim')}

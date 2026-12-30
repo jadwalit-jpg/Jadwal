@@ -23,6 +23,9 @@ import { sanitizeObject } from '@/lib/validation';
 import { fbTrack } from '@/lib/fb-pixel';
 import { trackEvent } from '@/lib/track';
 import { localized } from '@/lib/localize';
+import { currencyLabel, formatAmount, formatMoney } from '@/lib/money';
+import { dateLocale } from '@/lib/date-locale';
+import { localePath } from '@/lib/locale-path';
 import { useAuth } from '@/context/auth-context';
 import { useGeo } from '@/context/geo-context';
 import TermsAcceptModal from '@/components/terms-accept-modal';
@@ -52,6 +55,22 @@ import { AddonsPicker } from '@/components/addons-picker';
  *  a price line (e.g. "QAR 250 × 2 ضيوف (الحد الأدنى) × 1 ليلة") keep their own
  *  order instead of being reshuffled by the bidi algorithm. */
 const bidiIsolate = (s: string) => `\u2068${s}\u2069`;
+
+/** A signed amount ("+QAR 300", "-QAR 12.50"). On Arabic pages a left-to-right
+ *  mark keeps the sign in front of the digits ("+300 ر.ق"); without it the bidi
+ *  algorithm moves a leading sign to the far side of the number. */
+const withSign = (sign: '+' | '-', money: string, lang: string) =>
+  lang === 'ar' ? `\u200E${sign}${money}` : `${sign}${money}`;
+
+/** A bare figure in a price formula line ("1,500 × 2 nights"). Display only:
+ *  the same whole number the line always showed (toFixed first), now with the
+ *  thousands separator the amounts above it have. */
+const amount0 = (n: number) => formatAmount(Number(n.toFixed(0)));
+
+/** The "Remove" text buttons in the price breakdown. On phones they are 44px
+ *  to tap; the negative margin keeps their row from growing by as much. */
+const removeButtonClass =
+  'shrink-0 text-xs text-gray-400 hover:text-red-500 transition-colors max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:px-2 max-sm:-my-2';
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -156,9 +175,11 @@ function formatDate(dateStr: string, locale: string): string {
   return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function formatTime12h(time: string): string {
+/** "3:30 PM" on English pages, "3:30 م" on Arabic ones. Display only: the
+ *  HH:mm values sent to the API are never formatted. */
+function formatTime12h(time: string, am: string, pm: string): string {
   const [h, m] = time.split(':').map(Number);
-  const ampm = h >= 12 ? 'PM' : 'AM';
+  const ampm = h >= 12 ? pm : am;
   const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
   return `${hour12}:${String(m).padStart(2, '0')} ${ampm}`;
 }
@@ -186,7 +207,13 @@ export default function BookActivityPage() {
   const { t, i18n } = useTranslation();
   // Arabic with Latin numerals — date names localise, numbers stay Western to
   // match the calendar cells. Passed to formatDate (the selected-date summary).
-  const fmtLocale = i18n.language?.toLowerCase().startsWith('ar') ? 'ar-u-nu-latn' : 'en-US';
+  const fmtLocale = dateLocale(i18n.language);
+  // The page language for money, times and links ('ar' or 'en').
+  const lang = i18n.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+  const formatTime = useCallback(
+    (time: string) => formatTime12h(time, t('time.am', { defaultValue: 'AM' }), t('time.pm', { defaultValue: 'PM' })),
+    [t],
+  );
   const queryClient = useQueryClient();
   const [showPhoneModal, setShowPhoneModal] = useState(false);
   // Server error from the booking POST, shown under the phone field while the
@@ -428,6 +455,21 @@ export default function BookActivityPage() {
   // ─── Pricing ─────────────────────────────────────────────
   const currency = activity?.country?.currencyCode ?? 'QAR';
   const price = Number(activity?.pricePerPerson ?? 0);
+  // Display only: an amount in the page's language ("QAR 1,500" / "1,500 ر.ق").
+  // toFixed first, so each figure keeps the rounding this page always showed
+  // (whole numbers in the breakdown, two decimals on discounts and the total).
+  const money0 = (n: number) => formatMoney(Number(n.toFixed(0)), currency, lang);
+  const money2 = (n: number) => formatMoney(Number(n.toFixed(2)), currency, lang, { decimals: 'always' });
+  const nightsText = useCallback(
+    (count: number) => t('booking.nightsCount', {
+      count,
+      defaultValue_one: '{{count}} night',
+      defaultValue_other: '{{count}} nights',
+      // For a plural form with no default of its own (Arabic has six forms).
+      defaultValue: '{{count}} nights',
+    }),
+    [t],
+  );
 
   // Per-date prices from the loaded calendar months — these already include any
   // special-price overrides (the calendar endpoint applies them). Lets the
@@ -604,7 +646,7 @@ export default function BookActivityPage() {
       : Array.from({ length: Math.max(1, nights) }, (_, i) =>
           checkIn ? new Date(new Date(`${checkIn}T00:00:00Z`).getTime() + i * 86400000).toISOString().slice(0, 10) : null);
     const rates = dates.map((d) => ratesFor(d));
-    const nightsLabel = !isHourly && nights > 0 ? `${nights} ${nights > 1 ? t('activity.nights') : t('activity.night')}` : null;
+    const nightsLabel = !isHourly && nights > 0 ? nightsText(nights) : null;
     const rows: { key: string; name: string; count: number; cents: number[] }[] = [
       { key: 'adults', name: adultLabel(activity, i18n.language), count: guests, cents: rates.map((r) => r.adultCents) },
       ...guestTypes
@@ -614,12 +656,12 @@ export default function BookActivityPage() {
     return rows.map((row) => {
       const mixed = new Set(row.cents).size > 1;
       const unit = mixed
-        ? `(${row.cents.length <= 6 ? row.cents.map((c) => (c / 100).toFixed(0)).join(' + ') : nightsLabel})`
-        : row.cents[0] > 0 ? `${currency} ${(row.cents[0] / 100).toFixed(0)}` : t('booking.guestTypeFree');
+        ? `(${row.cents.length <= 6 ? row.cents.map((c) => amount0(c / 100)).join(' + ') : nightsLabel})`
+        : row.cents[0] > 0 ? formatMoney(Number((row.cents[0] / 100).toFixed(0)), currency, lang) : t('booking.guestTypeFree');
       const parts = [`${row.count}`, unit, ...(!mixed && nightsLabel && nights > 1 ? [nightsLabel] : [])];
       return { key: row.key, text: `${row.name} · ${parts.map(bidiIsolate).join(' × ')}` };
     });
-  }, [hasGuestTypes, needsDates, isHourly, selectedDate, nights, checkIn, ratesFor, t, activity, i18n.language, guests, guestTypes, group.typeCounts, currency]);
+  }, [hasGuestTypes, needsDates, isHourly, selectedDate, nights, checkIn, ratesFor, t, nightsText, activity, i18n.language, lang, guests, guestTypes, group.typeCounts, currency]);
 
   // ─── Loyalty points calculations ────────────────────────
   // Service fee is platform revenue, normally added on top of bookingCost.
@@ -837,7 +879,7 @@ export default function BookActivityPage() {
       toast(t('activity.toast.couponApplied', { amount: data.discount.toFixed(2) }), 'success');
     } catch (err) {
       setAppliedCoupon(null);
-      setCouponError(getApiError(err, 'Invalid coupon'));
+      setCouponError(getApiError(err, t('errors.COUPON.INVALID', { defaultValue: 'Invalid coupon code' })));
     } finally {
       setCouponLoading(false);
     }
@@ -939,7 +981,7 @@ export default function BookActivityPage() {
           .catch(() => { /* keep the My bookings link */ });
         return;
       }
-      const msg = getApiError(err, 'Failed to create booking');
+      const msg = getApiError(err, t('booking.createFailed', { defaultValue: 'Failed to create booking' }));
       setPhoneSubmitError(msg);
       toast(msg, 'error');
     },
@@ -1065,7 +1107,7 @@ export default function BookActivityPage() {
           <p className="text-jadwal-text-muted">{t('activity.notFound')}</p>
           <Link
             href="/explore"
-            className="text-jadwal-primary hover:underline text-sm mt-2 inline-block"
+            className="text-jadwal-primary hover:underline text-sm mt-2 inline-block max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
           >
             {t('activity.backToExplore')}
           </Link>
@@ -1084,22 +1126,25 @@ export default function BookActivityPage() {
       <TermsAcceptModal
         open={!!user?.needsTermsAcceptance}
         onAccepted={() => { /* needsTermsAcceptance flips false → modal closes */ }}
-        onCancel={() => router.push(`/activity/${slug}`)}
+        onCancel={() => router.push(localePath(`/activity/${slug}`, lang))}
       />
       <Navbar variant="solid" />
 
       <div className="pt-24 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
-        {/* Back link + title */}
+        {/* Back link + title. max-w-full + min-w-0: a long title is cut with an
+            ellipsis inside the screen (40ch alone is wider than a phone). On
+            phones the link is 44px tall; the negative margins keep the text
+            where it was. */}
         <Link
           href={`/activity/${slug}`}
-          className="inline-flex items-center gap-1.5 text-sm text-jadwal-text-muted hover:text-jadwal-primary transition-colors mb-2.5"
+          className="inline-flex max-w-full items-center gap-1.5 text-sm text-jadwal-text-muted hover:text-jadwal-primary transition-colors mb-2.5 max-sm:min-h-11 max-sm:-mt-3 max-sm:-mb-0.5"
         >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          <span className="truncate max-w-[40ch]">
+          <ChevronLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          <span className="min-w-0 truncate max-w-[40ch]">
             {localized(activity, 'title')}
           </span>
         </Link>
-        <h1 className="font-display text-[22px] md:text-[30px] font-semibold tracking-[-0.8px] text-jadwal-text leading-[1.2] m-0">
+        <h1 className="font-display text-[22px] md:text-[30px] font-semibold tracking-[-0.8px] rtl:tracking-normal text-jadwal-text leading-[1.2] m-0">
           {t('booking.confirmAndPay')}
         </h1>
 
@@ -1115,45 +1160,45 @@ export default function BookActivityPage() {
                 onClick={scrollToDates}
                 data-testid="booking-summary-pill"
                 aria-label={t('booking.jumpToDates', { defaultValue: 'Jump to dates' })}
-                className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 rounded-2xl bg-jadwal-surface-raised border border-jadwal-border-subtle text-jadwal-text text-sm font-medium shadow-jadwal text-start cursor-pointer hover:bg-jadwal-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary"
+                className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 max-sm:min-h-11 rounded-2xl bg-jadwal-surface-raised border border-jadwal-border-subtle text-jadwal-text text-sm font-medium shadow-jadwal text-start cursor-pointer hover:bg-jadwal-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary"
               >
                 {isHourly ? (
                   <>
-                    <Clock className="h-3.5 w-3.5 text-jadwal-primary" aria-hidden="true" />
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-jadwal-primary" aria-hidden="true" />
                     {activity.durationValue
-                      ? `${activity.durationValue}h ${t('home.perUnit')}`
+                      ? `${t('booking.hoursShort', { hours: activity.durationValue, defaultValue: '{{hours}}h' })} ${t('home.perUnit')}`
                       : t('activity.hourlyBooking')}
                     <span className="text-jadwal-text-faint">·</span>
                     <span className="tabular-nums">
-                      {currency} {effectivePrice.toFixed(0)} /{' '}
+                      {money0(effectivePrice)} /{' '}
                       {isPerUnit ? t('activity.unit') : t('activity.person')}
                     </span>
                   </>
                 ) : minNights && minNights > 1 ? (
                   <>
-                    <Calendar className="h-3.5 w-3.5 text-jadwal-primary" aria-hidden="true" />
-                    {`${t('activity.minStay', 'Min')} ${minNights} ${t('activity.nights')}`}
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-jadwal-primary" aria-hidden="true" />
+                    {`${t('activity.minStay', 'Min')} ${nightsText(minNights)}`}
                     <span className="text-jadwal-text-faint">·</span>
                     {/* Inclusive minimum total (minNights × price). The headline
                         used to show ONLY the per-night rate, which reads as the full
                         price on a min-stay activity (reported bug — e.g. "QAR 2600 /
                         night" when 3 nights are required = QAR 7800 minimum). */}
                     <span className="tabular-nums font-semibold">
-                      {currency} {(effectivePrice * minNights * (isPerUnit ? 1 : minGuests)).toFixed(0)}
+                      {money0(effectivePrice * minNights * (isPerUnit ? 1 : minGuests))}
                     </span>
                     <span className="text-jadwal-text-faint tabular-nums text-xs">
-                      ({currency} {effectivePrice.toFixed(0)}/{isPerUnit ? '' : `${t('activity.person')}/`}{t('activity.night')})
+                      ({money0(effectivePrice)}/{isPerUnit ? '' : `${t('activity.person')}/`}{t('activity.night')})
                     </span>
                   </>
                 ) : (
                   <>
-                    <Calendar className="h-3.5 w-3.5 text-jadwal-primary" aria-hidden="true" />
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-jadwal-primary" aria-hidden="true" />
                     {minNights
-                      ? `${t('activity.minStay', 'Min')} ${minNights} ${t('activity.night')}`
+                      ? `${t('activity.minStay', 'Min')} ${nightsText(minNights)}`
                       : t('activity.dailyBooking')}
                     <span className="text-jadwal-text-faint">·</span>
                     <span className="tabular-nums">
-                      {currency} {effectivePrice.toFixed(0)} /{' '}
+                      {money0(effectivePrice)} /{' '}
                       {isPerUnit ? '' : `${t('activity.person')} / `}{t('activity.night')}
                     </span>
                   </>
@@ -1237,7 +1282,7 @@ export default function BookActivityPage() {
                               setSelectedSlotEnd(e);
                             }}
                             onBlockedAttempt={() => toast(t('booking.cantBookOverOffHours', { defaultValue: "Can't book over the host's off-hours — pick a time that doesn't cross a locked slot." }), 'error')}
-                            formatTime={formatTime12h}
+                            formatTime={formatTime}
                             labels={{
                               // i18n interpolation: {{hours}} and {{closing}} are
                               // filled at render time with the activity's actual
@@ -1250,7 +1295,7 @@ export default function BookActivityPage() {
                               clear: t('booking.clear', { defaultValue: 'Clear' }),
                               hint: t('booking.hourRangeHint', {
                                 hours: activity.durationValue,
-                                closing: formatTime12h(activity.checkOutTime),
+                                closing: formatTime(activity.checkOutTime),
                                 defaultValue: 'Minimum {{hours}}h. Tap a later hour to extend. Closing: {{closing}}.',
                               }),
                               blocked: t('booking.slotBlocked', { defaultValue: 'blocked by host' }),
@@ -1294,7 +1339,7 @@ export default function BookActivityPage() {
                   isLoading={calendarLoading}
                 />
                 {(checkIn || checkOut) && (
-                  <div className="mt-3 flex items-center gap-4 text-sm text-gray-600 dark:text-slate-300">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-slate-300">
                     {checkIn && (
                       <span>
                         <span className="text-gray-400 dark:text-slate-500">{t('booking.checkIn')}: </span>
@@ -1309,7 +1354,7 @@ export default function BookActivityPage() {
                     )}
                     {nights > 0 && (
                       <span className="text-sky-600 dark:text-sky-400 font-medium">
-                        {nights} {nights > 1 ? t('activity.nights') : t('activity.night')}
+                        {nightsText(nights)}
                       </span>
                     )}
                     {/* Clear/reset — lets the customer change the check-in date or
@@ -1317,7 +1362,7 @@ export default function BookActivityPage() {
                     <button
                       type="button"
                       onClick={() => { setCheckIn(null); setCheckOut(null); }}
-                      className="ms-auto inline-flex items-center gap-1 text-xs font-medium text-gray-400 hover:text-sky-600 dark:text-slate-500 dark:hover:text-sky-400 transition-colors"
+                      className="ms-auto inline-flex items-center gap-1 max-sm:min-h-11 max-sm:px-2 max-sm:-me-2 text-xs font-medium text-gray-400 hover:text-sky-600 dark:text-slate-500 dark:hover:text-sky-400 transition-colors"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('booking.clearDates')}
@@ -1343,10 +1388,11 @@ export default function BookActivityPage() {
                 <div data-testid="guest-type-pickers" className="rounded-xl border border-jadwal-border-subtle bg-jadwal-surface divide-y divide-jadwal-border-subtle">
                   <div className="p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <User className="h-4 w-4 text-jadwal-primary shrink-0" aria-hidden="true" />
+                      {/* Icon hidden on phones: beside the stepper the name needs the room. */}
+                      <User className="h-4 w-4 text-jadwal-primary shrink-0 max-sm:hidden" aria-hidden="true" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-jadwal-text">{adultLabel(activity, i18n.language)}</p>
-                        <p className="text-xs text-jadwal-text-muted">{bidiIsolate(`${currency} ${price.toFixed(0)}`)}</p>
+                        <p className="user-text text-sm font-medium text-jadwal-text">{adultLabel(activity, i18n.language)}</p>
+                        <p className="text-xs text-jadwal-text-muted">{bidiIsolate(money0(price))}</p>
                       </div>
                     </div>
                     <Stepper
@@ -1355,6 +1401,7 @@ export default function BookActivityPage() {
                       max={Math.max(1, maxGuests - (group.places - guests))}
                       onChange={setGuests}
                       ariaLabel={adultLabel(activity, i18n.language)}
+                      className="shrink-0"
                       editable
                     />
                   </div>
@@ -1364,11 +1411,11 @@ export default function BookActivityPage() {
                     return (
                       <div key={gt.id} data-testid="guest-type-picker" className="p-4 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <User className="h-4 w-4 text-jadwal-text-muted shrink-0" aria-hidden="true" />
+                          <User className="h-4 w-4 text-jadwal-text-muted shrink-0 max-sm:hidden" aria-hidden="true" />
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-jadwal-text">{name}</p>
+                            <p className="user-text text-sm font-medium text-jadwal-text">{name}</p>
                             <p className="text-xs text-jadwal-text-muted">
-                              {gt.price > 0 ? bidiIsolate(`${currency} ${gt.price.toFixed(0)}`) : t('booking.guestTypeFree')}
+                              {gt.price > 0 ? bidiIsolate(money0(gt.price)) : t('booking.guestTypeFree')}
                             </p>
                           </div>
                         </div>
@@ -1378,6 +1425,7 @@ export default function BookActivityPage() {
                           max={gt.countsTowardCapacity ? Math.max(0, maxGuests - (group.places - count)) : 20}
                           onChange={(n) => setTypeCounts((prev) => ({ ...prev, [gt.id]: n }))}
                           ariaLabel={name}
+                          className="shrink-0"
                           editable
                         />
                       </div>
@@ -1385,13 +1433,13 @@ export default function BookActivityPage() {
                   })}
                 </div>
               ) : (
-              <div className="rounded-xl border border-jadwal-border-subtle bg-jadwal-surface p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+              <div className="rounded-xl border border-jadwal-border-subtle bg-jadwal-surface p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <User
-                    className="h-4 w-4 text-jadwal-primary"
+                    className="h-4 w-4 text-jadwal-primary shrink-0"
                     aria-hidden="true"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-medium text-jadwal-text">
                       {t('activity.guests')}
                     </p>
@@ -1403,6 +1451,7 @@ export default function BookActivityPage() {
                   max={maxGuests}
                   onChange={setGuests}
                   ariaLabel={t('activity.guests')}
+                  className="shrink-0"
                   // Typed entry bound to the same `guests` state and the same
                   // 1..maxGuests bounds the +/− buttons enforce.
                   editable
@@ -1416,7 +1465,7 @@ export default function BookActivityPage() {
               ) : null}
               {group.places >= maxGuests && maxGuests < 99 ? (
                 <p className="mt-2 text-xs text-jadwal-warning leading-relaxed">
-                  {t('activity.guests')}: {maxGuests} max.
+                  {t('booking.maxGuestsNote', { count: maxGuests, defaultValue: 'Maximum {{count}} guests' })}
                 </p>
               ) : null}
             </div>
@@ -1464,10 +1513,15 @@ export default function BookActivityPage() {
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="font-semibold text-gray-900 dark:text-white text-sm leading-tight truncate">
+                    {/* On phones the whole title shows (it is what the customer is
+                        paying for) and wraps, long words included; from sm up it
+                        stays on one line as before. */}
+                    <p className="user-text sm:truncate font-semibold text-gray-900 dark:text-white text-sm leading-tight">
                       {/* Link back to the activity page (same slug) so the
-                          customer can re-check details without the back button. */}
-                      <Link href={`/activity/${slug}`} className="hover:text-jadwal-primary hover:underline transition-colors">
+                          customer can re-check details without the back button.
+                          Phones: padding makes it 44px to tap, the negative
+                          margin keeps the lines where they were. */}
+                      <Link href={`/activity/${slug}`} className="hover:text-jadwal-primary hover:underline transition-colors max-sm:inline-block max-sm:min-w-11 max-sm:py-3.5 max-sm:-my-3.5">
                         {localized(activity, 'title')}
                       </Link>
                     </p>
@@ -1477,7 +1531,7 @@ export default function BookActivityPage() {
                       </p>
                     )}
                     {activity.vendor && (
-                      <p className="text-xs text-sky-600 dark:text-sky-400 mt-0.5 truncate">
+                      <p className="user-text sm:truncate text-xs text-sky-600 dark:text-sky-400 mt-0.5">
                         {localized(activity.vendor, 'businessName')}
                       </p>
                     )}
@@ -1489,23 +1543,23 @@ export default function BookActivityPage() {
                   <div className="mb-5 pb-4 border-b border-gray-100 dark:border-slate-800/60 space-y-2 text-sm">
                     {isHourly ? (
                       <>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-gray-500 dark:text-slate-400">{t('booking.date')}</span>
-                          <span className="text-gray-900 dark:text-white font-medium">{formatDate(selectedDate!, fmtLocale)}</span>
+                          <span className="text-gray-900 dark:text-white font-medium text-end">{formatDate(selectedDate!, fmtLocale)}</span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-gray-500 dark:text-slate-400">{t('booking.time')}</span>
-                          <span className="text-gray-900 dark:text-white font-medium">
-                            {formatTime12h(selectedSlot!)}
+                          <span className="text-gray-900 dark:text-white font-medium text-end">
+                            {formatTime(selectedSlot!)}
                             {selectedSlotEnd && slotHours > (activity.durationValue ?? 0) ? (
                               <>
                                 {' — '}
-                                {formatTime12h(selectedSlotEnd)}
+                                {formatTime(selectedSlotEnd)}
                               </>
                             ) : null}
                             {activity.durationValue && (
                               <span className="text-gray-400 dark:text-slate-500 font-normal ms-1">
-                                ({slotHours}h)
+                                ({t('booking.hoursShort', { hours: slotHours, defaultValue: '{{hours}}h' })})
                               </span>
                             )}
                           </span>
@@ -1513,23 +1567,23 @@ export default function BookActivityPage() {
                       </>
                     ) : (
                       <>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-gray-500 dark:text-slate-400">{t('booking.checkIn')}</span>
-                          <span className="text-gray-900 dark:text-white font-medium">{formatDate(checkIn!, fmtLocale)}</span>
+                          <span className="text-gray-900 dark:text-white font-medium text-end">{formatDate(checkIn!, fmtLocale)}</span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-gray-500 dark:text-slate-400">{t('booking.checkOut')}</span>
-                          <span className="text-gray-900 dark:text-white font-medium">{formatDate(checkOut!, fmtLocale)}</span>
+                          <span className="text-gray-900 dark:text-white font-medium text-end">{formatDate(checkOut!, fmtLocale)}</span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-gray-500 dark:text-slate-400">{t('activity.duration')}</span>
-                          <span className="text-sky-600 dark:text-sky-400 font-medium">{nights} {nights > 1 ? t('activity.nights') : t('activity.night')}</span>
+                          <span className="text-sky-600 dark:text-sky-400 font-medium text-end">{nightsText(nights)}</span>
                         </div>
                       </>
                     )}
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-500 dark:text-slate-400">{t('booking.guests')}</span>
-                      <span className="text-gray-900 dark:text-white font-medium text-end">{hasGuestTypes ? guestSummary : guests}</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="shrink-0 text-gray-500 dark:text-slate-400">{t('booking.guests')}</span>
+                      <span className="user-text text-gray-900 dark:text-white font-medium text-end">{hasGuestTypes ? guestSummary : guests}</span>
                     </div>
                   </div>
                 )}
@@ -1548,17 +1602,19 @@ export default function BookActivityPage() {
                   </p>
                 ) : (
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between gap-3 text-sm">
                     <span className="text-gray-500 dark:text-slate-400">{t('booking.basePrice')}</span>
-                    <span className="text-gray-900 dark:text-white font-medium">
-                      {currency} {(bookingCost - extrasTotal) > 0 ? (bookingCost - extrasTotal).toFixed(0) : '—'}
+                    <span className="text-gray-900 dark:text-white font-medium text-end">
+                      {(bookingCost - extrasTotal) > 0
+                        ? money0(bookingCost - extrasTotal)
+                        : lang === 'ar' ? `— ${currencyLabel(currency, lang)}` : `${currencyLabel(currency, lang)} —`}
                     </span>
                   </div>
                   {hasGuestTypes && guestPriceLines.length > 0 && (
                     // Kids prices: one line per guest group, e.g. "Kids (3-10) · 2 × QAR 150 × 2 nights".
                     <div className="-mt-1 space-y-0.5" data-testid="breakdown-guest-lines">
                       {guestPriceLines.map((line) => (
-                        <p key={line.key} className="text-xs text-gray-400 dark:text-slate-500">{line.text}</p>
+                        <p key={line.key} className="user-text text-xs text-gray-400 dark:text-slate-500">{line.text}</p>
                       ))}
                     </div>
                   )}
@@ -1566,26 +1622,26 @@ export default function BookActivityPage() {
                     <p className="text-xs text-gray-400 dark:text-slate-500 -mt-1 ps-0">
                       {isHourly
                         ? isPerUnit
-                          ? `${effectivePrice.toFixed(0)} / ${t('activity.unit')}`
+                          ? `${amount0(effectivePrice)} / ${t('activity.unit')}`
                           : minGuestsApplied
-                            ? [`${currency} ${effectivePrice.toFixed(0)}`, t('booking.guestsCountMinimum', { count: pricedGuests, defaultValue: '{{count}} guests (minimum)' })].map(bidiIsolate).join(' × ')
-                            : `${effectivePrice.toFixed(0)} × ${guests} ${t('activity.guests')}`
+                            ? [money0(effectivePrice), t('booking.guestsCountMinimum', { count: pricedGuests, defaultValue: '{{count}} guests (minimum)' })].map(bidiIsolate).join(' × ')
+                            : `${amount0(effectivePrice)} × ${guests} ${t('activity.guests')}`
                         : !isPerUnit
                           // DAILY per person: "QAR 250 × 2 guests (minimum) × 1 night"
                           ? [
                               dailyMixedNightly
-                                ? `(${dailyNightPrices.length <= 6 ? dailyNightPrices.map((p) => p.toFixed(0)).join(' + ') : `${nights} ${t('activity.nights')}`})`
-                                : `${currency} ${effectivePrice.toFixed(0)}`,
+                                ? `(${dailyNightPrices.length <= 6 ? dailyNightPrices.map((p) => amount0(p)).join(' + ') : nightsText(nights)})`
+                                : money0(effectivePrice),
                               minGuestsApplied
                                 ? t('booking.guestsCountMinimum', { count: pricedGuests, defaultValue: '{{count}} guests (minimum)' })
                                 : t('booking.guestsCount', { count: pricedGuests, defaultValue: '{{count}} guests' }),
-                              ...(dailyMixedNightly ? [] : [`${nights} ${nights > 1 ? t('activity.nights') : t('activity.night')}`]),
+                              ...(dailyMixedNightly ? [] : [nightsText(nights)]),
                             ].map(bidiIsolate).join(' × ')
                           : dailyMixedNightly
                             ? (dailyNightPrices.length <= 6
-                                ? dailyNightPrices.map((p) => p.toFixed(0)).join(' + ')
-                                : `${nights} ${nights > 1 ? t('activity.nights') : t('activity.night')}`)
-                            : `${effectivePrice.toFixed(0)} × ${nights} ${nights > 1 ? t('activity.nights') : t('activity.night')}`
+                                ? dailyNightPrices.map((p) => amount0(p)).join(' + ')
+                                : nightsText(nights))
+                            : `${amount0(effectivePrice)} × ${nightsText(nights)}`
                       }
                     </p>
                   )}
@@ -1598,39 +1654,41 @@ export default function BookActivityPage() {
                     <>
                       {/* One line per add-on: "Vip cabin · 100 × 3 guests · +QAR 300" */}
                       {extras.lines.map((line) => (
-                        <div key={line.svc.name} data-testid="breakdown-addon" className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-gray-500 dark:text-slate-400 min-w-0 truncate">
+                        <div key={line.svc.name} data-testid="breakdown-addon" className="flex items-center max-sm:items-start justify-between gap-2 text-xs">
+                          {/* Phones: the add-on name wraps (long words too) instead of being cut. */}
+                          <span className="text-gray-500 dark:text-slate-400 user-text sm:truncate">
                             {localized(line.svc, 'name')} · {line.mode === 'perBooking'
                               ? t('booking.addonPerBooking', { defaultValue: 'per booking' })
-                              : `${line.unitPrice.toFixed(0)} × ${t('booking.guestsCount', { count: line.qty, defaultValue: '{{count}} guests' })}`}
+                              : `${amount0(line.unitPrice)} × ${t('booking.guestsCount', { count: line.qty, defaultValue: '{{count}} guests' })}`}
                           </span>
-                          <span className="text-gray-700 dark:text-slate-200 font-medium whitespace-nowrap">+{currency} {line.total.toFixed(0)}</span>
+                          <span className="text-gray-700 dark:text-slate-200 font-medium whitespace-nowrap">{withSign('+', money0(line.total), lang)}</span>
                         </div>
                       ))}
-                      <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center justify-between gap-3 text-sm">
                         <span className="text-gray-500 dark:text-slate-400">{t('booking.extras')}</span>
-                        <span className="text-gray-900 dark:text-white font-medium">+{currency} {extrasTotal.toFixed(0)}</span>
+                        <span className="text-gray-900 dark:text-white font-medium whitespace-nowrap">{withSign('+', money0(extrasTotal), lang)}</span>
                       </div>
                     </>
                   )}
                   {/* Coupon discount */}
                   {appliedCoupon && (
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-emerald-600 dark:text-emerald-400">{t('booking.couponCode')} ({appliedCoupon.code})</span>
-                        <button type="button" onClick={handleRemoveCoupon} className="text-xs text-gray-400 hover:text-red-500 transition-colors">{t('booking.remove')}</button>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        {/* A code is up to 50 characters with no space: it breaks instead of pushing the amount off the card. */}
+                        <span className="user-text text-emerald-600 dark:text-emerald-400">{t('booking.couponCode')} (<bdi>{appliedCoupon.code}</bdi>)</span>
+                        <button type="button" onClick={handleRemoveCoupon} className={removeButtonClass}>{t('booking.remove')}</button>
                       </div>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">-{currency} {appliedCoupon.discount.toFixed(2)}</span>
+                      <span className="shrink-0 whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-medium">{withSign('-', money2(appliedCoupon.discount), lang)}</span>
                     </div>
                   )}
                   {/* Voucher discount */}
                   {selectedVoucher && (
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-purple-600 dark:text-purple-400">{t('booking.useVoucher')}</span>
-                        <button type="button" onClick={() => setSelectedVoucher(null)} className="text-xs text-gray-400 hover:text-red-500 transition-colors">{t('booking.remove')}</button>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 text-purple-600 dark:text-purple-400">{t('booking.useVoucher')}</span>
+                        <button type="button" onClick={() => setSelectedVoucher(null)} className={removeButtonClass}>{t('booking.remove')}</button>
                       </div>
-                      <span className="text-purple-600 dark:text-purple-400 font-medium">-{currency} {selectedVoucher.discount.toFixed(2)}</span>
+                      <span className="shrink-0 whitespace-nowrap text-purple-600 dark:text-purple-400 font-medium">{withSign('-', money2(selectedVoucher.discount), lang)}</span>
                     </div>
                   )}
                 </div>
@@ -1646,13 +1704,19 @@ export default function BookActivityPage() {
                         onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(''); }}
                         placeholder={t('booking.couponCode')}
                         maxLength={50}
-                        className="flex-1 px-3 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-blue-500 uppercase"
+                        // dir="auto": a code typed on an Arabic page keeps its
+                        // order ("50-OFF", not "OFF-50"); rtl:text-right keeps
+                        // the Arabic placeholder on the right while it is empty.
+                        dir="auto"
+                        // min-w-0: a text field is about 180px wide by default and
+                        // pushed Apply off a 320px screen.
+                        className="flex-1 min-w-0 max-sm:min-h-11 px-3 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-blue-500 uppercase rtl:text-right"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
                         disabled={!couponInput.trim() || couponLoading}
-                        className="px-4 py-2 bg-gray-900 dark:bg-slate-700 hover:bg-gray-800 dark:hover:bg-slate-600 text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-40 cursor-pointer"
+                        className="shrink-0 max-sm:min-h-11 px-4 py-2 bg-gray-900 dark:bg-slate-700 hover:bg-gray-800 dark:hover:bg-slate-600 text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-40 cursor-pointer"
                       >
                         {couponLoading ? '...' : t('booking.apply')}
                       </button>
@@ -1664,12 +1728,15 @@ export default function BookActivityPage() {
                 {/* Platform voucher toggle — show if customer has claimed vouchers and no vendor coupon applied */}
                 {user && myVouchers.length > 0 && !appliedCoupon && (
                   <div className="mt-3 space-y-2">
-                    <p className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">{t('booking.useVoucher')}</p>
+                    <p className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider rtl:tracking-normal">{t('booking.useVoucher')}</p>
                     {myVouchers.map((v) => {
                       const isSelected = selectedVoucher?.claimId === v.claimId;
+                      // Wording only; the discount itself is worked out below, unchanged.
                       const label = v.discountType === 'PERCENTAGE'
-                        ? `${v.discountValue}% off${v.maxDiscount ? ` (max ${v.maxDiscount})` : ''}`
-                        : `${v.discountValue} QAR off`;
+                        ? v.maxDiscount
+                          ? t('booking.voucherPercentOffMax', { value: v.discountValue, max: v.maxDiscount, defaultValue: '{{value}}% off (max {{max}})' })
+                          : t('booking.voucherPercentOff', { value: v.discountValue, defaultValue: '{{value}}% off' })
+                        : t('booking.voucherAmountOff', { value: v.discountValue, currency: currencyLabel(currency, lang), defaultValue: '{{value}} {{currency}} off' });
                       const tooLow = v.minOrderAmount ? bookingCost < v.minOrderAmount : false;
 
                       // Calculate voucher discount for preview
@@ -1696,7 +1763,7 @@ export default function BookActivityPage() {
                               setCouponError('');
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border-2 text-sm transition-all cursor-pointer ${
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 max-sm:min-h-11 rounded-xl border-2 text-sm transition-all cursor-pointer ${
                             isSelected
                               ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
                               : tooLow
@@ -1704,11 +1771,15 @@ export default function BookActivityPage() {
                                 : 'border-gray-200 dark:border-slate-700 hover:border-purple-300 dark:hover:border-purple-700'
                           }`}
                         >
-                          <span className={`font-medium ${isSelected ? 'text-purple-700 dark:text-purple-300' : 'text-gray-700 dark:text-slate-300'}`}>
+                          <span className={`min-w-0 text-start font-medium ${isSelected ? 'text-purple-700 dark:text-purple-300' : 'text-gray-700 dark:text-slate-300'}`}>
                             {label}
                           </span>
-                          <span className={`text-xs ${isSelected ? 'text-purple-600 dark:text-purple-400 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
-                            {isSelected ? `-${vDiscount.toFixed(2)} QAR` : tooLow ? `Min. ${v.minOrderAmount}` : t('booking.apply')}
+                          <span className={`shrink-0 text-xs ${isSelected ? 'text-purple-600 dark:text-purple-400 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
+                            {isSelected
+                              ? withSign('-', money2(vDiscount), lang)
+                              : tooLow
+                                ? t('booking.voucherMin', { amount: v.minOrderAmount, defaultValue: 'Min. {{amount}}' })
+                                : t('booking.apply')}
                           </span>
                         </button>
                       );
@@ -1725,7 +1796,7 @@ export default function BookActivityPage() {
                   <div className="mt-4 pt-4 border-t border-gray-100 dark:border-slate-800/60">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Award className="h-4 w-4 text-amber-500 shrink-0" />
+                        <Award className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-gray-700 dark:text-slate-300">
                             {t('loyalty.usePoints', { defaultValue: 'Pay with Wanasa points' })}
@@ -1734,41 +1805,52 @@ export default function BookActivityPage() {
                             {isFullCoverage
                               ? t('loyalty.needsPoints', {
                                   defaultValue: 'Needs {{n}} points · service fee waived',
-                                  n: requiredPoints.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                                  // formatAmount: Western digits like every price here,
+                                  // whatever the phone's own language is.
+                                  n: formatAmount(requiredPoints, { decimals: 'always' }),
                                 })
                               : canUsePoints
-                                ? t('loyalty.partialPoints', {
-                                    defaultValue: 'Use your {{have}} points · save {{currency}} {{save}}, pay the rest',
-                                    have: pointsBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                                    currency,
-                                    save: (redeemablePoints * qarPerPoint).toFixed(2),
+                                // One {{amount}} ("QAR 50.00" / "50.00 ر.ق") so each
+                                // language puts the currency on its own side.
+                                ? t('loyalty.partialPointsSave', {
+                                    defaultValue: 'Use your {{have}} points · save {{amount}}, pay the rest',
+                                    have: formatAmount(pointsBalance, { decimals: 'always' }),
+                                    amount: money2(redeemablePoints * qarPerPoint),
                                   })
                                 : t('loyalty.belowMinPoints', {
                                     defaultValue: 'You have {{have}} · minimum {{min}} points to redeem',
-                                    have: pointsBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                                    min: minRedemption.toLocaleString(),
+                                    have: formatAmount(pointsBalance, { decimals: 'always' }),
+                                    min: formatAmount(minRedemption),
                                   })}
                           </p>
                         </div>
                       </div>
+                      {/* The button is the tap area (44px tall on phones); the
+                          track inside it keeps its size. */}
                       <button
                         type="button"
                         role="switch"
                         aria-checked={usePoints}
+                        aria-label={t('loyalty.usePoints', { defaultValue: 'Pay with Wanasa points' })}
                         aria-disabled={!canUsePoints}
                         disabled={!canUsePoints}
                         onClick={() => canUsePoints && setUsePoints(!usePoints)}
-                        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${
-                          !canUsePoints
-                            ? 'bg-gray-200 dark:bg-slate-700 cursor-not-allowed opacity-60'
-                            : usePoints
-                              ? 'bg-amber-500 cursor-pointer'
-                              : 'bg-gray-200 dark:bg-slate-700 cursor-pointer'
-                        }`}
+                        className={`inline-flex shrink-0 items-center rounded-full max-sm:min-h-11 ${canUsePoints ? 'cursor-pointer' : 'cursor-not-allowed'}`}
                       >
-                        <span className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                          usePoints ? 'translate-x-5' : 'translate-x-0'
-                        }`} />
+                        <span
+                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${
+                            !canUsePoints
+                              ? 'bg-gray-200 dark:bg-slate-700 opacity-60'
+                              : usePoints
+                                ? 'bg-amber-500'
+                                : 'bg-gray-200 dark:bg-slate-700'
+                          }`}
+                        >
+                          {/* rtl: the knob starts at the right edge, so "on" moves it left. */}
+                          <span className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                            usePoints ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
+                          }`} />
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -1776,12 +1858,12 @@ export default function BookActivityPage() {
 
                 {/* Points discount line in breakdown */}
                 {usePoints && pointsDiscount > 0 && (
-                  <div className="flex items-center justify-between text-sm mt-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-amber-600 dark:text-amber-400">{t('loyalty.pointsDiscount')}</span>
-                      <button type="button" onClick={() => { setUsePoints(false); setRedeemPoints(0); }} className="text-xs text-gray-400 hover:text-red-500 transition-colors">{t('booking.remove')}</button>
+                  <div className="flex items-center justify-between gap-3 text-sm mt-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 text-amber-600 dark:text-amber-400">{t('loyalty.pointsDiscount')}</span>
+                      <button type="button" onClick={() => { setUsePoints(false); setRedeemPoints(0); }} className={removeButtonClass}>{t('booking.remove')}</button>
                     </div>
-                    <span className="text-amber-600 dark:text-amber-400 font-medium">-{currency} {pointsDiscount.toFixed(2)}</span>
+                    <span className="shrink-0 whitespace-nowrap text-amber-600 dark:text-amber-400 font-medium">{withSign('-', money2(pointsDiscount), lang)}</span>
                   </div>
                 )}
 
@@ -1791,36 +1873,36 @@ export default function BookActivityPage() {
                     showing "QAR 5" alongside "Waived" would be misleading.
                     The waived-fee state renders a purple note instead. */}
                 {serviceFee > 0 && !serviceFeeWaived && (
-                  <div className="flex items-center justify-between text-sm mt-2">
+                  <div className="flex items-center justify-between gap-3 text-sm mt-2">
                     <span className="text-gray-500 dark:text-slate-400">
                       {t('booking.serviceFee', { defaultValue: 'Service fee' })}
                     </span>
-                    <span className="text-gray-900 dark:text-white font-medium">
-                      {currency} {serviceFee.toFixed(0)}
+                    <span className="text-gray-900 dark:text-white font-medium whitespace-nowrap">
+                      {money0(serviceFee)}
                     </span>
                   </div>
                 )}
                 {serviceFeeWaived && serviceFee > 0 && (
-                  <div className="flex items-center justify-between text-sm mt-2">
+                  <div className="flex items-center justify-between gap-3 text-sm mt-2">
                     <span className="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
                       {t('booking.serviceFee', { defaultValue: 'Service fee' })}
                     </span>
-                    <span className="text-purple-600 dark:text-purple-400 font-medium">
+                    <span className="text-purple-600 dark:text-purple-400 font-medium text-end">
                       {t('booking.feeWaived', { defaultValue: 'Waived with Wanasa' })}
                     </span>
                   </div>
                 )}
 
                 {/* Total */}
-                <div className="mt-4 pt-4 border-t border-jadwal-border-subtle flex items-baseline justify-between">
+                <div className="mt-4 pt-4 border-t border-jadwal-border-subtle flex items-baseline justify-between gap-3">
                   <span className="font-semibold text-jadwal-text">
                     {t('booking.total')}
                   </span>
-                  <span className="font-display text-2xl font-bold tracking-[-0.5px] text-jadwal-text tabular-nums">
+                  <span className="font-display text-2xl font-bold tracking-[-0.5px] rtl:tracking-normal text-jadwal-text tabular-nums text-end">
                     {bookingCost > 0 && !needsDates
                       ? isPointsOnly
                         ? t('booking.paidWithPoints', { defaultValue: 'Paid with points' })
-                        : `${currency} ${cashDue.toFixed(2)}`
+                        : money2(cashDue)
                       : '—'}
                   </span>
                 </div>
@@ -1837,10 +1919,10 @@ export default function BookActivityPage() {
                 !needsDates ? (
                   <div className="mt-3 flex items-center gap-1.5 text-[11px] text-jadwal-accent-text justify-end">
                     <Gift
-                      className="h-3 w-3 text-jadwal-accent"
+                      className="h-3 w-3 shrink-0 text-jadwal-accent"
                       aria-hidden="true"
                     />
-                    <span>
+                    <span className="min-w-0 text-end">
                       {t('booking.earnOnComplete', {
                         defaultValue:
                           "You'll earn {{n}} points when this completes",
@@ -1851,7 +1933,9 @@ export default function BookActivityPage() {
                         // this is rounded to 2 dp — NOT floored (a 90 QAR booking
                         // earns 0.90, not 0). A full-points booking earns 0
                         // (hidden by isPointsOnly above).
-                        n: (
+                        // formatAmount: still two decimals, with the thousands
+                        // separator the other points figures on this card have.
+                        n: formatAmount(
                           Math.round(
                             Math.max(
                               0,
@@ -1860,8 +1944,9 @@ export default function BookActivityPage() {
                                 (selectedVoucher?.discount ?? 0) -
                                 pointsDiscount,
                             ) * loyaltyData.pointsPerQar * 100,
-                          ) / 100
-                        ).toFixed(2),
+                          ) / 100,
+                          { decimals: 'always' },
+                        ),
                       })}
                     </span>
                   </div>
@@ -1880,12 +1965,14 @@ export default function BookActivityPage() {
                   <Button
                     full
                     size="lg"
-                    className="mt-5"
+                    // The longest label ("Confirm booking with Wanasa points") is
+                    // wider than a phone's button: it wraps instead of spilling out.
+                    className="mt-5 h-auto min-h-[52px] py-2 whitespace-normal text-center"
                     onClick={handleSubmit}
                     disabled={!canSubmit || bookMutation.isPending || !!user?.needsTermsAcceptance}
                     loading={bookMutation.isPending}
                     iconEnd={
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                     }
                   >
                     {!user
@@ -1912,9 +1999,11 @@ export default function BookActivityPage() {
                   {t('booking.termsNotePrefix', {
                     defaultValue: 'By confirming you agree to our ',
                   })}
+                  {/* Phones: a 44px tap area around the word; the negative margins
+                      leave the sentence looking the same. */}
                   <Link
                     href="/terms"
-                    className="underline underline-offset-2 hover:text-jadwal-primary transition-colors"
+                    className="underline underline-offset-2 hover:text-jadwal-primary transition-colors max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:px-2 max-sm:-mx-2 max-sm:-my-3"
                   >
                     {t('booking.termsNoteLink', { defaultValue: 'Terms' })}
                   </Link>

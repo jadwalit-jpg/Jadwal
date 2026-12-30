@@ -14,9 +14,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/auth-context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { validateLoginForm, sanitize } from '@/lib/validation';
+import { validateLoginForm, validationMessage, sanitize } from '@/lib/validation';
 import api, { API_BASE } from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
+import { localePath } from '@/lib/locale-path';
 
 function GoogleIcon() {
   return (
@@ -38,7 +39,7 @@ export default function LoginForm() {
 }
 
 function LoginFormContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -85,7 +86,7 @@ function LoginFormContent() {
     const sanitizedEmail = sanitize(email);
     const check = validateLoginForm(sanitizedEmail, password);
     if (!check.valid) {
-      setError(check.error);
+      setError(validationMessage(check, t));
       return;
     }
 
@@ -96,7 +97,7 @@ function LoginFormContent() {
       if (loggedInUser.role !== 'CUSTOMER') {
         await api.post('/auth/logout');
         await checkAuth();
-        setError('Please use the appropriate portal to sign in.');
+        setError(t('auth.wrongPortal'));
         setIsSubmitting(false);
         return;
       }
@@ -109,7 +110,7 @@ function LoginFormContent() {
       if (msg === 'EMAIL_NOT_VERIFIED') {
         setUnverifiedEmail(sanitizedEmail);
       } else {
-        setError(msg || 'Invalid email or password');
+        setError(msg || t('errors.AUTH.INVALID_CREDENTIALS'));
       }
       setIsSubmitting(false);
     }
@@ -131,10 +132,13 @@ function LoginFormContent() {
       const retryAfterSec = (err as { response?: { data?: { retryAfterSec?: number } } })?.response?.data?.retryAfterSec;
       if (status === 429 && typeof retryAfterSec === 'number' && retryAfterSec > 0) {
         const minutes = Math.ceil(retryAfterSec / 60);
+        // A plural key: Arabic has its own word forms for 2 and for 3 to 10 minutes.
         setResendCooldownMessage(
-          minutes <= 1
-            ? 'Too many attempts. Please wait about a minute and try again.'
-            : `Too many attempts. Please wait about ${minutes} minutes and try again.`,
+          t('auth.resendCooldown', {
+            count: minutes,
+            defaultValue_one: 'Too many attempts. Please wait about a minute and try again.',
+            defaultValue_other: 'Too many attempts. Please wait about {{count}} minutes and try again.',
+          }),
         );
       } else {
         setResendError(true);
@@ -163,7 +167,7 @@ function LoginFormContent() {
           </div>
         </div>
         <h2 className="text-2xl font-bold text-white mb-2">{t('auth.youreIn')}</h2>
-        <p className="text-sm text-white/40">{t('auth.redirecting')}</p>
+        <p className="text-sm text-white/60 sm:text-white/40">{t('auth.redirecting')}</p>
       </div>
     );
   }
@@ -171,10 +175,12 @@ function LoginFormContent() {
   return (
     <>
       <div className="flex justify-center mb-8">
+        {/* This page has no /ar address (its language is the saved choice), so
+            the home link carries the language itself. */}
         <Link
-          href="/"
+          href={localePath('/', i18n.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en')}
           aria-label="AL Jadwal الجدول"
-          className="text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent"
+          className="-my-1.5 py-1.5 text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent"
         >
           AL Jadwal الجدول
         </Link>
@@ -184,7 +190,7 @@ function LoginFormContent() {
         <h1 className="text-xl font-bold text-white text-center mb-1">
           {fromBooking ? t('auth.almostDoneBooking') : t('auth.welcomeBack')}
         </h1>
-        <p className="text-sm text-white/40 text-center">{t('auth.signInToAccount')}</p>
+        <p className="text-sm text-white/60 sm:text-white/40 text-center">{t('auth.signInToAccount')}</p>
       </div>
 
       <button
@@ -216,7 +222,7 @@ function LoginFormContent() {
                 type="button"
                 onClick={handleResend}
                 disabled={resending}
-                className="text-xs text-amber-400/70 hover:text-amber-400 underline disabled:opacity-50 transition-colors"
+                className="max-sm:min-h-11 text-xs text-amber-400/70 hover:text-amber-400 underline disabled:opacity-50 transition-colors"
               >
                 {resending ? t('auth.sending') : t('auth.resendVerification')}
               </button>
@@ -250,14 +256,19 @@ function LoginFormContent() {
             placeholder="name@example.com"
             value={email}
             onChange={(e) => { setEmail(e.target.value); setUnverifiedEmail(''); setResendDone(false); setResendError(false); }}
-            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45"
+            // An address reads left to right in Arabic too; without this a
+            // trailing "@" or "." jumps to the other side while typing.
+            dir="ltr"
+            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 rtl:text-right"
           />
         </div>
 
         <div className="space-y-1.5">
           <div className="flex justify-between items-center ms-0.5">
             <label htmlFor="login-password" className="text-sm font-medium text-white/70">{t('auth.password')}</label>
-            <Link href="/forgot-password" className="text-xs text-blue-400/70 hover:text-blue-400 transition-colors">
+            {/* 44px tap area that takes no extra room: it reaches up into the gap
+                above the row and stops at the password field below. */}
+            <Link href="/forgot-password" className="inline-flex items-center min-h-11 -mt-4 -mb-2 pt-4 pb-2 -mx-2 px-2 text-xs text-blue-400/70 hover:text-blue-400 transition-colors">
               {t('auth.forgotPassword')}
             </Link>
           </div>
@@ -284,9 +295,9 @@ function LoginFormContent() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-white/30">
+      <p className="mt-6 text-center text-sm text-white/60 sm:text-white/30">
         {t('auth.noAccount')}{' '}
-        <Link href="/register" className="text-blue-400 font-semibold hover:text-blue-300 transition-colors">
+        <Link href="/register" className="inline-block min-h-11 -my-3 py-3 -mx-1 px-1 text-blue-400 font-semibold hover:text-blue-300 transition-colors">
           {t('auth.signUp')}
         </Link>
       </p>

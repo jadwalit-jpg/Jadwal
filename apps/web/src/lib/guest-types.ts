@@ -10,6 +10,8 @@
  * type ids, never by name.
  */
 
+import { formatMoney } from '@/lib/money';
+
 export interface GuestType {
   id: string;
   name: string;
@@ -142,7 +144,9 @@ export function formatGuestLines(stored: unknown, lang: string | undefined): str
 
 /**
  * The listing page line next to the price: "Kids (3-10) QAR 150 · Under 3 free".
- * Empty string when the listing has no guest types.
+ * On an Arabic page the amount reads the Arabic way ("150 ر.ق"); the price
+ * itself is the listing's, as given. Empty string when the listing has no
+ * guest types.
  */
 export function guestTypesPriceLine(
   types: ReadonlyArray<GuestType>,
@@ -150,11 +154,8 @@ export function guestTypesPriceLine(
   lang: string | undefined,
   freeLabel: string,
 ): string {
+  const moneyLang = isAr(lang) ? 'ar' : 'en';
   return types
-    .map((t) => `${guestTypeName(t, lang)} ${t.price > 0 ? `${currency} ${formatAmount(t.price)}` : freeLabel}`)
+    .map((t) => `${guestTypeName(t, lang)} ${t.price > 0 ? formatMoney(t.price, currency, moneyLang) : freeLabel}`)
     .join(' · ');
-}
-
-function formatAmount(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
 }

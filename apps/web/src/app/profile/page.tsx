@@ -28,7 +28,15 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { sanitize, validateFullName, validatePhone } from '@/lib/validation';
+import { dateLocale } from '@/lib/date-locale';
+import { localePath } from '@/lib/locale-path';
+import { formatAmount, formatMoney } from '@/lib/money';
+import {
+  sanitize,
+  validateFullName,
+  validatePhone,
+  validationMessage,
+} from '@/lib/validation';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
 import Navbar from '@/components/navbar';
@@ -230,10 +238,10 @@ export default function ProfilePage() {
     const errors: { name?: string; phone?: string } = {};
 
     const nameResult = validateFullName(formName);
-    if (!nameResult.valid) errors.name = nameResult.error;
+    if (!nameResult.valid) errors.name = validationMessage(nameResult, t);
 
     const phoneResult = validatePhone(formPhone.trim());
-    if (!phoneResult.valid) errors.phone = phoneResult.error;
+    if (!phoneResult.valid) errors.phone = validationMessage(phoneResult, t);
 
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
@@ -252,17 +260,19 @@ export default function ProfilePage() {
       return;
     }
     updateMutation.mutate(payload);
-  }, [formName, formPhone, profile, updateMutation]);
+  }, [formName, formPhone, profile, updateMutation, t]);
 
   const memberSince = profile
     ? new Date(profile.createdAt).toLocaleDateString(
-        isRtl ? 'ar-EG' : 'en-US',
+        dateLocale(i18n.language),
         { month: 'long', year: 'numeric' },
       )
     : '';
 
   const totalSpentFormatted = profile
-    ? `QAR ${profile.stats.totalSpent.toFixed(2)}`
+    ? formatMoney(profile.stats.totalSpent, 'QAR', i18n.language, {
+        decimals: 'always',
+      })
     : '';
 
   const initials = profile?.fullName
@@ -301,9 +311,10 @@ export default function ProfilePage() {
               <p className="text-sm text-jadwal-text-muted">
                 {t('profile.couldNotLoad')}
               </p>
+              {/* Home has an Arabic address (/ar); this page does not. */}
               <Link
-                href="/"
-                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block"
+                href={localePath('/', isRtl ? 'ar' : 'en')}
+                className="text-xs text-jadwal-primary hover:underline mt-2 inline-block max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
               >
                 {t('common.backHome', { defaultValue: 'Back to home' })}
               </Link>
@@ -324,9 +335,12 @@ export default function ProfilePage() {
                 <div className="w-[72px] h-[72px] md:w-[88px] md:h-[88px] rounded-full grid place-items-center text-white font-display font-semibold tracking-[-0.5px] text-[26px] md:text-[34px] shrink-0 bg-[linear-gradient(135deg,var(--jadwal-accent),var(--jadwal-primary))]">
                   {initials || <User className="w-8 h-8" aria-hidden="true" />}
                 </div>
-                <div className="flex-1 min-w-0">
+                {/* w-full: below md the card is a centred column, where this
+                    block would otherwise be as wide as its longest line and
+                    stick out of the card on both sides. */}
+                <div className="flex-1 min-w-0 w-full md:w-auto">
                   <div className="flex items-center gap-2 flex-wrap justify-center md:justify-start">
-                    <h2 className="font-display text-[22px] md:text-[28px] font-semibold tracking-[-0.6px] text-jadwal-text leading-[1.2] m-0 truncate max-w-full">
+                    <h2 className="font-display text-[22px] md:text-[28px] font-semibold tracking-[-0.6px] text-jadwal-text leading-[1.2] m-0 max-w-full user-text sm:truncate">
                       {profile.fullName}
                     </h2>
                     {profile.emailVerified ? (
@@ -345,8 +359,16 @@ export default function ProfilePage() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-[13px] text-jadwal-text-muted mt-1 truncate">
-                    {profile.email} · {t('profile.memberSince')} {memberSince}
+                  {/* Phones: the email and the date each get a line and wrap.
+                      From sm up it is the one truncated line it was. */}
+                  <p className="text-[13px] text-jadwal-text-muted mt-1 user-text sm:truncate">
+                    <span dir="ltr" className="block sm:inline">
+                      {profile.email}
+                    </span>
+                    <span className="max-sm:hidden"> · </span>
+                    <span className="block sm:inline">
+                      {t('profile.memberSince')} {memberSince}
+                    </span>
                   </p>
                 </div>
                 {!editing ? (
@@ -390,14 +412,14 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4 md:gap-5">
                 {/* Contact info */}
                 <div className="rounded-2xl bg-jadwal-surface border border-jadwal-border-subtle shadow-jadwal overflow-hidden">
-                  <div className="px-6 pt-5 pb-3 flex items-center justify-between gap-3">
-                    <h3 className="font-display text-[16px] md:text-[18px] font-semibold tracking-[-0.3px] text-jadwal-text m-0">
+                  <div className="px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <h3 className="min-w-0 font-display text-[16px] md:text-[18px] font-semibold tracking-[-0.3px] text-jadwal-text m-0">
                       {t('profile.contactInfo', {
                         defaultValue: 'Contact info',
                       })}
                     </h3>
                     {editing ? (
-                      <div className="shrink-0 flex gap-2">
+                      <div className="shrink-0 flex gap-2 ms-auto">
                         <Button
                           variant="secondary"
                           size="sm"
@@ -439,9 +461,10 @@ export default function ProfilePage() {
                           }}
                           maxLength={100}
                           autoFocus
+                          autoComplete="name"
                           aria-invalid={!!fieldErrors.name}
                           className={cn(
-                            'w-full px-3 py-2 rounded-xl border bg-jadwal-surface-muted text-sm text-jadwal-text focus:outline-none focus:ring-2 transition-shadow',
+                            'w-full px-3 py-2 max-sm:min-h-11 rounded-xl border bg-jadwal-surface-muted text-sm text-jadwal-text focus:outline-none focus:ring-2 transition-shadow',
                             fieldErrors.name
                               ? 'border-jadwal-danger focus:ring-red-400/40'
                               : 'border-jadwal-border-subtle focus:ring-jadwal-primary/40',
@@ -454,7 +477,7 @@ export default function ProfilePage() {
                         ) : null}
                       </>
                     ) : (
-                      <p className="text-sm font-medium text-jadwal-text">
+                      <p className="text-sm font-medium text-jadwal-text user-text">
                         {profile.fullName}
                       </p>
                     )}
@@ -462,7 +485,10 @@ export default function ProfilePage() {
 
                   <FieldRow icon={Mail} label={t('profile.email')}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium text-jadwal-text truncate">
+                      <p
+                        dir="ltr"
+                        className="text-sm font-medium text-jadwal-text user-text rtl:text-right sm:truncate"
+                      >
                         {profile.email}
                       </p>
                       {profile.emailVerified ? (
@@ -488,7 +514,13 @@ export default function ProfilePage() {
                   <FieldRow icon={Phone} label={t('profile.phone')}>
                     {editing ? (
                       <>
+                        {/* dir="ltr": a number keeps its "+" in front on the
+                            Arabic page; type="tel" opens the number pad. */}
                         <input
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          dir="ltr"
                           value={formPhone}
                           onChange={(e) => {
                             setFormPhone(e.target.value);
@@ -498,7 +530,7 @@ export default function ProfilePage() {
                           maxLength={25}
                           aria-invalid={!!fieldErrors.phone}
                           className={cn(
-                            'w-full px-3 py-2 rounded-xl border bg-jadwal-surface-muted text-sm text-jadwal-text placeholder:text-jadwal-text-faint focus:outline-none focus:ring-2 transition-shadow',
+                            'w-full px-3 py-2 max-sm:min-h-11 rounded-xl border bg-jadwal-surface-muted text-sm text-jadwal-text rtl:text-right placeholder:text-jadwal-text-faint focus:outline-none focus:ring-2 transition-shadow',
                             fieldErrors.phone
                               ? 'border-jadwal-danger focus:ring-red-400/40'
                               : 'border-jadwal-border-subtle focus:ring-jadwal-primary/40',
@@ -513,6 +545,7 @@ export default function ProfilePage() {
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         <p
+                          dir={profile.phone ? 'ltr' : undefined}
                           className={cn(
                             'text-sm font-medium font-mono tabular-nums tracking-[1px]',
                             profile.phone
@@ -540,7 +573,7 @@ export default function ProfilePage() {
                                   })
                             }
                             aria-pressed={phoneRevealed}
-                            className="p-1 rounded-md text-jadwal-text-muted hover:text-jadwal-text hover:bg-jadwal-surface-muted transition-colors"
+                            className="p-1 max-sm:grid max-sm:size-11 max-sm:place-items-center max-sm:-my-3 max-sm:-ms-2 rounded-md text-jadwal-text-muted hover:text-jadwal-text hover:bg-jadwal-surface-muted transition-colors"
                           >
                             {phoneRevealed ? (
                               <EyeOff
@@ -593,11 +626,22 @@ export default function ProfilePage() {
                     {t('loyalty.balance')}
                   </div>
                   <div className="font-display text-4xl font-bold tracking-[-1px] leading-none mt-0.5 tabular-nums">
-                    {(pointsData?.loyaltyPoints ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {formatAmount(pointsData?.loyaltyPoints ?? 0, {
+                      decimals: 'always',
+                    })}
                   </div>
                   {worthQar > 0 ? (
                     <div className="text-[13px] opacity-90 mt-1.5 tabular-nums">
-                      {t('loyalty.worth')} QAR {worthQar.toFixed(2)}
+                      {/* toFixed first: keeps the rounding this line always
+                          showed, the same as the booking page. */}
+                      {t('loyalty.worthAmount', {
+                        amount: formatMoney(
+                          Number(worthQar.toFixed(2)),
+                          'QAR',
+                          i18n.language,
+                          { decimals: 'always' },
+                        ),
+                      })}
                     </div>
                   ) : (
                     <div className="text-[13px] opacity-80 mt-1.5">
@@ -644,9 +688,11 @@ export default function ProfilePage() {
                     sub: null,
                   },
                 ].map((link, i, arr) => (
+                  // /offers has an Arabic address (/ar/offers); the
+                  // per-user pages do not and come back unchanged.
                   <Link
                     key={link.href}
-                    href={link.href}
+                    href={localePath(link.href, isRtl ? 'ar' : 'en')}
                     className={cn(
                       'flex items-center gap-3.5 px-5 py-4 hover:bg-jadwal-surface-muted transition-colors',
                       i < arr.length - 1 &&

@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Lock, CheckCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import api from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
-import { validatePassword } from '@/lib/validation';
+import { validatePassword, validationMessage } from '@/lib/validation';
 import Navbar from '@/components/navbar';
 import { useToast } from '@/components/toast';
 
@@ -38,7 +38,7 @@ function ResetPasswordContent() {
     e.preventDefault();
     const pwCheck = validatePassword(password);
     if (!pwCheck.valid) {
-      toast(pwCheck.error, 'error');
+      toast(validationMessage(pwCheck, t), 'error');
       return;
     }
     // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack
@@ -55,12 +55,16 @@ function ResetPasswordContent() {
     mutation.mutate({ token, newPassword: password });
   };
 
+  // The rules for a new password. Inside the field on wide screens; under it
+  // on phones, where fields are 16px and the sentence no longer fits.
+  const passwordHint = t('auth.newPasswordHint', { defaultValue: 'A-Z, a-z, 0-9, min 8 chars' });
+
   if (!token) {
     return (
       <div className="text-center space-y-4">
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('auth.invalidResetLink')}</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">{t('auth.invalidResetLinkDesc')}</p>
-        <Link href="/forgot-password" className="text-sm text-sky-600 dark:text-blue-400 hover:underline">
+        <Link href="/forgot-password" className="inline-block min-h-11 -my-3 px-2 py-3 text-sm text-sky-600 dark:text-blue-400 hover:underline">
           {t('auth.requestNewLink')}
         </Link>
       </div>
@@ -68,7 +72,7 @@ function ResetPasswordContent() {
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xl p-8">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xl p-6 sm:p-8">
       {done ? (
         <div className="text-center space-y-4">
           <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
@@ -107,17 +111,21 @@ function ResetPasswordContent() {
                   required
                   minLength={8}
                   maxLength={128}
-                  placeholder="A-Z, a-z, 0-9, min 8 chars"
-                  className="w-full px-4 py-3 pe-12 bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all"
+                  placeholder={passwordHint}
+                  aria-describedby="reset-password-hint"
+                  className="w-full px-4 py-3 pe-12 bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder:text-gray-400 max-sm:placeholder:text-transparent outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all"
                 />
+                {/* As tall as the field and 44px wide; the icon stays where it was. */}
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}
-                  className="absolute inset-e-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  className="absolute inset-y-0 -inset-e-0.5 grid w-11 place-items-center text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <p id="reset-password-hint" className="sm:hidden mt-1.5 text-xs text-gray-500 dark:text-slate-400">{passwordHint}</p>
             </div>
 
             <div>
@@ -137,7 +145,7 @@ function ResetPasswordContent() {
             </div>
 
             {mutation.isError && (
-              <p className="text-xs text-red-500">{getApiError(mutation.error, 'Reset failed. The link may have expired.')}</p>
+              <p className="text-xs text-red-500">{getApiError(mutation.error, t('auth.resetFailed'))}</p>
             )}
 
             <button
@@ -151,7 +159,7 @@ function ResetPasswordContent() {
           </form>
 
           <div className="mt-6 text-center">
-            <Link href="/login" className="text-sm text-gray-500 dark:text-slate-400 hover:text-sky-600 transition-colors">
+            <Link href="/login" className="inline-block min-h-11 -my-3 px-2 py-3 text-sm text-gray-500 dark:text-slate-400 hover:text-sky-600 transition-colors">
               {t('auth.backToLogin')}
             </Link>
           </div>

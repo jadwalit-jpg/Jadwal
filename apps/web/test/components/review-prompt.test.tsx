@@ -7,11 +7,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 let pathname = '/';
 let user: { id: string; role: string } | null = { id: 'u1', role: 'CUSTOMER' };
+let bannerOpen = false;
 const api = { get: jest.fn(), post: jest.fn() };
 const toast = jest.fn();
 
 jest.mock('next/navigation', () => ({ usePathname: () => pathname }));
 jest.mock('@/context/auth-context', () => ({ useAuth: () => ({ user, loading: false }) }));
+jest.mock('@/context/cookie-consent', () => ({ useCookieConsent: () => ({ bannerOpen }) }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: api }));
 jest.mock('@/lib/api-error', () => ({ getApiError: (_e: unknown, fallback: string) => fallback }));
 jest.mock('@/components/toast', () => ({ useToast: () => ({ toast }) }));
@@ -53,6 +55,7 @@ describe('ReviewPrompt', () => {
   beforeEach(() => {
     pathname = '/';
     user = { id: 'u1', role: 'CUSTOMER' };
+    bannerOpen = false;
     api.get.mockReset(); api.post.mockReset(); toast.mockReset();
     api.get.mockResolvedValue({ data: { prompt } });
     api.post.mockResolvedValue({ data: {} });
@@ -107,6 +110,32 @@ describe('ReviewPrompt', () => {
     renderPrompt();
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('waits for the cookie banner to be answered: two things never cover the page at once', async () => {
+    bannerOpen = true;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const ui = () => <QueryClientProvider client={qc}><ReviewPrompt delayMs={0} /></QueryClientProvider>;
+    const view = render(ui());
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/customer/review-prompts/next'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByTestId('review-prompt')).toBeNull();
+
+    // The banner is answered: the ask appears.
+    bannerOpen = false;
+    view.rerender(ui());
+    expect(await screen.findByTestId('review-prompt')).toHaveTextContent('How was Desert Camp?');
+  });
+
+  it('fits a phone: long titles wrap, the card scrolls, and Later / Don\'t ask again stack', async () => {
+    const dialog = await open();
+    expect(screen.getByText('How was Desert Camp?')).toHaveClass('user-text');
+    // A short or landscape phone scrolls the card instead of cutting it off.
+    expect(dialog).toHaveClass('max-h-full', 'overflow-x-hidden', 'overflow-y-auto');
+    // Two full-width rows on a phone; side by side from sm up, as before.
+    const row = screen.getByTestId('review-prompt-later').parentElement as HTMLElement;
+    expect(row).toHaveClass('flex-col', 'sm:flex-row');
+    expect(row).toContainElement(screen.getByTestId('review-prompt-never'));
   });
 
   it('renders nothing when the API has no ask', async () => {

@@ -10,8 +10,9 @@ import api from '@/lib/api';
 import { localized } from '@/lib/localize';
 import Link from 'next/link';
 import { Building2, CheckCircle, LogIn, UserPlus } from 'lucide-react';
-import { sanitize, sanitizeObject, validateEmail, validatePassword, validateFullName, validatePhone, validateSlug, validateBusinessNameEn, validateBusinessNameAr } from '@/lib/validation';
+import { sanitize, sanitizeObject, validateEmail, validatePassword, validateFullName, validatePhone, validateSlug, validateBusinessNameEn, validateBusinessNameAr, validationMessage } from '@/lib/validation';
 import { getApiError } from '@/lib/api-error';
+import { localePath } from '@/lib/locale-path';
 import CustomSelect from '@/components/custom-select';
 import PasswordStrengthMeter from '@/components/password-strength-meter';
 import { evaluatePassword } from '@/lib/password-strength';
@@ -21,6 +22,13 @@ interface Country {
   nameEn: string;
   isoCode: string;
 }
+
+// Terms / Privacy links inside a sentence. On phones the two links and the
+// "and" between them are one wrapping row and each link is a 44px-tall box in
+// it. No negative margins: a link that wraps gets its own 44px row, so the two
+// tap areas can never lie over each other.
+const legalLinks = 'max-sm:inline-flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-1';
+const legalLinkTap = 'max-sm:inline-flex max-sm:min-h-11 max-sm:items-center';
 
 const inputCls =
   'w-full px-4 py-3 bg-gray-50 dark:bg-slate-900/50 border border-gray-200 dark:border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-sm text-gray-900 dark:text-white outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-slate-600';
@@ -34,7 +42,10 @@ export default function VendorAuthPage() {
 }
 
 function VendorAuthContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isAr = i18n.language === 'ar';
+  // Home, Terms and Privacy have an /ar address: an Arabic visitor stays on it.
+  const lang = isAr ? 'ar' : 'en';
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const { user, loading, login, checkAuth } = useAuth();
   const router = useRouter();
@@ -95,13 +106,13 @@ function VendorAuthContent() {
       if (loggedInUser.role !== 'VENDOR') {
         await api.post('/auth/logout');
         await checkAuth();
-        setLoginError('Access denied. This portal is for vendors only.');
+        setLoginError(t('vendorSignup.accessDenied'));
         setIsLoggingIn(false);
         return;
       }
       router.push(`/vendor/${loggedInUser.vendor?.slug ?? 'portal'}/dashboard`);
     } catch (err) {
-      setLoginError(getApiError(err, 'Invalid email or password'));
+      setLoginError(getApiError(err, t('errors.AUTH.INVALID_CREDENTIALS')));
     } finally {
       setIsLoggingIn(false);
     }
@@ -129,44 +140,44 @@ function VendorAuthContent() {
 
     // Per-field validation
     const nameCheck = validateFullName(fullName);
-    if (!nameCheck.valid) errs.fullName = (nameCheck as { error: string }).error;
+    if (!nameCheck.valid) errs.fullName = validationMessage(nameCheck, t);
 
     const emailCheck = validateEmail(emailVal);
-    if (!emailCheck.valid) errs.email = (emailCheck as { error: string }).error;
+    if (!emailCheck.valid) errs.email = validationMessage(emailCheck, t);
 
     const pwCheck = validatePassword(pw);
-    if (!pwCheck.valid) errs.password = (pwCheck as { error: string }).error;
+    if (!pwCheck.valid) errs.password = validationMessage(pwCheck, t);
     else {
       // Authoritative strength gate — same zxcvbn rules + userInputs as the server
       // (lib/password-strength). Catches a weak password HERE with a clear reason
       // instead of letting it round-trip to an opaque prod 400 ("Bad Request").
       const strength = await evaluatePassword(pw, [emailVal, fullName, phone]);
       if (!strength.ok) {
-        errs.password =
-          strength.warning ||
-          strength.suggestions[0] ||
-          t('auth.passwordStrength.tooWeak', { defaultValue: 'Password is too weak. Use a longer, less common password.' });
+        const tooWeak = t('auth.passwordStrength.tooWeak', { defaultValue: 'Password is too weak. Use a longer, less common password.' });
+        // The checker's own hints exist in English only: an Arabic page shows
+        // the translated sentence instead.
+        errs.password = isAr ? tooWeak : strength.warning || strength.suggestions[0] || tooWeak;
       }
     }
 
-    if (pw && confirmPw && pw !== confirmPw) errs.confirmPassword = 'Passwords do not match'; // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password
-    else if (!confirmPw) errs.confirmPassword = 'Please confirm your password'; // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password
+    if (pw && confirmPw && pw !== confirmPw) errs.confirmPassword = t('auth.toast.passwordsNoMatch'); // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password
+    else if (!confirmPw) errs.confirmPassword = t('auth.confirmPasswordRequired'); // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password
 
     if (phone) {
       const phoneCheck = validatePhone(rawPhone);
-      if (!phoneCheck.valid) errs.phone = (phoneCheck as { error: string }).error;
+      if (!phoneCheck.valid) errs.phone = validationMessage(phoneCheck, t);
     }
 
     const bizEnCheck = validateBusinessNameEn(businessNameEn);
-    if (!bizEnCheck.valid) errs.businessNameEn = (bizEnCheck as { error: string }).error;
+    if (!bizEnCheck.valid) errs.businessNameEn = validationMessage(bizEnCheck, t);
     const bizArCheck = validateBusinessNameAr(businessNameAr);
-    if (!bizArCheck.valid) errs.businessNameAr = (bizArCheck as { error: string }).error;
-    if (!businessId.trim()) errs.businessId = 'Business ID is required';
+    if (!bizArCheck.valid) errs.businessNameAr = validationMessage(bizArCheck, t);
+    if (!businessId.trim()) errs.businessId = t('vendorSignup.businessIdRequired');
 
     const slugCheck = validateSlug(slug);
-    if (!slugCheck.valid) errs.slug = (slugCheck as { error: string }).error;
+    if (!slugCheck.valid) errs.slug = validationMessage(slugCheck, t);
 
-    if (!countryId) errs.countryId = 'Please select a country';
+    if (!countryId) errs.countryId = t('vendorSignup.countryRequired');
 
     // Defence in depth — the submit button is also disabled until the checkbox
     // is ticked, but a hand-crafted POST could bypass the disabled attribute.
@@ -204,7 +215,7 @@ function VendorAuthContent() {
       setSuccess(true);
       toast(t('vendor.toast.registrationSubmitted'));
     } catch (err) {
-      const msg = getApiError(err, 'Registration failed. Please try again.');
+      const msg = getApiError(err, t('vendorSignup.registrationFailed'));
       setRegisterError(msg);
       toast(msg, 'error');
     } finally {
@@ -218,9 +229,9 @@ function VendorAuthContent() {
   if (success) {
     return (
       <div className="grid min-h-svh lg:grid-cols-2 font-outfit">
-        <div className="flex flex-col gap-4 p-6 md:p-10 bg-white dark:bg-slate-950">
+        <div className="flex min-w-0 flex-col gap-4 p-6 md:p-10 bg-white dark:bg-slate-950">
           <div className="flex justify-center gap-2 md:justify-start">
-            <Link href="/" className="flex items-center gap-1 font-bold">
+            <Link href={localePath('/', lang)} className="flex items-center gap-1 font-bold max-sm:min-h-11">
               <span className="text-xl text-gray-900 dark:text-white">AL Jadwal</span>
               <span className="text-xl text-blue-600">الجدول</span>
             </Link>
@@ -252,9 +263,9 @@ function VendorAuthContent() {
   return (
     <div className="grid min-h-svh lg:grid-cols-2 font-outfit">
       {/* Left — Form */}
-      <div className="flex flex-col gap-4 p-6 md:p-10 bg-white dark:bg-slate-950">
+      <div className="flex min-w-0 flex-col gap-4 p-6 md:p-10 bg-white dark:bg-slate-950">
         <div className="flex justify-center gap-2 md:justify-start">
-          <Link href="/" className="flex items-center gap-1 font-bold">
+          <Link href={localePath('/', lang)} className="flex items-center gap-1 font-bold max-sm:min-h-11">
             <span className="text-xl text-gray-900 dark:text-white">AL Jadwal</span>
             <span className="text-xl text-blue-600">الجدول</span>
           </Link>
@@ -282,7 +293,7 @@ function VendorAuthContent() {
                 <button
                   type="button"
                   onClick={() => setMode('login')}
-                  className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-colors duration-300 ${
+                  className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 max-sm:min-h-11 rounded-lg text-sm font-semibold transition-colors duration-300 ${
                     mode === 'login' ? 'text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300'
                   }`}
                 >
@@ -293,7 +304,7 @@ function VendorAuthContent() {
                 <button
                   type="button"
                   onClick={() => setMode('register')}
-                  className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-colors duration-300 ${
+                  className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 max-sm:min-h-11 rounded-lg text-sm font-semibold transition-colors duration-300 ${
                     mode === 'register' ? 'text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300'
                   }`}
                 >
@@ -318,9 +329,10 @@ function VendorAuthContent() {
                     id="vendor-login-email"
                     name="email"
                     type="email"
+                    dir="ltr"
                     autoComplete="email"
                     required
-                    className={inputCls}
+                    className={`${inputCls} rtl:text-right`}
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -357,9 +369,11 @@ function VendorAuthContent() {
                     keeps the legal links one click away on every sign-in. */}
                 <p className="mt-4 text-center text-xs text-gray-500 dark:text-slate-500">
                   {t('vendor.loginAgreeNote')}{' '}
-                  <Link href="/terms" className="underline hover:text-gray-700 dark:hover:text-slate-300">{t('terms.title')}</Link>
-                  {' '}{t('auth.and')}{' '}
-                  <Link href="/privacy" className="underline hover:text-gray-700 dark:hover:text-slate-300">{t('privacy.title')}</Link>
+                  <span className={`${legalLinks} max-sm:justify-center`}>
+                    <Link href={localePath('/terms', lang)} className={`underline hover:text-gray-700 dark:hover:text-slate-300 ${legalLinkTap}`}>{t('terms.title')}</Link>
+                    {' '}{t('auth.and')}{' '}
+                    <Link href={localePath('/privacy', lang)} className={`underline hover:text-gray-700 dark:hover:text-slate-300 ${legalLinkTap}`}>{t('privacy.title')}</Link>
+                  </span>
                 </p>
               </form>
             )}
@@ -375,30 +389,31 @@ function VendorAuthContent() {
 
                 {/* Account Details */}
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-2 ms-0.5">{t('vendor.accountDetails')}</p>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider rtl:tracking-normal mb-2 ms-0.5">{t('vendor.accountDetails')}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <input name="fullName" type="text" maxLength={100} placeholder={t('auth.fullName')} className={`${inputCls} ${fieldErrors.fullName ? '!border-red-500' : ''}`} />
                       {fieldErrors.fullName && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.fullName}</p>}
                     </div>
                     <div>
-                      <input name="email" type="email" maxLength={254} placeholder={t('auth.emailAddress')} className={`${inputCls} ${fieldErrors.email ? '!border-red-500' : ''}`} />
+                      <input name="email" type="email" dir="ltr" maxLength={254} placeholder={t('auth.emailAddress')} className={`${inputCls} rtl:text-right ${fieldErrors.email ? '!border-red-500' : ''}`} />
                       {fieldErrors.email && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.email}</p>}
                     </div>
                     <div>
-                      <input name="phone" type="tel" placeholder={t('auth.phone')} maxLength={20} className={`${inputCls} ${fieldErrors.phone ? '!border-red-500' : ''}`} />
+                      {/* dir="ltr": a number keeps its "+" in front on the Arabic page. */}
+                      <input name="phone" type="tel" dir="ltr" placeholder={t('auth.phone')} maxLength={20} className={`${inputCls} rtl:text-right ${fieldErrors.phone ? '!border-red-500' : ''}`} />
                       {fieldErrors.phone && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.phone}</p>}
                     </div>
                     <div>
                       <input name="password" type="password" minLength={8} maxLength={128} placeholder={t('auth.passwordHint')} value={pwValue} onChange={(e) => setPwValue(e.target.value)} className={`${inputCls} ${fieldErrors.password ? '!border-red-500' : ''}`} />
                       {fieldErrors.password && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.password}</p>}
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <input name="confirmPassword" type="password" minLength={8} maxLength={128} placeholder={t('auth.confirmPassword')} className={`${inputCls} ${fieldErrors.confirmPassword ? '!border-red-500' : ''}`} />
                       {fieldErrors.confirmPassword && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.confirmPassword}</p>}
                     </div>
                     {pwValue && (
-                      <div className="col-span-2">
+                      <div className="sm:col-span-2">
                         <PasswordStrengthMeter password={pwValue} identityParts={[businessNameEn]} />
                       </div>
                     )}
@@ -407,8 +422,8 @@ function VendorAuthContent() {
 
                 {/* Business Details */}
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-2 ms-0.5">{t('vendor.businessDetails')}</p>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider rtl:tracking-normal mb-2 ms-0.5">{t('vendor.businessDetails')}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <input name="businessNameEn" type="text" maxLength={200} placeholder={t('vendor.businessNameEn')} value={businessNameEn} onChange={(e) => handleBusinessNameChange(e.target.value)} className={`${inputCls} ${fieldErrors.businessNameEn ? '!border-red-500' : ''}`} />
                       {fieldErrors.businessNameEn && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.businessNameEn}</p>}
@@ -422,10 +437,10 @@ function VendorAuthContent() {
                       {fieldErrors.businessId && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.businessId}</p>}
                     </div>
                     <div>
-                      <input name="slug" type="text" maxLength={60} placeholder={t('vendor.slugHint')} value={slug} readOnly aria-readonly="true" tabIndex={-1} title="Auto-generated from your business name" className={`${inputCls} cursor-not-allowed bg-gray-100 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 ${fieldErrors.slug ? '!border-red-500' : ''}`} />
+                      <input name="slug" type="text" maxLength={60} placeholder={t('vendor.slugHint')} value={slug} readOnly aria-readonly="true" tabIndex={-1} title={t('vendorSignup.slugAutoHint')} className={`${inputCls} cursor-not-allowed bg-gray-100 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 ${fieldErrors.slug ? '!border-red-500' : ''}`} />
                       {fieldErrors.slug && <p className="text-xs text-red-500 mt-1 ms-0.5">{fieldErrors.slug}</p>}
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <input type="hidden" name="countryId" value={countryId} readOnly />
                       <CustomSelect
                         options={countries?.map((c) => ({ value: c.id, label: `${localized(c, 'name')} (${c.isoCode})` })) ?? []}
@@ -439,12 +454,30 @@ function VendorAuthContent() {
                   </div>
                 </div>
 
-                {/* Honeypot — hidden CSS-offscreen + aria-hidden + tabIndex=-1 +
+                {/* Honeypot — visually hidden + aria-hidden + tabIndex=-1 +
                     autocomplete=off so password managers + screen readers + humans
                     skip it. Naive bots that auto-fill every input WILL fill it;
                     backend treats any non-empty value as a silent bot signup
-                    (see register-vendor honeypot in auth.service.ts). */}
-                <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}>
+                    (see register-vendor honeypot in auth.service.ts).
+                    Hidden in place (1x1px, clipped) and not parked at
+                    left:-9999px: an Arabic page scrolls towards the left, so
+                    that offset made the page 10,000px wide. */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    margin: '-1px',
+                    padding: 0,
+                    overflow: 'hidden',
+                    clip: 'rect(0, 0, 0, 0)',
+                    clipPath: 'inset(50%)',
+                    whiteSpace: 'nowrap',
+                    border: 0,
+                    pointerEvents: 'none',
+                  }}
+                >
                   <label htmlFor="register-vendor-website">Leave this field blank</label>
                   <input
                     id="register-vendor-website"
@@ -459,7 +492,7 @@ function VendorAuthContent() {
                     until the checkbox is ticked AND handleRegister also
                     re-asserts the value as defence in depth. */}
                 <div>
-                  <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-slate-300 cursor-pointer">
+                  <label className="flex items-start max-sm:items-center gap-3 max-sm:min-h-11 text-sm text-gray-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={agreedTerms}
@@ -472,13 +505,15 @@ function VendorAuthContent() {
                           });
                         }
                       }}
-                      className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      className="mt-0.5 max-sm:mt-0 h-4 w-4 max-sm:h-6 max-sm:w-6 shrink-0 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
                     <span>
                       {t('vendor.agreeTerms')}{' '}
-                      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline hover:text-blue-700 dark:hover:text-blue-300">{t('terms.title')}</Link>
-                      {' '}{t('auth.and')}{' '}
-                      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline hover:text-blue-700 dark:hover:text-blue-300">{t('privacy.title')}</Link>
+                      <span className={legalLinks}>
+                        <Link href={localePath('/terms', lang)} target="_blank" rel="noopener noreferrer" className={`text-blue-600 dark:text-blue-400 underline hover:text-blue-700 dark:hover:text-blue-300 ${legalLinkTap}`}>{t('terms.title')}</Link>
+                        {' '}{t('auth.and')}{' '}
+                        <Link href={localePath('/privacy', lang)} target="_blank" rel="noopener noreferrer" className={`text-blue-600 dark:text-blue-400 underline hover:text-blue-700 dark:hover:text-blue-300 ${legalLinkTap}`}>{t('privacy.title')}</Link>
+                      </span>
                     </span>
                   </label>
                   {fieldErrors.agreedTerms && (

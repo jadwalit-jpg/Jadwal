@@ -202,8 +202,21 @@
     "finalAfterDates": "Final total calculated after selecting dates",
     "instantConfirmation": "Instant confirmation",
     "openMapLink": "Open the map link",
-    "addressLink": "Map link",
-    "cantBookAdmin": "Admins can't book"
+    "cantBookAdmin": "Admins can't book",
+    "durationHours_one": "{{count}}h",
+    "durationHours_other": "{{count}}h",
+    "durationNights_one": "{{count}} night",
+    "durationNights_other": "{{count}} nights",
+    "minutesShort": "{{minutes}}m",
+    "cantBookVendor": "Vendors can't book",
+    "imageNumber": "Image {{n}}",
+    "mapZoomIn": "Zoom in",
+    "mapZoomOut": "Zoom out",
+    "mapLabelAt": "Map showing location at {{lat}}, {{lng}}",
+    "reviewsCount_one": "{{n}} Review",
+    "reviewsCount_other": "{{n}} Reviews",
+    "peopleCount_one": "{{count}} person",
+    "peopleCount_other": "{{count}} people"
   },
   "booking": {
     "myBookings": "My Bookings",
@@ -393,7 +406,12 @@
     "totalCount_one": "{{count}} booking",
     "totalCount_other": "{{count}} bookings",
     "hoursCount_one": "{{count}} hour",
-    "hoursCount_other": "{{count}} hours"
+    "hoursCount_other": "{{count}} hours",
+    "nightsCount_one": "{{count}} night",
+    "nightsCount_other": "{{count}} nights",
+    "voucherMin": "Min. {{amount}}",
+    "sectionErrorMessage": "We hit an unexpected error loading this booking page. Try again, or refresh the browser if the problem persists.",
+    "maxGuestsNote_one": "Maximum {{count}} guest"
   },
   "reviewAsk": {
     "pageTitle": "Rate your experience",
@@ -548,8 +566,6 @@
       "invalidResetLink": "Invalid reset link. Please request a new one."
     },
     "wrongPortal": "Please use the appropriate portal to sign in.",
-    "resendCooldownOneMinute": "Too many attempts. Please wait about a minute and try again.",
-    "resendCooldownMinutes": "Too many attempts. Please wait about {{n}} minutes and try again.",
     "registrationFailed": "Registration failed. Please try again.",
     "fullNamePlaceholder": "John Doe",
     "resetFailed": "Reset failed. The link may have expired.",
@@ -557,7 +573,11 @@
     "hidePassword": "Hide password",
     "noVerificationToken": "No verification token found in the link.",
     "verificationFailed": "Verification failed. The link may have expired.",
-    "confirmPasswordRequired": "Please confirm your password"
+    "confirmPasswordRequired": "Please confirm your password",
+    "resendCooldown_one": "Too many attempts. Please wait about a minute and try again.",
+    "resendCooldown_other": "Too many attempts. Please wait about {{count}} minutes and try again.",
+    "newVerificationLinkSent": "A new verification link has been sent.",
+    "newPasswordHint": "A-Z, a-z, 0-9, min 8 chars"
   },
   "profile": {
     "title": "My Profile",
@@ -614,7 +634,9 @@
     "percentOff": "{{value}}% OFF",
     "upTo": "Up to {{amount}}",
     "fixedOff": "{{amount}} OFF",
-    "minOrderAmount": "Min. order: {{amount}}"
+    "minOrderAmount": "Min. order: {{amount}}",
+    "daysLeftCount_one": "{{count}} day left",
+    "daysLeftCount_other": "{{count}} days left"
   },
   "contactPage": {
     "title": "Get in touch",
@@ -714,7 +736,36 @@
     "tryAgain": "Try Again",
     "backToBookings": "Back to My Bookings",
     "errorTitle": "Payment page error",
-    "errorDesc": "We couldn't render this payment page. Your booking and any in-flight payment status are unaffected. Try again, or check \"My Bookings\" to see the latest state."
+    "errorDesc": "We couldn't render this payment page. Your booking and any in-flight payment status are unaffected. Try again, or check \"My Bookings\" to see the latest state.",
+    "reasons": {
+      "notVerified": "Payment could not be verified",
+      "previouslyDeclined": "Payment was previously declined",
+      "cancelledRefund": "This booking was cancelled before payment completed. Your payment will be refunded.",
+      "timedOut": "Transaction timed out. Please try again.",
+      "tryLater": "Unable to process your request at the moment. Please try again later.",
+      "accountInactive": "The account is inactive. Please contact your bank.",
+      "accountClosed": "The account is closed. Please use a different card.",
+      "invalidAmount": "Invalid amount. Please try again.",
+      "cardInactive": "Your card is inactive. Please contact your bank.",
+      "verificationFailed": "Verification failed. Please check your details and try again.",
+      "detailsMismatch": "Details do not match. Please check and try again.",
+      "cardExpired": "Your card has expired. Please use a different card.",
+      "pinAttempts": "Maximum PIN attempts exceeded. Please try again later.",
+      "insufficientBalance": "Insufficient balance. Please use a different payment method.",
+      "detailsIncorrect": "The details entered are incorrect. Please try again.",
+      "limitExceeded": "Transaction limit exceeded. Please contact your bank.",
+      "invalidAccount": "Invalid account details. Please check and try again.",
+      "codeLength": "Invalid verification code length. Please try again.",
+      "accountBlocked": "Your account is blocked. Please contact your bank.",
+      "accountDormant": "Your account is dormant. Please contact your bank.",
+      "codeExpired": "Verification code has expired. Please try again.",
+      "invalidOtp": "Invalid OTP entered. Please try again.",
+      "activateEcommerce": "Please activate your e-commerce service with your bank.",
+      "insufficientFunds": "Insufficient funds. Please try a different card.",
+      "dailyLimit": "Daily transaction limit reached. Please try again tomorrow.",
+      "activateLocalPayments": "Please activate your local payment service with your bank.",
+      "security": "Transaction was declined for security reasons."
+    }
   },
   "terms": {
     "title": "Terms of Service",
@@ -960,7 +1011,10 @@
     "nearbyActive": "Sorted by distance",
     "allCountries": "All Countries",
     "errorTitle": "Couldn't load this listing",
-    "errorMessage": "Something went wrong while loading these results. Try again, or browse a different category."
+    "errorMessage": "Something went wrong while loading these results. Try again, or browse a different category.",
+    "hoursCount_one": "{{count}} hr",
+    "hoursCount_other": "{{count}} hrs",
+    "resultsFound_one": "{{count}} activity found"
   },
   "loyalty": {
     "title": "Loyalty Points",
@@ -988,7 +1042,8 @@
     "wanasa": "WANASA",
     "wanasaPoints": "Wanasa points",
     "earnToRedeem": "Earn points on every booking.",
-    "worthAmount": "Worth {{amount}}"
+    "worthAmount": "Worth {{amount}}",
+    "partialPointsSave": "Use your {{have}} points · save {{amount}}, pay the rest"
   },
   "error": {
     "title": "Something went wrong",
@@ -998,7 +1053,12 @@
     "goHome": "Go home",
     "notFoundTitle": "Page not found",
     "boundaryMessage": "We hit an unexpected error and have logged it for review. You can try again or reload the page.",
-    "reload": "Reload page"
+    "reload": "Reload page",
+    "accountTitle": "Account section error",
+    "accountMessage": "We hit an unexpected error loading this account page. Try again, or refresh the browser if the problem persists.",
+    "activityTitle": "Couldn't load this activity",
+    "activityMessage": "Something went wrong while loading this activity. Try again, or pick a different one from the catalog.",
+    "bookingsTitle": "Bookings section error"
   },
   "common": {
     "loading": "Loading...",
@@ -1026,7 +1086,8 @@
     "cancelling": "Cancelling…",
     "submitting": "Submitting…",
     "comingSoon": "Coming Soon",
-    "submit": "Submit"
+    "submit": "Submit",
+    "previous": "Previous"
   },
   "status": {
     "booking": {
@@ -1134,8 +1195,6 @@
       "ACCOUNT_DEACTIVATED": "Your account has been deactivated. Please contact support.",
       "RESET_LINK_INVALID": "Invalid or expired reset link",
       "VERIFY_LINK_INVALID": "Invalid or expired verification link. Please request a new one.",
-      "CURRENT_PASSWORD_INCORRECT": "Current password is incorrect",
-      "GOOGLE_ACCOUNT_NO_PASSWORD": "This account was created with Google. Use Forgot password to set a password first.",
       "PHONE_TAKEN": "Please use a different phone number",
       "SESSION_EXPIRED": "Your session has expired. Please sign in again.",
       "ACCOUNT_NOT_FOUND": "Account not found",

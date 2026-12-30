@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 export interface HourRangePickerSlot {
@@ -36,6 +37,8 @@ export interface HourRangePickerProps {
     hint?: string;
     blocked?: string;
     blockedLegend?: string;
+    /** Screen-reader name of the grid of times. */
+    ariaLabel?: string;
   };
 }
 
@@ -71,9 +74,20 @@ export function HourRangePicker({
   end,
   onChange,
   onBlockedAttempt,
-  formatTime,
+  formatTime: formatTimeProp,
   labels,
 }: HourRangePickerProps) {
+  const { t } = useTranslation();
+  // The page's formatter may print the Latin "AM" / "PM". Show the marker of
+  // the page language instead ("ص" / "م" in Arabic); English is unchanged, and
+  // a formatter that already prints the local marker passes through.
+  const formatTime = useCallback(
+    (hhmm: string) =>
+      formatTimeProp(hhmm).replace(/\b(AM|PM)\b/, (marker) =>
+        marker === 'AM' ? t('time.am', { defaultValue: 'AM' }) : t('time.pm', { defaultValue: 'PM' }),
+      ),
+    [formatTimeProp, t],
+  );
   const [hoverHour, setHoverHour] = useState<string | null>(null);
   // Hour currently playing the "earthquake" shake after a blocked tap.
   const [shakeHour, setShakeHour] = useState<string | null>(null);
@@ -238,30 +252,35 @@ export function HourRangePicker({
     [start, startM, isValidStart, isValidEnd, unitMins, checkOutMins, onChange],
   );
 
-  // Single-line summary of the current selection.
+  // Single-line summary of the current selection: "3:30 PM — 5:30 PM · 2h",
+  // with the length in the page language ("2 ساعة"). The fallbacks here and
+  // below are for a caller that passes no labels; they follow the language too.
   const hintLine =
     start && end
-      ? `${formatTime(start)} — ${formatTime(end)}  ·  ${(toMinutes(end) - toMinutes(start)) / 60}h`
-      : (labels?.selectStart ?? 'Tap an hour to start');
+      ? `${formatTime(start)} — ${formatTime(end)}  ·  ${t('booking.hoursShort', { hours: (toMinutes(end) - toMinutes(start)) / 60, defaultValue: '{{hours}}h' })}`
+      : (labels?.selectStart ?? t('booking.selectStartTime', { hours: durationValue, defaultValue: 'Tap an hour to start — the next {{hours}}h are auto-selected' }));
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between text-xs">
-        <span className="text-gray-500 dark:text-slate-400">{hintLine}</span>
+      {/* max-sm:min-h-11: the row is as tall as the 44px Clear button on a
+          phone whether or not the button is there, so the times below do not
+          jump when a time is picked. */}
+      <div className="mb-3 flex items-center justify-between gap-3 max-sm:min-h-11 text-xs">
+        <span className="min-w-0 text-gray-500 dark:text-slate-400">{hintLine}</span>
         {(start || end) && (
           <button
             type="button"
             onClick={() => onChange(null, null)}
-            className="text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 font-medium"
+            className="shrink-0 max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:px-2 max-sm:-me-2 text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 font-medium"
           >
-            {labels?.clear ?? 'Clear'}
+            {labels?.clear ?? t('booking.clear', { defaultValue: 'Clear' })}
           </button>
         )}
       </div>
 
       <div
         role="grid"
-        aria-label="Hour range picker"
+        aria-label={labels?.ariaLabel ?? t('booking.hourPickerLabel', { defaultValue: 'Hour range picker' })}
         className="flex flex-wrap gap-1.5"
         onMouseLeave={() => setHoverHour(null)}
       >
@@ -337,10 +356,10 @@ export function HourRangePicker({
               }}
               onMouseEnter={() => setHoverHour(hh)}
               onFocus={() => setHoverHour(hh)}
-              aria-label={isLocked ? `${formatTime(hh)} — ${labels?.blocked ?? 'blocked by host'}` : formatTime(hh)}
+              aria-label={isLocked ? `${formatTime(hh)} — ${labels?.blocked ?? t('booking.slotBlocked', { defaultValue: 'blocked by host' })}` : formatTime(hh)}
               aria-pressed={isStart || isEnd}
               className={cn(
-                'min-w-[62px] px-3 py-2.5 rounded-lg border-2 text-sm font-semibold tabular-nums transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
+                'min-w-[62px] max-sm:min-h-11 px-3 py-2.5 rounded-lg border-2 text-sm font-semibold tabular-nums transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
                 // Selected start/end — solid blue circle look
                 (isStart || isEnd) &&
                   'border-sky-500 bg-sky-500 text-white shadow-md shadow-sky-500/25',
@@ -377,7 +396,11 @@ export function HourRangePicker({
 
       <p className="mt-3 text-[11px] text-gray-400 dark:text-slate-500">
         {labels?.hint ??
-          `Minimum ${durationValue}h. Tap a later hour to extend. Closing time: ${formatTime(checkOutTime)}.`}
+          t('booking.hourRangeHint', {
+            hours: durationValue,
+            closing: formatTime(checkOutTime),
+            defaultValue: 'Minimum {{hours}}h. Tap a later hour to extend. Closing: {{closing}}.',
+          })}
       </p>
     </div>
   );

@@ -16,6 +16,7 @@ jest.mock('@/lib/api', () => ({
 }));
 
 import Footer from '@/components/footer';
+import api from '@/lib/api';
 import { LandingNavProvider, type LandingNavItem } from '@/context/landing-nav-context';
 import { landingNavItems } from '@/lib/landing-nav';
 import { __mock as navigation } from '../__mocks__/next-navigation';
@@ -62,6 +63,46 @@ describe('<Footer />', () => {
     // footer's main section is within a <footer> landmark
     const footer = screen.getByRole('contentinfo');
     expect(footer).toBeInTheDocument();
+  });
+
+  describe('phone layout and Arabic', () => {
+    it('every link and the cookie button is a 44px row on phones only', () => {
+      render(wrap(<Footer />));
+      const footer = screen.getByRole('contentinfo');
+      const targets = Array.from(footer.querySelectorAll<HTMLElement>('a, button'));
+      expect(targets.length).toBeGreaterThanOrEqual(11);
+      const short = targets
+        .filter((el) => !el.className.split(' ').includes('max-sm:min-h-11'))
+        .map((el) => el.textContent);
+      expect(short).toEqual([]);
+      // Phone-only: no unprefixed min-height that would change the desktop footer.
+      expect(targets.filter((el) => el.className.split(' ').includes('min-h-11'))).toEqual([]);
+    });
+
+    it('keeps the copyright line above the floating WhatsApp button on phones', () => {
+      render(wrap(<Footer />));
+      const inner = screen.getByRole('contentinfo').firstElementChild as HTMLElement;
+      // 48px button + its bottom offset (1rem or the home-indicator inset) + 12px.
+      expect(inner.className).toContain('max-sm:pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+3.75rem)]');
+      // The desktop padding is untouched.
+      expect(inner.className.split(' ')).toContain('py-16');
+    });
+
+    it('phone number, email and Instagram handle read left to right inside Arabic', async () => {
+      mockLang = 'ar';
+      navigation.pathname = '/ar';
+      (api.get as jest.Mock).mockResolvedValueOnce({
+        data: { platformName: 'AL Jadwal', supportEmail: 'support@jadwal.qa', supportPhone: '+974 7749 9399', aboutText: null },
+      });
+      render(wrap(<Footer />));
+      // Without dir=ltr Arabic shows "9399 7749 974+" and "jadwal.qtr@".
+      expect(await screen.findByText('+974 7749 9399')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('support@jadwal.qa')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('@jadwal.qtr')).toHaveAttribute('dir', 'ltr');
+      // The links themselves are unchanged.
+      expect(screen.getByText('+974 7749 9399').closest('a')).toHaveAttribute('href', 'tel:+97477499399');
+      expect(screen.getByText('support@jadwal.qa').closest('a')).toHaveAttribute('href', 'mailto:support@jadwal.qa');
+    });
   });
 
   describe('Explore column', () => {

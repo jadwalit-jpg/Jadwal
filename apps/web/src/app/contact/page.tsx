@@ -161,7 +161,10 @@ function ContactCard({
       </div>
       <div className="min-w-0">
         <p className="text-xs font-medium text-gray-500 dark:text-slate-400">{label}</p>
-        <p className="text-sm text-gray-900 dark:text-white mt-0.5 truncate">{value}</p>
+        {/* Every value here is an email, a phone number or a handle: it reads
+            left to right in Arabic too (dir="ltr", kept on the right), and on
+            phones it wraps instead of being cut off with "…". */}
+        <p dir="ltr" className="user-text text-sm text-gray-900 dark:text-white mt-0.5 rtl:text-right sm:truncate">{value}</p>
       </div>
     </a>
   );

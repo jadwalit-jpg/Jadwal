@@ -348,6 +348,18 @@ body:has([data-customer-ui]) {
     bottom: max(1.5rem, env(safe-area-inset-bottom, 0px), calc(var(--jadwal-bottom-bar, 0px) + 0.75rem));
   }
 }
+/* For a page whose bottom bar is position:fixed (it covers the page instead
+   of taking room in it): the end of the page gets as much room as the bar is
+   tall, so the last lines can be scrolled into view above it. The bar's own
+   height already includes its safe-area padding. */
+.jadwal-bar-clearance {
+  padding-bottom: calc(var(--jadwal-bottom-bar, 0px) + 1rem);
+}
+/* The inside of a bottom bar: its usual padding, or the iPhone home
+   indicator's height when that is larger. */
+.jadwal-bar-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
 
 /* ──────────────────────────────────────────────────────────────
    Shared utilities for the new design system

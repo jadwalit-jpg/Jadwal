@@ -21,10 +21,14 @@ const playfair = Playfair_Display({
   display: 'swap',
 });
 
+// 600 and 700 are for the Arabic page (/ar/redsea): its headings are semibold
+// and its labels bold. Without these weights the browser thickens the 500
+// itself, which smears Arabic letters. All four weights are one variable font
+// file, so there is nothing more to download.
 const naskh = Noto_Naskh_Arabic({
   variable: '--font-redsea-ar',
   subsets: ['arabic'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600', '700'],
   display: 'swap',
 });
 

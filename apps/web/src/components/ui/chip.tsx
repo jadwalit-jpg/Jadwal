@@ -11,9 +11,12 @@ export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
 }
 
+// `cphone:` = phones on customer pages only (globals.css): a chip is a button,
+// so there it is 44px to tap, as in ui/button. Staff screens and wider screens
+// keep the compact sizes.
 const sizeClass: Record<Size, string> = {
-  sm: 'h-[26px] px-[10px] text-[12px] rounded-[7px] gap-1.5',
-  md: 'h-[32px] px-3 text-[13px] rounded-[8px] gap-1.5',
+  sm: 'h-[26px] cphone:h-11 cphone:min-w-11 px-[10px] text-[12px] rounded-[7px] gap-1.5',
+  md: 'h-[32px] cphone:h-11 cphone:min-w-11 px-3 text-[13px] rounded-[8px] gap-1.5',
 };
 
 export const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
@@ -26,7 +29,7 @@ export const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
       type={type}
       aria-pressed={active}
       className={cn(
-        'inline-flex items-center font-medium tracking-[-0.1px] whitespace-nowrap border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40',
+        'inline-flex items-center cphone:justify-center font-medium tracking-[-0.1px] whitespace-nowrap border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-primary/40',
         active
           ? 'bg-jadwal-primary text-jadwal-on-primary border-jadwal-primary'
           : 'bg-jadwal-surface-muted text-jadwal-text border-jadwal-border-subtle hover:border-jadwal-border-strong',

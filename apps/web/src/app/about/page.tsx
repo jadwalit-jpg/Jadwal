@@ -88,23 +88,25 @@ export default function AboutPage() {
                 {platform.supportEmail && (
                   <a
                     href={`mailto:${platform.supportEmail}`}
-                    className="flex items-center gap-3 text-sm text-gray-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    className="flex min-w-0 max-w-full items-center gap-3 text-sm text-gray-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:min-h-11"
                   >
                     <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
                       <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
-                    {platform.supportEmail}
+                    {/* A long address wraps inside the card instead of pushing past it. */}
+                    <span dir="ltr" className="user-text">{platform.supportEmail}</span>
                   </a>
                 )}
                 {platform.supportPhone && (
                   <a
                     href={`tel:${platform.supportPhone.replace(/\s/g, '')}`}
-                    className="flex items-center gap-3 text-sm text-gray-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    className="flex items-center gap-3 text-sm text-gray-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors max-sm:min-h-11"
                   >
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
                       <Phone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    {platform.supportPhone}
+                    {/* dir="ltr": in Arabic the number's groups would swap and the "+" move to the end. */}
+                    <span dir="ltr">{platform.supportPhone}</span>
                   </a>
                 )}
               </div>

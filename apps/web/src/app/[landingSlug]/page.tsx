@@ -219,7 +219,7 @@ export default async function LandingPage({
         {/* Hero */}
         <section className="bg-jadwal-surface border-b border-jadwal-border-subtle">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-12 md:pt-28 md:pb-16">
-            <h1 className="text-3xl md:text-4xl font-bold text-jadwal-text tracking-tight text-start">
+            <h1 className="text-3xl md:text-4xl font-bold text-jadwal-text ltr:tracking-tight text-start">
               {copy.h1}
             </h1>
             <p className="mt-3 max-w-3xl text-jadwal-text-muted leading-relaxed text-start">
@@ -264,7 +264,7 @@ export default async function LandingPage({
               </p>
               <Link
                 href={localePath('/explore', lang)}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-jadwal-accent px-5 py-2.5 text-sm font-semibold text-white"
+                className="mt-4 inline-flex items-center gap-2 max-sm:min-h-11 rounded-xl bg-jadwal-accent px-5 py-2.5 text-sm font-semibold text-white"
               >
                 {isAr ? 'تصفّح الكل' : 'Browse all activities'}
                 <ArrowRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
@@ -274,7 +274,9 @@ export default async function LandingPage({
         </section>
 
         {/* FAQ (ad landing pages). Native <details> — no JS, readable by
-            crawlers, keyboard accessible. Omitted for a language without copy. */}
+            crawlers, keyboard accessible. Omitted for a language without copy.
+            The padding is on <summary>, so the whole row opens the answer,
+            not only the line of text. */}
         {faq.length > 0 && (
           <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14">
             <div className="max-w-3xl">
@@ -283,12 +285,12 @@ export default async function LandingPage({
             </h2>
             <div className="divide-y divide-jadwal-border-subtle rounded-2xl border border-jadwal-border-subtle bg-jadwal-surface">
               {faq.map((f) => (
-                <details key={f.q} className="group px-5 py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-jadwal-text text-start [&::-webkit-details-marker]:hidden">
-                    {f.q}
-                    <span aria-hidden="true" className="text-jadwal-text-muted transition-transform group-open:rotate-45 text-xl leading-none">+</span>
+                <details key={f.q} className="group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-jadwal-text text-start [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">{f.q}</span>
+                    <span aria-hidden="true" className="shrink-0 text-jadwal-text-muted transition-transform group-open:rotate-45 text-xl leading-none">+</span>
                   </summary>
-                  <p className="mt-3 text-jadwal-text-muted leading-relaxed text-start">{f.a}</p>
+                  <p className="-mt-1 px-5 pb-4 text-jadwal-text-muted leading-relaxed text-start">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -307,10 +309,10 @@ export default async function LandingPage({
                 <Link
                   key={r.slug}
                   href={localePath(`/${r.slug}`, lang)}
-                  className="inline-flex items-center gap-2 rounded-full border border-jadwal-border-subtle bg-jadwal-surface px-4 py-2 text-sm font-medium text-jadwal-text hover:border-jadwal-accent transition-colors"
+                  className="inline-flex items-center gap-2 max-sm:min-h-11 max-w-full rounded-full border border-jadwal-border-subtle bg-jadwal-surface px-4 py-2 text-sm font-medium text-jadwal-text hover:border-jadwal-accent transition-colors"
                 >
                   {landingCopy(r, lang).h1}
-                  <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100 opacity-60" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100 opacity-60" aria-hidden="true" />
                 </Link>
               ))}
             </div>

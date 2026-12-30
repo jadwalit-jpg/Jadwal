@@ -15,12 +15,13 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { sanitize, validateEmail, validatePassword, validateFullName, validatePhone } from '@/lib/validation';
+import { sanitize, validateEmail, validatePassword, validateFullName, validatePhone, validationMessage } from '@/lib/validation';
 import { fbTrack } from '@/lib/fb-pixel';
 import PasswordStrengthMeter from '@/components/password-strength-meter';
 import { evaluatePassword } from '@/lib/password-strength';
 import { getApiError } from '@/lib/api-error';
 import api, { API_BASE } from '@/lib/api';
+import { localePath } from '@/lib/locale-path';
 
 function GoogleIcon() {
   return (
@@ -33,8 +34,15 @@ function GoogleIcon() {
   );
 }
 
+// The Terms and Privacy links sit inside the tappable consent label, where a
+// near miss ticks the box instead of opening the page. On phones the consent
+// lines are spaced out (leading-7 on the text) and each link is as tall as its
+// line, lying on top of the label, without reaching into the line above or below.
+const consentLinkClass =
+  'underline text-blue-400 hover:text-blue-300 max-sm:relative max-sm:py-1.5';
+
 export default function RegisterForm() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,6 +63,10 @@ export default function RegisterForm() {
 
   const { user, loading } = useAuth();
   const router = useRouter();
+  // This page has no /ar address: its language is the saved choice. Links to
+  // public pages (home, Terms, Privacy) keep that language in their address.
+  const isArabic = i18n.language?.toLowerCase().startsWith('ar');
+  const lang = isArabic ? 'ar' : 'en';
 
   useEffect(() => {
     if (!loading && user) router.push('/');
@@ -65,23 +77,21 @@ export default function RegisterForm() {
     setError('');
 
     const nameCheck = validateFullName(fullName);
-    if (!nameCheck.valid) { setError(nameCheck.error); return; }
+    if (!nameCheck.valid) { setError(validationMessage(nameCheck, t)); return; }
 
     const emailCheck = validateEmail(email);
-    if (!emailCheck.valid) { setError(emailCheck.error); return; }
+    if (!emailCheck.valid) { setError(validationMessage(emailCheck, t)); return; }
 
     const pwCheck = validatePassword(password);
-    if (!pwCheck.valid) { setError(pwCheck.error); return; }
+    if (!pwCheck.valid) { setError(validationMessage(pwCheck, t)); return; }
 
     // Same zxcvbn strength gate as the server — catch a weak password here with a
     // clear reason instead of an opaque prod 400.
     const strength = await evaluatePassword(password, [email, fullName, phone]);
     if (!strength.ok) {
-      setError(
-        strength.warning ||
-        strength.suggestions[0] ||
-        t('auth.passwordStrength.tooWeak', { defaultValue: 'Password is too weak. Use a longer, less common password.' }),
-      );
+      const tooWeak = t('auth.passwordStrength.tooWeak', { defaultValue: 'Password is too weak. Use a longer, less common password.' });
+      // zxcvbn's own reason exists in English only: Arabic gets the translated sentence.
+      setError(isArabic ? tooWeak : strength.warning || strength.suggestions[0] || tooWeak);
       return;
     }
 
@@ -92,7 +102,7 @@ export default function RegisterForm() {
 
     if (phone) {
       const phoneCheck = validatePhone(phone);
-      if (!phoneCheck.valid) { setError(phoneCheck.error); return; }
+      if (!phoneCheck.valid) { setError(validationMessage(phoneCheck, t)); return; }
     }
 
     if (!termsAccepted) {
@@ -119,7 +129,7 @@ export default function RegisterForm() {
       fbTrack('CompleteRegistration');
       setPendingEmail(sanitize(email));
     } catch (err: unknown) {
-      setError(getApiError(err, 'Registration failed. Please try again.'));
+      setError(getApiError(err, t('auth.registrationFailed')));
     } finally {
       setIsSubmitting(false);
     }
@@ -130,7 +140,7 @@ export default function RegisterForm() {
     setResendMessage('');
     try {
       await api.post('/auth/resend-verification', { email: pendingEmail });
-      setResendMessage('A new verification link has been sent.');
+      setResendMessage(t('auth.newVerificationLinkSent', { defaultValue: 'A new verification link has been sent.' }));
     } catch (err: unknown) {
       // 429 is the cooldown signal from the backend (only fires when the
       // server has already confirmed the email belongs to a pending user —
@@ -141,13 +151,16 @@ export default function RegisterForm() {
       const retryAfterSec = (err as { response?: { data?: { retryAfterSec?: number } } })?.response?.data?.retryAfterSec;
       if (status === 429 && typeof retryAfterSec === 'number' && retryAfterSec > 0) {
         const minutes = Math.ceil(retryAfterSec / 60);
+        // A plural key: Arabic has its own word forms for 2 and for 3 to 10 minutes.
         setResendMessage(
-          minutes <= 1
-            ? 'Too many attempts. Please wait about a minute and try again.'
-            : `Too many attempts. Please wait about ${minutes} minutes and try again.`,
+          t('auth.resendCooldown', {
+            count: minutes,
+            defaultValue_one: 'Too many attempts. Please wait about a minute and try again.',
+            defaultValue_other: 'Too many attempts. Please wait about {{count}} minutes and try again.',
+          }),
         );
       } else {
-        setResendMessage('Something went wrong. Please try again.');
+        setResendMessage(t('errors.COMMON.SERVER_ERROR'));
       }
     } finally {
       setResending(false);
@@ -169,23 +182,24 @@ export default function RegisterForm() {
           </svg>
         </div>
         <h2 className="text-xl font-bold text-white mb-2">{t('auth.checkInbox')}</h2>
-        <p className="text-sm text-white/40 mb-1">{t('auth.sentVerificationTo')}</p>
-        <p className="text-sm font-medium text-blue-400 mb-6">{pendingEmail}</p>
-        <p className="text-xs text-white/25 mb-6">{t('auth.linkExpires')}</p>
+        <p className="text-sm text-white/60 sm:text-white/40 mb-1">{t('auth.sentVerificationTo')}</p>
+        {/* A long address has nowhere to break: without user-text the card cut it off. */}
+        <p dir="ltr" className="user-text text-sm font-medium text-blue-400 mb-6">{pendingEmail}</p>
+        <p className="text-xs text-white/60 sm:text-white/25 mb-6">{t('auth.linkExpires')}</p>
 
         <div className="space-y-3">
           <button
             type="button"
             onClick={handleResend}
             disabled={resending}
-            className="w-full py-2.5 glass-btn text-sm text-white/60 hover:text-white/80 disabled:opacity-50"
+            className="w-full py-3 sm:py-2.5 glass-btn text-sm text-white/60 hover:text-white/80 disabled:opacity-50"
           >
             {resending ? t('auth.sending') : t('auth.resendVerification')}
           </button>
           {resendMessage && (
             <p className="text-xs text-emerald-400">{resendMessage}</p>
           )}
-          <Link href="/login" className="block text-center text-xs text-white/30 hover:text-white/50 transition-colors">
+          <Link href="/login" className="block text-center max-sm:min-h-11 max-sm:py-3 text-xs text-white/60 hover:text-white/80 sm:text-white/30 sm:hover:text-white/50 transition-colors">
             {t('auth.backToLogin')}
           </Link>
         </div>
@@ -197,9 +211,9 @@ export default function RegisterForm() {
     <>
       <div className="flex justify-center mb-8">
         <Link
-          href="/"
+          href={localePath('/', lang)}
           aria-label="AL Jadwal الجدول"
-          className="text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent"
+          className="-my-1.5 py-1.5 text-2xl font-bold tracking-tight bg-[linear-gradient(90deg,#F6B34B_0%,#F07D4C_18%,#E84D6E_38%,#8E58A3_58%,#2E9D93_78%,#3D98D1_100%)] bg-clip-text text-transparent"
         >
           AL Jadwal الجدول
         </Link>
@@ -207,7 +221,7 @@ export default function RegisterForm() {
 
       <div className="mb-6">
         <h1 className="text-xl font-bold text-white text-center mb-1">{t('auth.createAccount')}</h1>
-        <p className="text-sm text-white/40 text-center">{t('auth.startExploring')}</p>
+        <p className="text-sm text-white/60 sm:text-white/40 text-center">{t('auth.startExploring')}</p>
       </div>
 
       <button
@@ -241,7 +255,7 @@ export default function RegisterForm() {
             autoComplete="name"
             required
             maxLength={100}
-            placeholder="John Doe"
+            placeholder={t('auth.fullNamePlaceholder')}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45"
@@ -260,7 +274,10 @@ export default function RegisterForm() {
             placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45"
+            // An address reads left to right in Arabic too; without this a
+            // trailing "@" or "." jumps to the other side while typing.
+            dir="ltr"
+            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 rtl:text-right"
           />
         </div>
 
@@ -275,10 +292,17 @@ export default function RegisterForm() {
             minLength={8}
             maxLength={128}
             placeholder={t('auth.passwordHint')}
+            aria-describedby="register-password-hint"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45"
+            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 max-sm:placeholder:text-transparent sm:nth-last-2:mb-0"
           />
+          {/* Phones: fields are 16px there and the hint no longer fits inside
+              one, so it is shown under the field instead. From 640px up it is
+              hidden but still the last child, so space-y would put 6px under
+              the field: sm:nth-last-2:mb-0 on the field takes that away while
+              nothing but the hint follows it. */}
+          <p id="register-password-hint" className="sm:hidden text-xs text-white/60">{t('auth.passwordHint')}</p>
           {password && <PasswordStrengthMeter password={password} identityParts={[email, fullName, phone]} />}
         </div>
 
@@ -301,7 +325,7 @@ export default function RegisterForm() {
 
         <div className="space-y-1.5">
           <label htmlFor="register-phone" className="text-sm font-medium text-white/70 ms-0.5">
-            {t('auth.phone')} <span className="text-white/20">({t('auth.optional')})</span>
+            {t('auth.phone')} <span className="text-white/50 sm:text-white/20">({t('auth.optional')})</span>
           </label>
           <input
             id="register-phone"
@@ -312,7 +336,10 @@ export default function RegisterForm() {
             placeholder="+974 1234 5678"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45"
+            // A number reads left to right in Arabic too; without this the +
+            // and the digit groups swap sides.
+            dir="ltr"
+            className="glass-input w-full px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 rtl:text-right"
           />
         </div>
 
@@ -342,11 +369,11 @@ export default function RegisterForm() {
             onChange={(e) => setTermsAccepted(e.target.checked)}
             className="mt-0.5 h-5 w-5 shrink-0 rounded border border-white/40 bg-white/10 accent-blue-600"
           />
-          <span>
+          <span className="max-sm:leading-7">
             {t('auth.agreeTermsCheckbox', 'I agree to the')}{' '}
-            <Link href="/terms" className="underline text-blue-400 hover:text-blue-300">{t('terms.title')}</Link>
+            <Link href={localePath('/terms', lang)} className={consentLinkClass}>{t('terms.title')}</Link>
             {' '}{t('auth.and')}{' '}
-            <Link href="/privacy" className="underline text-blue-400 hover:text-blue-300">{t('privacy.title')}</Link>
+            <Link href={localePath('/privacy', lang)} className={consentLinkClass}>{t('privacy.title')}</Link>
             {' '}{t('auth.and18Plus', 'and confirm I am 18 or older')}
           </span>
         </label>
@@ -362,9 +389,9 @@ export default function RegisterForm() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-white/30">
+      <p className="mt-6 text-center text-sm text-white/60 sm:text-white/30">
         {t('auth.hasAccount')}{' '}
-        <Link href="/login" className="text-blue-400 font-semibold hover:text-blue-300 transition-colors">
+        <Link href="/login" className="inline-block min-h-11 -my-3 py-3 -mx-1 px-1 text-blue-400 font-semibold hover:text-blue-300 transition-colors">
           {t('auth.signInLink')}
         </Link>
       </p>

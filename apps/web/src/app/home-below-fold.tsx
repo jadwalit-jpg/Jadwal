@@ -40,6 +40,7 @@ import {
 
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { dateLocale } from '@/lib/date-locale';
 import { localized } from '@/lib/localize';
 import { useGeo } from '@/context/geo-context';
 import {
@@ -206,8 +207,10 @@ export default function HomeBelowFold() {
               budget, in one frame nobody ever sees.
               Reserving the row's own height means the collapse cannot move
               anything. Keep this in sync with ActivityCard's `size="fill"`
-              height (200px image + ~200px body). */}
-          <div className="min-h-[407px]">
+              height (200px image + ~200px body). On phones the card is taller
+              (14px small text, 44px View button), hence the larger number
+              below 640px; it equals the skeleton row there. */}
+          <div className="min-h-[440px] sm:min-h-[407px]">
           {/* ONE persistent row container (item 8, CLS). Featured now sits at
               the fold, so the old pattern — an InView placeholder swapped for a
               skeleton row, then for a different live-row element — became
@@ -306,7 +309,9 @@ export default function HomeBelowFold() {
                   type="button"
                   onClick={() => setTrendingExpanded((v) => !v)}
                   aria-expanded={trendingExpanded}
-                  className="inline-flex items-center gap-1.5 shrink-0 text-sm font-medium text-jadwal-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-accent rounded"
+                  // Phones: a 44px tap area around the one line of text; the
+                  // negative margins keep the text where it was.
+                  className="inline-flex items-center gap-1.5 shrink-0 max-sm:min-h-11 max-sm:-my-3 max-sm:px-2 max-sm:-mx-2 text-sm font-medium text-jadwal-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jadwal-accent rounded"
                 >
                   {trendingExpanded ? (
                     <>
@@ -324,8 +329,9 @@ export default function HomeBelowFold() {
             }
           />
           {/* Same reserved height, same reason as Featured above — this row
-              swaps skeleton -> live the same way and collapses identically. */}
-          <div className="min-h-[389px]">
+              swaps skeleton -> live the same way and collapses identically.
+              7px more on phones, where the card's small text is 14px. */}
+          <div className="min-h-[396px] sm:min-h-[389px]">
           {isDetecting || trendingLoading ? (
             <TrendingRowSkeleton />
           ) : trendingEvents.length > 0 ? (
@@ -382,7 +388,7 @@ export default function HomeBelowFold() {
                     </div>
                   ) : null}
                   <div className="p-[14px] flex flex-col gap-2">
-                    <h3 className="font-semibold text-jadwal-text text-[15px] tracking-[-0.2px] line-clamp-2 text-balance">
+                    <h3 className="user-text font-semibold text-jadwal-text text-[15px] ltr:tracking-[-0.2px] line-clamp-2 text-balance">
                       {localized(event, 'title')}
                     </h3>
                     {(() => {
@@ -390,7 +396,7 @@ export default function HomeBelowFold() {
                       if (!desc) return null;
                       return (
                       <>
-                        <p className="text-[13px] text-jadwal-text-muted leading-relaxed line-clamp-2">
+                        <p className="user-text text-[13px] text-jadwal-text-muted leading-relaxed line-clamp-2">
                           {desc}
                         </p>
                         {desc.length > READ_MORE_THRESHOLD ? (
@@ -399,11 +405,14 @@ export default function HomeBelowFold() {
                           // line-clamp above. Underline + accent color reads as a
                           // link; `text-start` keeps it left-aligned in LTR and
                           // right-aligned in RTL via the logical property.
+                          // Phones: a 44px tap area around the text; the negative
+                          // margin keeps the card the same height.
                           <button
                             type="button"
                             onClick={() => setOpenTrendingEvent(event)}
                             className="
                               self-start text-start
+                              max-sm:inline-flex max-sm:items-center max-sm:min-h-11 max-sm:-my-3 max-sm:pe-3
                               text-[12px] font-medium text-jadwal-accent
                               underline underline-offset-2 decoration-jadwal-accent/40
                               hover:decoration-jadwal-accent transition-colors
@@ -423,14 +432,14 @@ export default function HomeBelowFold() {
                       >
                         <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                         {new Date(event.eventDate).toLocaleDateString(
-                          isRtl ? 'ar-EG' : 'en-US',
+                          dateLocale(i18n.language),
                           { month: 'short', day: 'numeric', year: 'numeric' },
                         )}
                         {event.eventEndDate ? (
                           <>
                             {' – '}
                             {new Date(event.eventEndDate).toLocaleDateString(
-                              isRtl ? 'ar-EG' : 'en-US',
+                              dateLocale(i18n.language),
                               { month: 'short', day: 'numeric', year: 'numeric' },
                             )}
                           </>
@@ -503,8 +512,8 @@ export default function HomeBelowFold() {
       <section className="bg-jadwal-bg-soft">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 md:py-14">
           <div className="flex items-end justify-between mb-5 gap-3 flex-wrap">
-            <div>
-              <h2 className="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.6px] sm:tracking-[-0.8px] text-jadwal-text m-0 leading-[1.15]">
+            <div className="min-w-0">
+              <h2 className="font-display text-[22px] sm:text-[26px] font-semibold ltr:tracking-[-0.6px] sm:ltr:tracking-[-0.8px] text-jadwal-text m-0 leading-[1.15]">
                 {/* Reads as a sentence — "Near You in Doha" — instead of the
                     em-dash label ("Near You — Doha"). `nearYouIn` carries the
                     preposition so Arabic can order it correctly. */}
@@ -518,31 +527,35 @@ export default function HomeBelowFold() {
                 {t('home.nearYouSubtitle')}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            {/* These controls were hidden below 640px, so a phone had no way to
+                ask for "near me" or to open the full list from here. On phones
+                they are a row of their own under the title (the header wraps),
+                44px to tap; from 640px up nothing changes. */}
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-between">
               {locationStatus !== 'granted' && locationStatus !== 'requesting' ? (
                 <button
                   type="button"
                   onClick={requestLocation}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-4 h-10 text-sm font-semibold text-jadwal-on-primary bg-jadwal-primary hover:bg-jadwal-primary-hover rounded-xl transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 h-11 sm:h-10 text-sm font-semibold text-jadwal-on-primary bg-jadwal-primary hover:bg-jadwal-primary-hover rounded-xl transition-colors"
                 >
                   <MapPin className="h-4 w-4" aria-hidden="true" />
                   {t('home.findNearMe')}
                 </button>
               ) : null}
               {locationStatus === 'requesting' ? (
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-4 h-10 text-sm text-jadwal-text-muted">
+                <span className="inline-flex items-center gap-1.5 px-4 h-11 sm:h-10 text-sm text-jadwal-text-muted">
                   <MapPin className="h-4 w-4 animate-pulse" aria-hidden="true" />
                   {t('common.loading')}
                 </span>
               ) : null}
               {locationStatus === 'denied' ? (
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-jadwal-warning">
+                <span className="inline-flex items-center gap-1.5 text-xs text-jadwal-warning">
                   {t('home.locationDenied')}
                 </span>
               ) : null}
               <Link
                 href="/explore"
-                className="hidden sm:inline-flex items-center gap-1 text-sm font-medium text-jadwal-primary hover:underline"
+                className="inline-flex items-center gap-1 max-sm:min-h-11 max-sm:ms-auto text-sm font-medium text-jadwal-primary hover:underline"
               >
                 {t('home.viewAll')}
               </Link>
@@ -629,7 +642,7 @@ export default function HomeBelowFold() {
                   />
                 </div>
                 <div>
-                  <div className="text-[15px] font-semibold text-jadwal-text tracking-[-0.2px] mb-0.5">
+                  <div className="text-[15px] font-semibold text-jadwal-text ltr:tracking-[-0.2px] mb-0.5">
                     {t(item.titleKey)}
                   </div>
                   <div className="text-[13px] text-jadwal-text-muted leading-relaxed">
@@ -654,7 +667,7 @@ export default function HomeBelowFold() {
           className="absolute bottom-0 -inset-e-20 w-80 h-80 bg-white/5 rounded-full blur-[80px]"
         />
         <div className="relative max-w-7xl mx-auto px-6 py-16 md:py-20 text-center">
-          <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-[-0.8px] text-white max-w-2xl mx-auto text-balance">
+          <h2 className="font-display text-3xl md:text-4xl font-semibold ltr:tracking-[-0.8px] text-white max-w-2xl mx-auto text-balance">
             {t('home.ctaTitle')}
           </h2>
           <p className="mt-4 text-base md:text-lg text-blue-100 max-w-xl mx-auto">
