@@ -8,6 +8,8 @@
  *   2. the English locale text is the check's own sentence, word for word, so
  *      English pages read exactly as they did before the table existed.
  */
+import fs from 'fs';
+import path from 'path';
 import {
   validateEmail,
   validatePassword,
@@ -80,6 +82,17 @@ describe('Arabic for the form checks', () => {
       expect({ sentence: result.error, known: !!known }).toEqual({ sentence: result.error, known: true });
       expect(typeof lookup(en, known!.key)).toBe('string');
       expect(typeof lookup(ar, known!.key)).toBe('string');
+    }
+  });
+
+  it('every sentence written in lib/validation.ts is in the table, so a new check cannot ship without Arabic', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../src/lib/validation.ts'), 'utf8');
+    const sentences = Array.from(source.matchAll(/error:\s*(?:'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g)).map((m) => m[1] ?? m[2]);
+    expect(sentences.length).toBeGreaterThan(20);
+    for (const sentence of sentences) {
+      // The phone length sentence is built from the country's format.
+      const probe = sentence.replace('${fmt.digits}', '8').replace('${fmt.label}', 'Qatar (+974 XXXXXXXX)');
+      expect({ sentence, known: knownValidationMessage(probe) !== null }).toEqual({ sentence, known: true });
     }
   });
 
