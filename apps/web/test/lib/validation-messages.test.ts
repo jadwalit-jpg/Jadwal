@@ -87,8 +87,16 @@ describe('Arabic for the form checks', () => {
 
   it('every sentence written in lib/validation.ts is in the table, so a new check cannot ship without Arabic', () => {
     const source = fs.readFileSync(path.join(__dirname, '../../src/lib/validation.ts'), 'utf8');
-    const sentences = Array.from(source.matchAll(/error:\s*(?:'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g)).map((m) => m[1] ?? m[2]);
+    const sentences = Array.from(
+      source.matchAll(/error:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`([^`]*)`)/g),
+    ).map((m) => m[1] ?? m[2] ?? m[3]);
+    // Every failed result must be one this test can read. A sentence passed
+    // through a variable or a helper would slip past the pattern above; this
+    // count fails then, and the test has to be taught the new shape.
+    // (`valid: false,` with a comma: the returned objects, not the type.)
+    const failedResults = source.match(/valid:\s*false\s*,/g) ?? [];
     expect(sentences.length).toBeGreaterThan(20);
+    expect(sentences.length).toBe(failedResults.length);
     for (const sentence of sentences) {
       // The phone length sentence is built from the country's format.
       const probe = sentence.replace('${fmt.digits}', '8').replace('${fmt.label}', 'Qatar (+974 XXXXXXXX)');

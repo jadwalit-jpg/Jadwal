@@ -1122,6 +1122,11 @@ async function main() {
     extraServices: PHONE_EXTRAS,
     // Saved out of order on purpose: the page must show them Sunday to Saturday.
     activeDays: ['FRI', 'SUN', 'TUE', 'MON', 'WED', 'SAT', 'THU'],
+    // Created long ago, like its booking below, so it is never one of the
+    // vendor's five newest listings. This fixture is for the customer pages;
+    // the vendor dashboard lists the five newest, and its rows do not wrap a
+    // 60-character word (responsive-layout-guard.spec.ts measures that page).
+    createdAt: new Date('2026-01-01T09:00:00.000Z'),
   };
   const phoneActivity = await prisma.activity.upsert({
     where: { slug: PHONE_SLUG },

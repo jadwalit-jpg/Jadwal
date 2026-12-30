@@ -71,9 +71,11 @@ const nextConfig: NextConfig = {
     // footer changed how many copies there were. At 30 KB it is one shared
     // file that the browser downloads once and keeps for every page.
     //
-    // What changes: only how the same code is cut into files. A page
-    // downloads the same amount of code (within 1 KB) in a few more, smaller
-    // files: 18 instead of 15 on a typical page. The built site is about
+    // What changes: only how the same code is cut into files. A page gets
+    // the same code in a few more, smaller files (18 instead of 15 on a
+    // typical page): within 1 KB before compression, and 1 to 2.5 KB more
+    // after gzip (about 1% of a page's scripts), because many small files
+    // compress a little worse than a few large ones. The built site is about
     // 460 KiB smaller in total (6,416 -> 5,956 KiB on 30 Dec 2026), which is
     // what scripts/bundle-size-check.sh measures in CI.
     turbopackChunking: { minChunkSize: 30_000 },

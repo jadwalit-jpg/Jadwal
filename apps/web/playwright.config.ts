@@ -39,6 +39,10 @@ export default defineConfig({
       // test.use({ storageState }); those states are consent-seeded too.
       use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/anon.json' },
       dependencies: ['setup'],
+      // The phone layout file sets its own phone screens and runs in the
+      // mobile projects. Left out here (not only skipped inside the file) so
+      // its tests do not count when CI cuts this project into shards.
+      testIgnore: /phone-layout\.spec\.ts$/,
     },
     // Safari (desktop) — runs only when explicitly invoked
     // (--project=webkit) to avoid doubling local-run time.
@@ -46,6 +50,7 @@ export default defineConfig({
       name: 'webkit',
       use: { ...devices['Desktop Safari'], storageState: 'e2e/.auth/anon.json' },
       dependencies: ['setup'],
+      testIgnore: /phone-layout\.spec\.ts$/, // phones only: use mobile-safari
     },
     // Mobile coverage — Jadwal is a GCC marketplace where most customer
     // traffic is on phones. The admin + vendor portals are explicitly

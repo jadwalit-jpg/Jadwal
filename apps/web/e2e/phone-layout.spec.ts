@@ -22,8 +22,9 @@
  *     iPhone 15 Pro Max). The project picks the engine: `mobile-chrome` (CI)
  *     is Chromium, `--project=mobile-safari` runs the same file in WebKit,
  *     the engine of iPhone Safari and the Instagram in-app browser. The
- *     desktop projects skip this file: every test here sets its own phone
- *     screen, so they would only repeat the same run in the same engine.
+ *     desktop projects leave this file out (testIgnore in
+ *     playwright.config.ts, and a skip below as a guard): every test here
+ *     sets its own phone screen, so they would only repeat the same run.
  *  3. A link pasted as an address shows as "Open in Google Maps", not as text.
  *  4. Arabic listing and booking pages hold no English outside a short list of
  *     named exceptions (ALLOWED_LATIN below).
@@ -330,6 +331,9 @@ test.describe('customer pages fit a phone screen', () => {
         await settle(page);
         // Two free days in the calendar: check-in, then check-out.
         const days = page.locator('[data-testid="booking-dates"] button:not([disabled])').filter({ hasText: /^\d{1,2}$/ });
+        // The day buttons arrive after two requests (the listing, then its
+        // calendar). count() does not wait, so wait for the third free day.
+        await expect(days.nth(2), 'the calendar shows free days to choose').toBeVisible({ timeout: 15_000 });
         const free = await days.count();
         expect(free, 'the calendar shows free days to choose').toBeGreaterThanOrEqual(3);
         await days.nth(free - 3).click();
@@ -367,8 +371,8 @@ test.describe('customer pages fit a phone screen', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Real phone profiles (engine from the project: Chromium in CI, WebKit with
-//    --project=webkit or mobile-safari)
+// 2. Real phone profiles (engine from the project: Chromium in CI as
+//    mobile-chrome, WebKit with --project=mobile-safari)
 // ─────────────────────────────────────────────────────────────────────────────
 
 for (const { label, profile } of PHONES) {
@@ -445,16 +449,19 @@ async function latinTextOn(page: Page): Promise<string[]> {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
-      out.add(text.slice(0, 120));
+      out.add(text);
     }
     return Array.from(out);
   });
-  return found.filter((text) => {
-    // Drop what the allowed patterns explain; keep the text if Latin words remain.
-    let rest = text;
-    for (const allowed of ALLOWED_LATIN) rest = rest.replace(new RegExp(allowed.source, allowed.flags.includes('g') ? allowed.flags : `${allowed.flags}g`), ' ');
-    return /[A-Za-z]{2,}/.test(rest);
-  });
+  // The whole text is checked; only what gets printed is cut short.
+  return found
+    .filter((text) => {
+      // Drop what the allowed patterns explain; keep the text if Latin words remain.
+      let rest = text;
+      for (const allowed of ALLOWED_LATIN) rest = rest.replace(new RegExp(allowed.source, allowed.flags.includes('g') ? allowed.flags : `${allowed.flags}g`), ' ');
+      return /[A-Za-z]{2,}/.test(rest);
+    })
+    .map((text) => (text.length > 160 ? `${text.slice(0, 160)}…` : text));
 }
 
 test.describe('the listing page on a phone', () => {
@@ -595,4 +602,43 @@ test.describe('an Arabic visitor stays in Arabic', () => {
     await settle(page);
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });
+});
+
+test.describe('a listing card on a phone', () => {
+  test.use({ viewport: { width: MAIN_WIDTH, height: 844 }, hasTouch: true, isMobile: true });
+
+  // The photo, the title and the View button were the only parts of a card
+  // that opened the listing. With 14px text and a 44px button the card is
+  // taller, and a tap on its middle landed on the gap under the photo and did
+  // nothing. The title link now covers the whole text area.
+  for (const lang of LANGS) {
+    test(`a tap anywhere on the card opens the listing (${lang})`, async ({ page }) => {
+      await setLanguage(page, lang);
+      await page.goto(addressFor('/', lang));
+      await settle(page);
+      const card = page.getByTestId('activity-card').first();
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await card.scrollIntoViewIfNeeded();
+
+      // Across the photo, the place line, the title, the price line and the
+      // button row: every point is a link to the same listing.
+      const hits = await card.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const points: Array<[number, number]> = [[0.5, 0.25], [0.5, 0.5], [0.2, 0.55], [0.8, 0.6], [0.5, 0.7], [0.2, 0.78], [0.8, 0.8], [0.5, 0.93]];
+        return points.map(([fx, fy]) => {
+          const target = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+          const link = target?.closest('a');
+          return { at: `${Math.round(fx * 100)}% across, ${Math.round(fy * 100)}% down`, href: link?.getAttribute('href') ?? null };
+        });
+      });
+      for (const hit of hits) {
+        expect(hit.href, `the card at ${hit.at} opens a listing`).toMatch(/\/activity\//);
+      }
+      expect(new Set(hits.map((h) => h.href)).size, 'every part of the card opens the same listing').toBe(1);
+
+      // And a real tap on the middle does open it.
+      await card.click();
+      await expect(page).toHaveURL(/\/activity\//, { timeout: 10_000 });
+    });
+  }
 });
