@@ -18,8 +18,8 @@ import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
 import api from '@/lib/api';
-import { getApiError } from '@/lib/api-error';
-import { validatePassword, validationMessage } from '@/lib/validation';
+import { getApiError, validationMessage } from '@/lib/api-error';
+import { validatePassword } from '@/lib/validation';
 
 export default function ChangePasswordPage() {
   const { t } = useTranslation();

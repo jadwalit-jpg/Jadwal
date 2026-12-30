@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { fbTrack } from '@/lib/fb-pixel';
 import { whatsappHref } from '@/lib/whatsapp';
@@ -129,20 +129,20 @@ function GoldButton({ label, isAr, className = '' }: { label: string; isAr: bool
  * must not make room for a bar that is still off screen (the hero has its own
  * button). `jadwal-bar-safe` keeps the button clear of the iPhone home
  * indicator.
+ *
+ * It slides in with the site's own CSS animation (the one toasts use), so
+ * this page needs nothing more from the motion library than it already had.
+ * When the hero comes back into view the bar is simply taken away.
  */
 function StickyCta({ children }: { children: React.ReactNode }) {
   const barRef = useBottomBarSpace<HTMLDivElement>();
   return (
-    <motion.div
+    <div
       ref={barRef}
-      initial={{ y: '100%' }}
-      animate={{ y: 0 }}
-      exit={{ y: '100%' }}
-      transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className="jadwal-bar-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#B8965A]/35 bg-[#141A26]/95 px-4 pt-4 backdrop-blur-md sm:hidden"
+      className="jadwal-bar-safe animate-slide-in-up fixed inset-x-0 bottom-0 z-40 border-t border-[#B8965A]/35 bg-[#141A26]/95 px-4 pt-4 backdrop-blur-md sm:hidden"
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -601,13 +601,11 @@ export default function RedSeaClient() {
       </footer>
 
       {/* sticky mobile cta — slides up once the hero scrolls out of view */}
-      <AnimatePresence>
-        {showSticky ? (
-          <StickyCta>
-            <GoldButton isAr={isAr} label={c.cta} className="w-full justify-center !py-4" />
-          </StickyCta>
-        ) : null}
-      </AnimatePresence>
+      {showSticky ? (
+        <StickyCta>
+          <GoldButton isAr={isAr} label={c.cta} className="w-full justify-center !py-4" />
+        </StickyCta>
+      ) : null}
     </div>
   );
 }

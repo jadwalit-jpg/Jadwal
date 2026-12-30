@@ -19,8 +19,11 @@
  *     larger than `clientWidth`, in English (LTR) and Arabic (RTL), at 390 px
  *     and at 320, 360 and 430 px.
  *  2. The same on real phone profiles (iPhone SE, a small Android, iPhone 14,
- *     iPhone 15 Pro Max). The project picks the engine: CI runs Chromium;
- *     `--project=webkit` or `mobile-safari` runs the same file in WebKit.
+ *     iPhone 15 Pro Max). The project picks the engine: `mobile-chrome` (CI)
+ *     is Chromium, `--project=mobile-safari` runs the same file in WebKit,
+ *     the engine of iPhone Safari and the Instagram in-app browser. The
+ *     desktop projects skip this file: every test here sets its own phone
+ *     screen, so they would only repeat the same run in the same engine.
  *  3. A link pasted as an address shows as "Open in Google Maps", not as text.
  *  4. Arabic listing and booking pages hold no English outside a short list of
  *     named exceptions (ALLOWED_LATIN below).
@@ -46,6 +49,11 @@ const PHONE_BOOKING_REF = 'JDWL-E2EPHONE';
 
 type Lang = 'en' | 'ar';
 const LANGS: Lang[] = ['en', 'ar'];
+
+// One run per engine: the mobile projects. See point 2 above.
+test.beforeEach(({}, testInfo) => {
+  test.skip(!testInfo.project.name.startsWith('mobile-'), 'phone layout runs in the mobile projects');
+});
 
 /** The widths the brief names. 390 is the one every page is opened at. */
 const MAIN_WIDTH = 390;
@@ -293,7 +301,7 @@ test.describe('customer pages fit a phone screen', () => {
       test(`booking details, one per status (${lang})`, async ({ page }) => {
         test.setTimeout(150_000);
         const all = await myBookings(page);
-        test.skip(all.length === 0, 'the customer has no seeded bookings');
+        expect(all.map((b) => b.ref), 'the seeded booking is in My Bookings').toContain(PHONE_BOOKING_REF);
         // The long-title booking first, then one booking of every other status.
         const picked = new Map<string, MyBooking>();
         const long = all.find((b) => b.ref === PHONE_BOOKING_REF);
@@ -308,7 +316,7 @@ test.describe('customer pages fit a phone screen', () => {
 
       test(`payment return page, each state (${lang})`, async ({ page }) => {
         const all = await myBookings(page);
-        test.skip(all.length === 0, 'the customer has no seeded bookings');
+        expect(all.map((b) => b.ref), 'the seeded booking is in My Bookings').toContain(PHONE_BOOKING_REF);
         const id = (all.find((b) => b.status === 'PENDING') ?? all[0]).id;
         for (const state of ['success', 'failed', 'pending']) {
           await page.goto(`/payment/callback?status=${state}&bookingId=${id}`);
@@ -323,36 +331,36 @@ test.describe('customer pages fit a phone screen', () => {
         // Two free days in the calendar: check-in, then check-out.
         const days = page.locator('[data-testid="booking-dates"] button:not([disabled])').filter({ hasText: /^\d{1,2}$/ });
         const free = await days.count();
-        test.skip(free < 3, 'the calendar shows no free days to choose');
+        expect(free, 'the calendar shows free days to choose').toBeGreaterThanOrEqual(3);
         await days.nth(free - 3).click();
         await days.nth(free - 2).click();
         await page.waitForTimeout(300);
         await expectFitsEveryWidth(page, `booking page with dates (${lang})`);
 
-        // Every add-on ticked: the summary then lists the long names.
-        const addons = page.locator('[data-testid="booking-addons"] input[type="checkbox"], [data-testid="booking-addons"] [role="checkbox"]');
-        for (let i = 0; i < (await addons.count()); i++) {
-          await addons.nth(i).click({ force: true }).catch(() => undefined);
-        }
+        // Both add-ons chosen (the tick box and the per-person counter): the
+        // summary then lists their long names.
+        const addons = page.getByTestId('booking-addons');
+        await addons.locator('input[type="checkbox"]').first().check({ timeout: 5000 });
+        await addons.locator('[data-testid$="-plus"]').first().click({ timeout: 5000 });
         await page.waitForTimeout(200);
         await expectFitsEveryWidth(page, `booking page with add-ons (${lang})`);
 
-        // "Continue" opens the phone window. Nothing is submitted.
-        const next = page.getByRole('button', { name: /continue|proceed|book now|متابعة|احجز|تابع|استمر/i }).last();
-        if (await next.isEnabled().catch(() => false)) {
-          await next.click();
-          const dialog = page.getByRole('dialog').first();
-          if (await dialog.isVisible({ timeout: 4000 }).catch(() => false)) {
-            await expectFitsEveryWidth(page, `phone window (${lang})`);
-            expect.soft(await smallFields(page), `form fields under 16 px in the phone window (${lang})`).toEqual([]);
-            const box = await dialog.boundingBox();
-            const view = page.viewportSize();
-            if (box && view) {
-              expect.soft(box.x, 'the phone window starts inside the screen').toBeGreaterThanOrEqual(-1);
-              expect.soft(box.x + box.width, 'the phone window ends inside the screen').toBeLessThanOrEqual(view.width + 1);
-            }
-          }
-        }
+        // "Confirm & Pay" asks for a phone number first, every time, so the
+        // tap opens the phone window and sends nothing. The window is found
+        // by its number field: it has no dialog role to look for.
+        const pay = page.getByRole('button', { name: lang === 'ar' ? 'تأكيد ودفع' : 'Confirm & Pay' }).last();
+        await expect(pay).toBeEnabled({ timeout: 5000 });
+        await pay.click();
+        const number = page.locator('input[type="tel"][aria-describedby="booking-phone-hint"]');
+        await expect(number, 'the phone window opened').toBeVisible({ timeout: 5000 });
+        await expectFitsEveryWidth(page, `phone window (${lang})`);
+        expect.soft(await smallFields(page), `form fields under 16 px in the phone window (${lang})`).toEqual([]);
+        const box = await number.boundingBox();
+        const view = page.viewportSize();
+        expect(box, 'the number field has a size').not.toBeNull();
+        expect.soft(box!.x, 'the number field starts inside the screen').toBeGreaterThanOrEqual(0);
+        expect.soft(box!.x + box!.width, 'the number field ends inside the screen').toBeLessThanOrEqual(view!.width);
+        expect.soft(box!.height, 'the number field is tall enough to tap').toBeGreaterThanOrEqual(44);
       });
     });
   }
@@ -413,12 +421,13 @@ const ALLOWED_LATIN: RegExp[] = [
   // Booking references.
   /\bJDWL-[A-Z0-9]+\b/,
   // Seed data typed in English on purpose (vendor data, not page text): the
-  // vendor's business name, the test word with no spaces, and the one add-on
-  // the fixture leaves without an Arabic name.
+  // vendor's business name, the test word with no spaces, and the one item
+  // the fixture leaves without an Arabic name, as some live listings do. The
+  // page then shows the English name; it has nothing else to show.
   /E2E|e2e/,
   /Unbroken(LongWordWithNoSpaces)*/,
   /LongWordWithNoSpaces/,
-  /Airport pickup/i,
+  /Two master bedrooms with attached bathroom \(king-size bed in each room\)/,
 ];
 
 async function latinTextOn(page: Page): Promise<string[]> {
@@ -431,6 +440,8 @@ async function latinTextOn(page: Page): Promise<string[]> {
       if (!/[A-Za-z]{2,}/.test(text)) continue;
       const el = node.parentElement;
       if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue;
+      // A review is the customer's own name and words, shown as written.
+      if (el.closest('[data-testid="review-card-name"], [data-testid="review-card-comment"]')) continue;
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;

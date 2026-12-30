@@ -14,9 +14,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/auth-context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { validateLoginForm, validationMessage, sanitize } from '@/lib/validation';
+import { validateLoginForm, sanitize } from '@/lib/validation';
 import api, { API_BASE } from '@/lib/api';
-import { getApiError } from '@/lib/api-error';
+import { getApiError, validationMessage } from '@/lib/api-error';
 import { localePath } from '@/lib/locale-path';
 
 function GoogleIcon() {

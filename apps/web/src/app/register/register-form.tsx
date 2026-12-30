@@ -15,11 +15,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { sanitize, validateEmail, validatePassword, validateFullName, validatePhone, validationMessage } from '@/lib/validation';
+import { sanitize, validateEmail, validatePassword, validateFullName, validatePhone } from '@/lib/validation';
 import { fbTrack } from '@/lib/fb-pixel';
 import PasswordStrengthMeter from '@/components/password-strength-meter';
 import { evaluatePassword } from '@/lib/password-strength';
-import { getApiError } from '@/lib/api-error';
+import { getApiError, validationMessage } from '@/lib/api-error';
 import api, { API_BASE } from '@/lib/api';
 import { localePath } from '@/lib/locale-path';
 

@@ -35,8 +35,8 @@ import {
   sanitize,
   validateFullName,
   validatePhone,
-  validationMessage,
 } from '@/lib/validation';
+import { validationMessage } from '@/lib/api-error';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/components/toast';
 import Navbar from '@/components/navbar';

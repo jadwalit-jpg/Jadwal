@@ -8,8 +8,8 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { Lock, CheckCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import api from '@/lib/api';
-import { getApiError } from '@/lib/api-error';
-import { validatePassword, validationMessage } from '@/lib/validation';
+import { getApiError, validationMessage } from '@/lib/api-error';
+import { validatePassword } from '@/lib/validation';
 import Navbar from '@/components/navbar';
 import { useToast } from '@/components/toast';
 

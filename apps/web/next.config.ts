@@ -63,6 +63,20 @@ const nextConfig: NextConfig = {
   // custom-select/animated-counter so it's no longer in the shared chunk.)
   experimental: {
     optimizePackageImports: ["framer-motion", "lucide-react"],
+    // How small a piece of shared code may be before the bundler stops
+    // keeping it as a file of its own and copies it into each page's file
+    // instead. The default is 50 KB (measured before minifying). The navbar
+    // is between 30 and 40 KB by that measure, so at the default it was
+    // copied into a dozen page files, and every small change to the navbar or
+    // footer changed how many copies there were. At 30 KB it is one shared
+    // file that the browser downloads once and keeps for every page.
+    //
+    // What changes: only how the same code is cut into files. A page
+    // downloads the same amount of code (within 1 KB) in a few more, smaller
+    // files: 18 instead of 15 on a typical page. The built site is about
+    // 460 KiB smaller in total (6,416 -> 5,956 KiB on 30 Dec 2026), which is
+    // what scripts/bundle-size-check.sh measures in CI.
+    turbopackChunking: { minChunkSize: 30_000 },
   },
   // Strip `X-Powered-By: Next.js` header. ZAP baseline flagged it as a
   // low-risk software-version disclosure; removing it makes drive-by

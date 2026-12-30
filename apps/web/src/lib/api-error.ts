@@ -14,6 +14,11 @@ import axios from 'axios';
 import i18n from '@/lib/i18n';
 import { knownApiMessage } from '@/lib/api-error-messages';
 
+// The Arabic for the form checks sits next to the Arabic for the API's
+// sentences. Pages import it from here: this file is loaded once for the whole
+// site, so the table is not copied into each page's bundle.
+export { validationMessage } from '@/lib/validation-messages';
+
 /**
  * Defensive whitelist: only `UPPER_SNAKE.UPPER_SNAKE` lookups are allowed
  * under `errors.*`. Stops a compromised or malformed response from

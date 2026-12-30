@@ -1312,7 +1312,7 @@
     "nameInvalidChars": "Name contains invalid characters",
     "phoneInvalid": "Invalid phone number",
     "phoneDigitsOnly": "Phone number must contain only digits",
-    "phoneExpectedDigits": "The number must have {{digits}} digits ({{example}})",
+    "phoneExpectedDigits": "Expected {{digits}} digits for {{label}}",
     "businessNameEnRequired": "Business name (English) is required",
     "businessNameArRequired": "Business name (Arabic) is required",
     "businessNameTooLong": "Business name is too long",
@@ -1320,9 +1320,9 @@
     "businessNameEnInvalid": "English business name contains invalid characters",
     "businessNameArArabicOnly": "Arabic business name must include Arabic text — enter English in the English name field.",
     "businessNameArInvalid": "Arabic business name contains invalid characters",
-    "slugRequired": "Link name is required",
-    "slugInvalid": "Use lowercase English letters, numbers and hyphens only",
-    "slugTooLong": "Link name is too long"
+    "slugRequired": "Slug is required",
+    "slugInvalid": "Slug must be lowercase letters, numbers, and hyphens only",
+    "slugTooLong": "Slug is too long"
   },
   "days": {
     "everyDay": "Every day",
