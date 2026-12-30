@@ -25,6 +25,7 @@ import { fetchActivitiesForLanding, type PublicActivityCard } from '@/lib/seo-fe
 import { whatsappHref } from '@/lib/whatsapp';
 import { getLanding, landingCopy, type LandingLang } from '@/lib/seo-landings';
 import { defaultSocialImage, listingSocialImage, socialImageMetadata } from '@/lib/social-image';
+import { LandingDetailsBlock } from './_components/landing-details';
 
 // Fully dynamic: the page reads the `jadwal_lang` cookie to render EN/AR
 // server-side, so it MUST render per request. We deliberately do NOT use
@@ -182,6 +183,8 @@ export default async function LandingPage({
   const cards = data.map(toCard);
   const ad = landing.adLanding === true;
   const faq = landing.faq?.[lang] ?? [];
+  // Optional extra page text for this language (paragraph, table, lines, links).
+  const details = landing.details?.[lang];
   // Structured data only once every […] placeholder has been replaced, so a
   // pending fact can never surface in Google's FAQ rich result.
   const faqReady = faq.length > 0 && faq.every((f) => !/\[[^\]]*\]/.test(f.a));
@@ -272,6 +275,10 @@ export default async function LandingPage({
             </div>
           )}
         </section>
+
+        {/* Extra page text, under the cards and above the FAQ. Only pages that
+            define `details` for this language render it. */}
+        {details && <LandingDetailsBlock details={details} lang={lang} />}
 
         {/* FAQ (ad landing pages). Native <details> — no JS, readable by
             crawlers, keyboard accessible. Omitted for a language without copy. */}

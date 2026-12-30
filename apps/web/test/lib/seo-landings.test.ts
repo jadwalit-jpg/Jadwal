@@ -91,8 +91,8 @@ describe('seo-landings config integrity', () => {
     const desert = SEO_LANDINGS.find((l) => l.slug === 'desert-safari-qatar')!;
     const en = desert.faq?.en ?? [];
     const ar = desert.faq?.ar ?? [];
-    expect(en).toHaveLength(7);
-    expect(ar).toHaveLength(7);
+    expect(en).toHaveLength(8);
+    expect(ar).toHaveLength(8);
     for (const { q, a } of [...en, ...ar]) {
       expect(q).not.toMatch(/\[[^\]]*\]/);
       expect(a).not.toMatch(/\[[^\]]*\]/);

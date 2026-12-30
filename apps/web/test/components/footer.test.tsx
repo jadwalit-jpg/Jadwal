@@ -102,22 +102,22 @@ describe('<Footer />', () => {
 
     // The real list the root layout hands to the footer (lib/landing-nav.ts).
     describe('with the launched landing pages from the registry', () => {
-      it('links "Dhow Cruise in Doha" to /dhow-cruise-doha, right after "Boat Tours in Doha"', () => {
+      it('links "Dhow Cruise in Doha" to /dhow-cruise-doha, right after "Boat Rental and Boat Trips in Doha"', () => {
         render(wrap(<Footer />, landingNavItems()));
         const links = linksIn(explore());
         const boat = links.findIndex(([, href]) => href === '/doha-boat-tour');
-        expect(links[boat]).toEqual(['Boat Tours in Doha', '/doha-boat-tour']);
+        expect(links[boat]).toEqual(['Boat Rental and Boat Trips in Doha', '/doha-boat-tour']);
         expect(links[boat + 1]).toEqual(['Dhow Cruise in Doha', '/dhow-cruise-doha']);
         expect(screen.getByRole('link', { name: 'Dhow Cruise in Doha' })).toHaveAttribute('href', '/dhow-cruise-doha');
       });
 
-      it('Arabic: links "رحلات السنبوك في الدوحة" to /ar/dhow-cruise-doha, right after the boat tours link', () => {
+      it('Arabic: links "رحلات السنبوك في الدوحة" to /ar/dhow-cruise-doha, right after the boat rental link', () => {
         mockLang = 'ar';
         navigation.pathname = '/ar/dhow-cruise-doha';
         render(wrap(<Footer />, landingNavItems()));
         const links = linksIn(explore());
         const boat = links.findIndex(([, href]) => href === '/ar/doha-boat-tour');
-        expect(links[boat]).toEqual(['جولات القوارب في الدوحة', '/ar/doha-boat-tour']);
+        expect(links[boat]).toEqual(['تأجير القوارب والرحلات البحرية في الدوحة', '/ar/doha-boat-tour']);
         expect(links[boat + 1]).toEqual(['رحلات السنبوك في الدوحة', '/ar/dhow-cruise-doha']);
         expect(screen.getByRole('link', { name: 'رحلات السنبوك في الدوحة' })).toHaveAttribute('href', '/ar/dhow-cruise-doha');
       });

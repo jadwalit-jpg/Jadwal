@@ -24,11 +24,20 @@ describe('landingNavItems', () => {
     );
   });
 
-  it('Dhow Cruise in Doha comes right after Boat Tours in Doha, with its EN and AR labels', () => {
+  it('Dhow Cruise in Doha comes right after the boat rental page, with its EN and AR labels', () => {
     const items = landingNavItems();
     const boat = items.findIndex((i) => i.slug === 'doha-boat-tour');
     expect(boat).toBeGreaterThanOrEqual(0);
-    expect(items[boat].h1.en).toBe('Boat Tours in Doha');
+    // The boat and water pages' H1s changed in Dec 2026; the menu and footer
+    // labels follow them.
+    expect(items[boat].h1).toEqual({
+      en: 'Boat Rental and Boat Trips in Doha',
+      ar: 'تأجير القوارب والرحلات البحرية في الدوحة',
+    });
+    expect(items.find((i) => i.slug === 'water-activities-qatar')!.h1).toEqual({
+      en: 'Water Sports in Qatar',
+      ar: 'الرياضات المائية في قطر',
+    });
     expect(items[boat + 1]).toEqual({
       slug: 'dhow-cruise-doha',
       h1: { en: 'Dhow Cruise in Doha', ar: 'رحلات السنبوك في الدوحة' },
