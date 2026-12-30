@@ -24,11 +24,18 @@
  *      open questions live in JADWAL_GUIDE_CONTENT_GAPS.md on the owner's
  *      desktop (this repo gitignores *.md).
  *
- * Pricing gotcha worth keeping in mind when editing: 48 of the 50 live
- * activities are `PER_UNIT` (the price buys the whole boat/chalet, whatever the
- * headcount). Only `Public Al Safliya Island Water Sports` and
- * `Full-Day Desert Safari Qatar` are `PER_PERSON`. The copy leans on that,
- * because per-head maths is what makes a QAR 2,000 dhow look affordable.
+ * Pricing gotcha worth keeping in mind when editing: 39 of the 42 listings live
+ * today are `PER_UNIT` (the price buys the whole boat/chalet, whatever the
+ * headcount). The `PER_PERSON` listings are the two Sealine camps
+ * (`full-day-desert-camp-sealine-qatar` and `overnight-desert-safari-qatar`),
+ * plus any seasonal shared cruise while it is listed (today the New Year's Eve
+ * fireworks dhow cruise). `Public Al Safliya Island Water Sports` no longer
+ * exists. The copy leans on per-boat pricing for groups, so only do per-head
+ * maths where the catalogue numbers give it exactly.
+ *
+ * Desert, boat, yacht, water-sports and caravan facts re-checked against the
+ * live catalog on 2026-12-30. The stays (resorts, chalets, villas) were not
+ * part of that pass.
  */
 
 import type { LandingLang } from '@/lib/seo-landings';
@@ -65,7 +72,7 @@ export const SEO_GUIDES: SeoGuide[] = [
     slug: 'things-to-do-in-qatar',
     published: true,
     priority: 0.7,
-    updated: '2026-08-26',
+    updated: '2026-12-30',
     title: {
       en: 'Things to Do in Qatar in 2026: The Complete Guide',
       ar: 'أشياء يمكنك القيام بها في قطر 2026: الدليل الكامل',
@@ -87,16 +94,16 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'تبدو الدوحة في أبهى صورها من الخليج، والماء هو المكان الذي يضم أوسع مجموعة من الخيارات. المستوى المبدئي رخيص فعلاً: تبدأ جولة الكاياك من 100 ر.ق لمدة ساعة، والكاياك الفردي من 180 ر.ق، والمزدوج من 280 ر.ق — وقت يكفي على مياه هادئة لرؤية الأفق دون الالتزام بفترة بعد ظهر كاملة.',
           },
           {
-            en: 'Speedboats are the popular middle ground, and because the price buys the whole boat they get better value the more of you there are: QAR 350 for up to four, QAR 450 for five, QAR 600 for eight, and the Q Speed Boat at QAR 800 for ten — about QAR 80 a head. If you want the adrenaline version instead, a Wakeboard session is QAR 550, a Banana Ride QAR 600, and Fly Board with Supercharge Jetski QAR 1,000.',
-            ar: 'القوارب السريعة هي الخيار الأوسط الأكثر شعبية، ولأن السعر يشمل القارب كاملاً فإن قيمتها تتحسّن كلما زاد عددكم: 350 ر.ق حتى أربعة أشخاص، و450 ر.ق لخمسة، و600 ر.ق لثمانية، وقارب Q السريع بـ800 ر.ق لعشرة — أي نحو 80 ر.ق للفرد. وإذا أردت النسخة المليئة بالأدرينالين، فجلسة التزلج على الماء بـ550 ر.ق، وركوب الموزة بـ600 ر.ق، والفلاي بورد مع الجيت سكي بـ1,000 ر.ق.',
+            en: 'Speedboats are the popular middle ground, and because the price buys the whole boat they get better value the more of you there are: QAR 350 for up to four, QAR 450 for five and QAR 600 for eight. If you want the adrenaline version instead, a Wakeboard session is QAR 550, a Banana Ride QAR 600, and Fly Board with Supercharge Jetski QAR 1,000.',
+            ar: 'القوارب السريعة هي الخيار الأوسط الأكثر شعبية، ولأن السعر يشمل القارب كاملاً فإن قيمتها تتحسّن كلما زاد عددكم: 350 ر.ق حتى أربعة أشخاص، و450 ر.ق لخمسة، و600 ر.ق لثمانية. وإذا أردت النسخة المليئة بالأدرينالين، فجلسة التزلج على الماء بـ550 ر.ق، وركوب الموزة بـ600 ر.ق، والفلاي بورد مع الجيت سكي بـ1,000 ر.ق.',
           },
           {
-            en: 'At the top end are private charters. Yachts run from QAR 1,200 for the C-Ray up to QAR 1,600 for the Q Luxury Yacht, with a Catamaran at QAR 1,800 for four hours. For a full day with a group, houseboats go from QAR 3,000 — and a Traditional Dhow, the wooden boat Qatar built its pearling trade on, is QAR 2,000 and takes up to 105 people. Most of these boats are listed at Box Park.',
-            ar: 'في الفئة الأعلى تأتي الرحلات الخاصة. تبدأ اليخوت من 1,200 ر.ق ليخت C-Ray وحتى 1,600 ر.ق لليخت الفاخر Q، مع كاتاماران بـ1,800 ر.ق لأربع ساعات. ولقضاء يوم كامل مع مجموعة، تبدأ البيوت العائمة من 3,000 ر.ق — أما مركب الداو التقليدي، القارب الخشبي الذي بنت عليه قطر تجارة اللؤلؤ، فبـ2,000 ر.ق ويتّسع حتى 105 أشخاص. ومعظم هذه القوارب مُدرجة في بوكس بارك.',
+            en: 'At the top end are private charters. Yachts run from QAR 1,200 for the C-Ray (two hours, up to five people) to QAR 1,500 for the Versace Yacht and the Luxury Yacht (three hours, up to fifteen) or the Mini Yacht (one hour, up to nine). For a bigger group, houseboats go from QAR 3,000 for four hours, and a Traditional Dhow, the wooden boat Qatar built its pearling trade on, is QAR 2,000 per dhow for four hours and takes up to 35 guests. Most of these boats are listed at Box Park.',
+            ar: 'في الفئة الأعلى تأتي الرحلات الخاصة. تبدأ اليخوت من 1,200 ر.ق ليخت C-Ray (ساعتان، حتى خمسة أشخاص) وتصل إلى 1,500 ر.ق ليخت فيرزاتشي واليخت الفاخر (ثلاث ساعات، حتى خمسة عشر شخصاً) أو اليخت الصغير (ساعة واحدة، حتى تسعة أشخاص). وللمجموعات الأكبر، تبدأ البيوت العائمة من 3,000 ر.ق لأربع ساعات، أما مركب الداو التقليدي، القارب الخشبي الذي بنت عليه قطر تجارة اللؤلؤ، فبـ2,000 ر.ق للمركب لأربع ساعات ويتّسع حتى 35 ضيفاً. ومعظم هذه القوارب مُدرجة في بوكس بارك.',
           },
           {
-            en: 'Fishing is its own category: Balhambar and Marlin both run four-hour boat fishing trips at QAR 1,500. And Public Al Safliya Island Water Sports at QAR 125 is a four-hour trip out to the island — priced per person rather than per boat, and the cheapest way to combine a crossing with time actually in the water.',
-            ar: 'الصيد فئة قائمة بذاتها: يوفّر كل من بالحمبار ومارلين رحلات صيد بالقارب من أربع ساعات بـ1,500 ر.ق. أما الرياضات المائية العامة في جزيرة الصفلية بـ125 ر.ق فهي رحلة من أربع ساعات إلى الجزيرة — ويُحسب سعرها للشخص لا للقارب، وهي أرخص طريقة للجمع بين العبور والوقت الفعلي في الماء.',
+            en: 'Fishing is its own category: Balhambar and Marlin both run four-hour boat fishing trips at QAR 1,500. And the Safliyah Island Water Sports Trip is a five-hour trip from Old Doha Port at QAR 2,500 per boat, for up to 15 people per boat.',
+            ar: 'الصيد فئة قائمة بذاتها: يوفّر كل من بالحمبار ومارلين رحلات صيد بالقارب من أربع ساعات بـ1,500 ر.ق. أما رحلة جزيرة السافلية للرياضات المائية فهي رحلة من خمس ساعات تنطلق من ميناء الدوحة القديم بـ2,500 ر.ق للقارب، حتى 15 شخصاً للقارب الواحد.',
           },
         ],
       },
@@ -108,12 +115,12 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'البحر الداخلي (خور العديد) هو المشهد الطبيعي الوحيد الذي تملكه قطر ولا يكاد يوجد في مكان آخر — صحراء مفتوحة تصبّ مباشرة في خليج بحري تتحكّم فيه المدّ والجزر، على بُعد ساعة جنوب الدوحة. وهو محمية طبيعية معترف بها من اليونسكو، والوصول إليه يتطلب القيادة فوق الكثبان، ولهذا يستخدم كل المشغّلين سيارات الدفع الرباعي بدل الحافلات.',
           },
           {
-            en: 'A Full-Day Desert Safari is QAR 150 per person, from 2pm to 9pm, which is the best-value single activity in the whole catalogue. For pickup from your location in Doha and dune bashing, our private Safari Trip includes both, priced by group size and pickup location and booked on WhatsApp.',
-            ar: 'سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص، من الساعة 2 ظهراً حتى 9 مساءً، وهو أفضل نشاط منفرد من حيث القيمة في الكتالوج كله. وللتوصيل من موقعك في الدوحة والتطعيس، تشملهما رحلة السفاري الخاصة، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب.',
+            en: 'A Full-Day Desert Safari at the Sealine camp is QAR 150 per person, from 2pm to 10pm, which is the best-value single activity in the whole catalogue. There is no pickup from Doha: you drive to Sealine Beach Resort, and the camp\'s transport takes you on from there. Dune bashing is an add-on to either Sealine camp, at QAR 1,000 per car for up to 6 people.',
+            ar: 'سفاري الصحراء ليوم كامل في مخيم سيلين بـ150 ر.ق للشخص، من الساعة 2 ظهراً حتى 10 مساءً، وهو أفضل نشاط منفرد من حيث القيمة في الكتالوج كله. ولا يوجد توصيل من الدوحة: تصل بسيارتك إلى منتجع شاطئ سيلين، ومن هناك تنقلك مواصلات المخيم. أما التطعيس فإضافة إلى أي من مخيمي سيلين، بـ1,000 ر.ق للسيارة التي تتّسع حتى 6 أشخاص.',
           },
           {
-            en: 'Staying the night is a different experience altogether. An Overnight Desert Safari at the Sealine Camp is QAR 250 per person, and Al Rehlah Camp QAR 1,500. The reason to do it is the sky: Sealine is far enough from Doha that the light pollution drops away, which you will not get on a day trip.',
-            ar: 'المبيت تجربة مختلفة تماماً. سفاري صحراوي مع مبيت في مخيم سيلين بـ250 ر.ق للشخص، ومخيم الرحلة بـ1,500 ر.ق. والسبب الحقيقي للمبيت هو السماء: سيلين بعيدة بما يكفي عن الدوحة ليختفي التلوّث الضوئي، وهو ما لن تحصل عليه في رحلة نهارية.',
+            en: 'Staying the night is a different experience altogether. An Overnight Desert Safari at the Sealine Camp is QAR 350 per person, and Al Rehlah Camp QAR 1,500. The reason to do it is the sky: Sealine is far enough from Doha that the light pollution drops away, which you will not get on a day trip.',
+            ar: 'المبيت تجربة مختلفة تماماً. سفاري صحراوي مع مبيت في مخيم سيلين بـ350 ر.ق للشخص، ومخيم الرحلة بـ1,500 ر.ق. والسبب الحقيقي للمبيت هو السماء: سيلين بعيدة بما يكفي عن الدوحة ليختفي التلوّث الضوئي، وهو ما لن تحصل عليه في رحلة نهارية.',
           },
         ],
       },
@@ -121,8 +128,8 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'Weekend stays — resorts, chalets and caravans', ar: 'إقامات نهاية الأسبوع — منتجعات وشاليهات وكرفانات' },
         body: [
           {
-            en: 'Renting a private place for the weekend is a normal thing to do in Qatar in a way it is not in most countries, and the range is wide. The cheapest entry is a Lusail Apartment at QAR 800. Caravans — fully-equipped units parked in the desert or near the coast — start at QAR 1,050 for the Al Marona VIP, QAR 1,200 for the VVIP, and QAR 1,500 for either Al Khor Caravan cabin.',
-            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد في قطر بشكل لا نجده في معظم الدول، والخيارات واسعة. أرخص بداية شقة في لوسيل بـ800 ر.ق. أما الكرفانات — وحدات مجهّزة بالكامل تقف في الصحراء أو قرب الساحل — فتبدأ من 1,050 ر.ق لكرفان المارونة VIP، و1,200 ر.ق لفئة VVIP، و1,500 ر.ق لأي من كابينتي كرفان الخور.',
+            en: 'Renting a private place for the weekend is a normal thing to do in Qatar in a way it is not in most countries, and the range is wide. The cheapest entry is a Lusail Apartment at QAR 800. Caravans, fully-equipped units parked in the desert or near the coast, start at QAR 1,200 for the Al Marona VVIP and QAR 1,500 for either Al Khor Caravan cabin.',
+            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد في قطر بشكل لا نجده في معظم الدول، والخيارات واسعة. أرخص بداية شقة في لوسيل بـ800 ر.ق. أما الكرفانات، وهي وحدات مجهّزة بالكامل تقف في الصحراء أو قرب الساحل، فتبدأ من 1,200 ر.ق لكرفان المارونة VVIP، و1,500 ر.ق لأي من كابينتي كرفان الخور.',
           },
           {
             en: 'For a full resort or chalet, Cavilam Resort is QAR 1,200, Ghatha Resort QAR 1,500, and at the top Stone Chalet and North Villa at QAR 2,500, with Al Kadi Resort and J Rest Private Chalet from QAR 1,700. These suit groups and families who want a private base with a kitchen rather than a hotel room — which is most of the reason people book them.',
@@ -164,8 +171,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'بميزانية محدودة، سفاري صحراوي ليوم كامل بـ150 ر.ق مع جولة كاياك بـ100 ر.ق يمنحك المشهدين اللذين تشتهر بهما قطر في يوم واحد مقابل 250 ر.ق. وفي المستوى المتوسط، قارب سريع لأربعة أشخاص بـ350 ر.ق وجولة الدوحة الكبرى بـ800 ر.ق تغطّي يوماً مريحاً لمجموعة صغيرة.',
           },
           {
-            en: 'If you are marking an occasion, a private yacht from QAR 1,200 or a houseboat from QAR 3,000 for a full day with a group is the version people remember. Almost every price on this page buys the whole boat or chalet rather than one seat, so a group splitting a charter usually pays less per person than several individual bookings would cost.',
-            ar: 'وإن كنت تحتفل بمناسبة، فيخت خاص من 1,200 ر.ق أو بيت عائم من 3,000 ر.ق ليوم كامل مع مجموعة هو النسخة التي يتذكّرها الناس. وكل سعر تقريباً في هذه الصفحة يشمل القارب أو الشاليه بأكمله لا مقعداً واحداً، لذا فإن مجموعة تتقاسم رحلة خاصة تدفع للفرد أقل عادةً مما تكلّفه عدة حجوزات منفردة.',
+            en: 'If you are marking an occasion, a private yacht from QAR 1,200 or a houseboat from QAR 3,000 with a group is the version people remember. Almost every price on this page buys the whole boat or chalet rather than one seat, so a group splitting a charter usually pays less per person than several individual bookings would cost.',
+            ar: 'وإن كنت تحتفل بمناسبة، فيخت خاص من 1,200 ر.ق أو بيت عائم من 3,000 ر.ق مع مجموعة هو النسخة التي يتذكّرها الناس. وكل سعر تقريباً في هذه الصفحة يشمل القارب أو الشاليه بأكمله لا مقعداً واحداً، لذا فإن مجموعة تتقاسم رحلة خاصة تدفع للفرد أقل عادةً مما تكلّفه عدة حجوزات منفردة.',
           },
         ],
       },
@@ -176,7 +183,7 @@ export const SEO_GUIDES: SeoGuide[] = [
     slug: '2-days-in-doha-itinerary',
     published: true,
     priority: 0.6,
-    updated: '2026-08-26',
+    updated: '2026-12-30',
     title: {
       en: '2 Days in Doha: A Realistic Itinerary for 2026',
       ar: 'يومان في الدوحة: خطة رحلة واقعية لعام 2026',
@@ -229,12 +236,12 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'Day 2 — the desert', ar: 'اليوم الثاني — الصحراء' },
         body: [
           {
-            en: 'Give the whole second day to the Inland Sea. A Full-Day Desert Safari at QAR 150 per person is the best value in the catalogue and covers the drive south to Khor Al Adaid, where the desert meets tidal seawater.',
-            ar: 'خصّص اليوم الثاني بأكمله للبحر الداخلي. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص هو أفضل قيمة في الكتالوج، ويشمل التوجّه جنوباً إلى خور العديد حيث تلتقي الصحراء بمياه البحر.',
+            en: 'Give the whole second day to the desert. A Full-Day Desert Safari at QAR 150 per person is the best value in the catalogue: a camp at Sealine from 2pm to 10pm, with dinner, sandboarding and swimming included.',
+            ar: 'خصّص اليوم الثاني بأكمله للصحراء. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص هو أفضل قيمة في الكتالوج: مخيم في سيلين من الساعة 2 ظهراً حتى 10 مساءً، ويشمل العشاء والتزلج على الرمال والسباحة.',
           },
           {
-            en: 'If you want pickup from your location in Doha and dune bashing, our private Safari Trip includes both, priced by group size and pickup location and booked on WhatsApp. And if your flight is not until the following day, an Overnight Desert Safari at Sealine Camp at QAR 250 per person is the better ending — the stars there are the part people actually remember, and you cannot see them from the city.',
-            ar: 'وإن أردت التوصيل من موقعك في الدوحة والتطعيس، فرحلة السفاري الخاصة تشملهما، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب. وإن كانت رحلتك في اليوم التالي، فسفاري صحراوي مع مبيت في مخيم سيلين بـ250 ر.ق للشخص نهاية أفضل — فالنجوم هناك هي ما يتذكّره الناس فعلاً، ولا يمكن رؤيتها من المدينة.',
+            en: 'There is no pickup from Doha: you drive to Sealine Beach Resort, and the camp\'s transport takes you on from there. Dune bashing can be added to either Sealine camp, full-day or overnight, at QAR 1,000 per car for up to 6 people. And if your flight is not until the following day, an Overnight Desert Safari at Sealine Camp at QAR 350 per person is the better ending: the stars there are the part people actually remember, and you cannot see them from the city.',
+            ar: 'لا يوجد توصيل من الدوحة: تصل بسيارتك إلى منتجع شاطئ سيلين، ومن هناك تنقلك مواصلات المخيم. ويمكن إضافة التطعيس إلى أي من مخيمي سيلين، اليوم الكامل أو المبيت، بـ1,000 ر.ق للسيارة حتى 6 أشخاص. وإن كانت رحلتك في اليوم التالي، فسفاري صحراوي مع مبيت في مخيم سيلين بـ350 ر.ق للشخص نهاية أفضل، فالنجوم هناك هي ما يتذكّره الناس فعلاً، ولا يمكن رؤيتها من المدينة.',
           },
         ],
       },
@@ -285,12 +292,12 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'هل يكفي يومان للدوحة؟ للمدينة نفسها نعم — فهي صغيرة ومعالمها الرئيسية تقع على بُعد كيلومترات قليلة من بعضها. لكن ما لا يتيحه اليومان هو شمال البلاد: الزبارة وأشجار القرم في الذخيرة وقرية الجميل المهجورة تحتاج يوماً ثالثاً، تغطّيه جولة شمال قطر التاريخية بـ1,100 ر.ق.',
           },
           {
-            en: 'Do I need to hire a car? Not for the city. Taxis and ride apps are cheap and everywhere, and the metro is fast on the lines it covers, including the airport, Msheireb and Katara. The desert is the exception: the camp trips start from Sealine Beach Resort, so you drive there yourself, or our private Safari Trip includes pickup from your location in Doha, priced by group size and pickup location and booked on WhatsApp.',
-            ar: 'هل أحتاج لاستئجار سيارة؟ ليس داخل المدينة. سيارات الأجرة وتطبيقات النقل رخيصة ومنتشرة، والمترو سريع على الخطوط التي يغطيها، ومنها المطار ومشيرب وكتارا. والاستثناء هو الصحراء: تنطلق رحلات المخيم من منتجع شاطئ سيلين، فتصل إليه بسيارتك، أو تشمل رحلة السفاري الخاصة التوصيل من موقعك في الدوحة، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب.',
+            en: 'Do I need to hire a car? Not for the city. Taxis and ride apps are cheap and everywhere, and the metro is fast on the lines it covers, including the airport, Msheireb and Katara. The desert is the exception: the camp trips start from Sealine Beach Resort and there is no pickup from Doha, so you drive there yourself, and the camp\'s transport takes you on from there.',
+            ar: 'هل أحتاج لاستئجار سيارة؟ ليس داخل المدينة. سيارات الأجرة وتطبيقات النقل رخيصة ومنتشرة، والمترو سريع على الخطوط التي يغطيها، ومنها المطار ومشيرب وكتارا. والاستثناء هو الصحراء: تنطلق رحلات المخيم من منتجع شاطئ سيلين ولا يوجد توصيل من الدوحة، فتصل إليه بسيارتك، ومن هناك تنقلك مواصلات المخيم.',
           },
           {
-            en: 'Which day should be the desert day? The second, if you can. It is the longer and more tiring of the two, and finishing on the Inland Sea leaves a better last impression than finishing in a souq. It also gives you day one to adjust to the heat before spending seven hours in it, from 2pm to 9pm.',
-            ar: 'أي يوم ينبغي أن يكون يوم الصحراء؟ الثاني إن أمكن. فهو الأطول والأكثر إرهاقاً بين الاثنين، وإنهاء الرحلة عند البحر الداخلي يترك انطباعاً أخيراً أفضل من إنهائها في سوق. كما يمنحك اليوم الأول للتأقلم مع الحرارة قبل قضاء سبع ساعات فيها، من الساعة 2 ظهراً حتى 9 مساءً.',
+            en: 'Which day should be the desert day? The second, if you can. It is the longer and more tiring of the two, and finishing in the desert leaves a better last impression than finishing in a souq. It also gives you day one to adjust to the heat before spending eight hours in it, from 2pm to 10pm.',
+            ar: 'أي يوم ينبغي أن يكون يوم الصحراء؟ الثاني إن أمكن. فهو الأطول والأكثر إرهاقاً بين الاثنين، وإنهاء الرحلة في الصحراء يترك انطباعاً أخيراً أفضل من إنهائها في سوق. كما يمنحك اليوم الأول للتأقلم مع الحرارة قبل قضاء ثماني ساعات فيها، من الساعة 2 ظهراً حتى 10 مساءً.',
           },
           {
             en: 'What should I book before arriving? The desert day and anything on the water for a Friday or Saturday. Those two days are the local weekend, so demand concentrates there, and the larger boats and camps have limited places. Walking the souq, the Corniche and Katara needs no booking at all.',
@@ -305,7 +312,7 @@ export const SEO_GUIDES: SeoGuide[] = [
     slug: 'best-time-for-desert-safari-qatar',
     published: true,
     priority: 0.6,
-    updated: '2026-08-26',
+    updated: '2026-12-30',
     title: {
       en: 'Best Time for a Desert Safari in Qatar: Month by Month',
       ar: 'أفضل وقت لسفاري الصحراء في قطر: شهراً بشهر',
@@ -353,12 +360,12 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'Day trip or overnight?', ar: 'رحلة نهارية أم مبيت؟' },
         body: [
           {
-            en: 'They are genuinely different experiences and the price gap is smaller than people assume. A Full-Day Desert Safari is QAR 150 per person and covers the dunes and the Inland Sea. An Overnight Desert Safari at the Sealine Camp is QAR 250 per person — for that you add the evening and, crucially, the night sky.',
-            ar: 'هما تجربتان مختلفتان فعلاً، وفارق السعر أصغر مما يظن الناس. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص ويغطي الكثبان والبحر الداخلي. أما سفاري المبيت في مخيم سيلين فبـ250 ر.ق للشخص — وتضيف مقابله الأمسية، والأهم: سماء الليل.',
+            en: 'They are genuinely different experiences, and they are priced differently. A Full-Day Desert Safari is QAR 150 per person and covers the camp at Sealine from 2pm to 10pm, with dinner. An Overnight Desert Safari at the Sealine Camp is QAR 350 per person, and for that you add the night at the camp and, crucially, the night sky.',
+            ar: 'هما تجربتان مختلفتان فعلاً، وسعراهما مختلفان. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص ويشمل المخيم في سيلين من الساعة 2 ظهراً حتى 10 مساءً مع العشاء. أما سفاري المبيت في مخيم سيلين فبـ350 ر.ق للشخص، وتضيف مقابله ليلة في المخيم، والأهم: سماء الليل.',
           },
           {
-            en: 'If the stars are the reason you are going, the overnight is the only version that delivers, because Doha\'s light pollution reaches further than you would think. Other options exist too: our private Safari Trip, with pickup from your location and dune bashing, priced by group size and pickup location and booked on WhatsApp, and Al Rehlah Camp at QAR 1,500.',
-            ar: 'إن كانت النجوم هي سبب ذهابك، فالمبيت هو النسخة الوحيدة التي تحقّق ذلك، لأن التلوّث الضوئي للدوحة يمتد أبعد مما تتصوّر. وتوجد خيارات أخرى أيضاً: رحلة السفاري الخاصة مع التوصيل من موقعك والتطعيس، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب، ومخيم الرحلة بـ1,500 ر.ق.',
+            en: 'If the stars are the reason you are going, the overnight is the only version that delivers, because Doha\'s light pollution reaches further than you would think. Other options exist too: dune bashing can be added to either Sealine camp at QAR 1,000 per car, for up to 6 people, and there is Al Rehlah Camp at QAR 1,500.',
+            ar: 'إن كانت النجوم هي سبب ذهابك، فالمبيت هو النسخة الوحيدة التي تحقّق ذلك، لأن التلوّث الضوئي للدوحة يمتد أبعد مما تتصوّر. وتوجد خيارات أخرى أيضاً: يمكن إضافة التطعيس إلى أي من مخيمي سيلين بـ1,000 ر.ق للسيارة، حتى 6 أشخاص، وهناك مخيم الرحلة بـ1,500 ر.ق.',
           },
         ],
       },
@@ -388,16 +395,16 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'Which safari actually suits you', ar: 'أي سفاري يناسبك فعلاً' },
         body: [
           {
-            en: 'The word "safari" covers quite different trips, so it is worth knowing what separates them. The Full-Day Desert Safari at QAR 150 per person runs from 2pm to 9pm and is the one most visitors want: the dunes and the Inland Sea, with camp transport from Sealine Beach Resort, where you drive yourself. Everything else is either longer, private, or both.',
-            ar: 'تشمل كلمة «سفاري» رحلات مختلفة تماماً، لذا يستحق الأمر معرفة ما يميّزها. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص يمتد من الساعة 2 ظهراً حتى 9 مساءً وهو ما يريده معظم الزوّار: الكثبان والبحر الداخلي، مع مواصلات المخيم من منتجع شاطئ سيلين الذي تصل إليه بسيارتك. وكل ما عداه إما أطول أو خاص أو كلاهما.',
+            en: 'The word "safari" covers quite different trips, so it is worth knowing what separates them. The Full-Day Desert Safari at QAR 150 per person runs from 2pm to 10pm and is the one most visitors want: a camp at Sealine with dinner, sandboarding and swimming, and camp transport from Sealine Beach Resort, where you drive yourself. Everything else is either longer, private, or both.',
+            ar: 'تشمل كلمة «سفاري» رحلات مختلفة تماماً، لذا يستحق الأمر معرفة ما يميّزها. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص يمتد من الساعة 2 ظهراً حتى 10 مساءً وهو ما يريده معظم الزوّار: مخيم في سيلين مع العشاء والتزلج على الرمال والسباحة، ومواصلات المخيم من منتجع شاطئ سيلين الذي تصل إليه بسيارتك. وكل ما عداه إما أطول أو خاص أو كلاهما.',
           },
           {
-            en: 'For pickup from your location in Doha and dune bashing, there is our private Safari Trip, priced by group size and pickup location and booked on WhatsApp.',
-            ar: 'وللتوصيل من موقعك في الدوحة والتطعيس، هناك رحلة السفاري الخاصة، ويُحدَّد سعرها حسب عدد أفراد المجموعة وموقع التوصيل وتُحجز عبر واتساب.',
+            en: 'Dune bashing is not a separate trip: it is an add-on to either Sealine camp, at QAR 1,000 per car for up to 6 people. There is no pickup from Doha.',
+            ar: 'والتطعيس ليس رحلة مستقلة، بل إضافة إلى أي من مخيمي سيلين بـ1,000 ر.ق للسيارة، حتى 6 أشخاص. ولا يوجد توصيل من الدوحة.',
           },
           {
-            en: 'For the night, the Overnight Desert Safari at the Sealine Camp is QAR 250 per person and takes up to 60. Al Rehlah Camp at QAR 1,500 is a different proposition again — it sits at Al Shahaniya rather than Sealine and caps at 30, so it is the quieter, more private end of the range.',
-            ar: 'وللمبيت، سفاري الصحراء الليلي في مخيم سيلين بـ250 ر.ق للشخص ويتّسع حتى ستين. أما مخيم الرحلة بـ1,500 ر.ق فهو خيار مختلف تماماً — يقع في الشحانية لا في سيلين ويتّسع لثلاثين فقط، وهو بذلك الطرف الأهدأ والأكثر خصوصية.',
+            en: 'For the night, the Overnight Desert Safari at the Sealine Camp is QAR 350 per person, with a minimum of two guests. Al Rehlah Camp at QAR 1,500 is a different proposition again — it sits at Al Shahaniya rather than Sealine and caps at 30, so it is the quieter, more private end of the range.',
+            ar: 'وللمبيت، سفاري الصحراء الليلي في مخيم سيلين بـ350 ر.ق للشخص وبحد أدنى شخصين. أما مخيم الرحلة بـ1,500 ر.ق فهو خيار مختلف تماماً — يقع في الشحانية لا في سيلين ويتّسع لثلاثين فقط، وهو بذلك الطرف الأهدأ والأكثر خصوصية.',
           },
         ],
       },
@@ -418,8 +425,8 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'Common questions', ar: 'أسئلة شائعة' },
         body: [
           {
-            en: 'How long does a desert safari take? The full-day camp trip runs from 2pm to 9pm, and the overnight camp from 2pm to 9am the next morning.',
-            ar: 'كم تستغرق رحلة السفاري الصحراوي؟ تمتد رحلة اليوم الكامل من الساعة 2 ظهراً حتى 9 مساءً، ويمتد المبيت في المخيم من الساعة 2 ظهراً حتى 9 صباح اليوم التالي.',
+            en: 'How long does a desert safari take? The full-day camp trip runs from 2pm to 10pm, which is eight hours, and the overnight camp starts at 2pm, with check-out at 11am the next morning.',
+            ar: 'كم تستغرق رحلة السفاري الصحراوي؟ تمتد رحلة اليوم الكامل من الساعة 2 ظهراً حتى 10 مساءً، أي ثماني ساعات، ويبدأ المبيت في المخيم الساعة 2 ظهراً والخروج الساعة 11 صباح اليوم التالي.',
           },
           {
             en: 'Do I need to book ahead? In peak season — November to February — yes, a few days out, and more for a Friday or Saturday, which is the local weekend. Outside those months availability is usually comfortable in the same week.',
@@ -430,8 +437,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'هل تستحق الزيارة صيفاً؟ بين يونيو وأغسطس تكون الصحراء نهاراً قاسية فعلاً — تتجاوز الحرارة 45 مئوية وتتوقف القيادة على الكثبان في منتصف النهار عن كونها نشاط عطلة. ولا تزال الرحلات تعمل، لكن اختر صباحاً باكراً أو مبيتاً، وفكّر في قضاء عصر الصيف على الماء بدلاً من ذلك.',
           },
           {
-            en: 'What does it cost for a family or a group? The camp trips are priced per person: QAR 150 for the full day and QAR 250 overnight. Children under 3 go free, children aged 3 to 10 pay QAR 90 for the full day or QAR 150 overnight, and from 11 they pay the adult price, so two adults and two children aged 3 to 10 pay QAR 480 for the full day or QAR 800 overnight. The website charges every guest the adult price, so message us on WhatsApp to book with children\'s prices.',
-            ar: 'كم تكلّف لعائلة أو مجموعة؟ تُسعَّر رحلات المخيم للشخص: 150 ر.ق لليوم الكامل و250 ر.ق للمبيت. الأطفال دون 3 سنوات مجاناً، ومن 3 إلى 10 سنوات يدفعون 90 ر.ق لليوم الكامل أو 150 ر.ق للمبيت، ومن 11 سنة يدفعون سعر البالغين، فتدفع عائلة من شخصين بالغين وطفلين بين 3 و10 سنوات 480 ر.ق لليوم الكامل أو 800 ر.ق للمبيت. ويحتسب الموقع سعر البالغين لكل ضيف، لذا راسلنا على واتساب للحجز بأسعار الأطفال.',
+            en: 'What does it cost for a family or a group? The camp trips are priced per person: QAR 150 for the full day and QAR 350 overnight. Children under 3 go free, children aged 3 to 10 pay QAR 90 for the full day or QAR 150 overnight, and from 11 they pay the adult price, so two adults and two children aged 3 to 10 pay QAR 480 for the full day or QAR 1,000 overnight. Children\'s prices apply when you book online.',
+            ar: 'كم تكلّف لعائلة أو مجموعة؟ تُسعَّر رحلات المخيم للشخص: 150 ر.ق لليوم الكامل و350 ر.ق للمبيت. الأطفال دون 3 سنوات مجاناً، ومن 3 إلى 10 سنوات يدفعون 90 ر.ق لليوم الكامل أو 150 ر.ق للمبيت، ومن 11 سنة يدفعون سعر البالغين، فتدفع عائلة من شخصين بالغين وطفلين بين 3 و10 سنوات 480 ر.ق لليوم الكامل أو 1,000 ر.ق للمبيت. وتُحتسب أسعار الأطفال عند الحجز عبر الموقع.',
           },
         ],
       },
@@ -440,12 +447,13 @@ export const SEO_GUIDES: SeoGuide[] = [
   },
   {
     // Written 2026-08-26 from live catalogue values, then published once the
-    // owner confirmed the open facts (notably the dhow's 105-person capacity,
-    // which the per-head pricing argument below leans on).
+    // owner confirmed the open facts. Re-checked 2026-12-30: the dhow is
+    // QAR 2,000 per dhow for up to 35 guests, so the old per-head argument
+    // built on a larger capacity is gone.
     slug: 'best-water-activities-in-doha',
     published: true,
     priority: 0.7,
-    updated: '2026-08-26',
+    updated: '2026-12-30',
     title: {
       en: 'Best Water Activities in Doha 2026: Prices and What to Book',
       ar: 'أفضل الأنشطة المائية في الدوحة 2026: الأسعار وما الذي تحجزه',
@@ -455,8 +463,8 @@ export const SEO_GUIDES: SeoGuide[] = [
       ar: 'تجديف من 100 ر.ق، وقوارب سريعة من 350 ر.ق، ويخوت من 1,200 ر.ق — أفضل الأنشطة المائية في الدوحة مرتّبة حسب الميزانية، بأسعار حقيقية قابلة للحجز.',
     },
     intro: {
-      en: 'Doha sits on the Gulf, and almost everything worth doing here eventually involves getting on the water. The problem when you search for it is that most guides list activities without prices, so you cannot tell whether you are looking at a QAR 100 afternoon or a QAR 3,800 one. This guide is organised by what it costs, because that is the actual question.',
-      ar: 'تقع الدوحة على الخليج، وكل ما يستحق القيام به هنا ينتهي تقريباً بالنزول إلى الماء. والمشكلة عند البحث أن معظم الأدلة تسرد الأنشطة دون أسعار، فلا تعرف إن كنت أمام فترة بعد ظهر بـ100 ر.ق أم بـ3,800 ر.ق. هذا الدليل مرتّب حسب التكلفة، لأن ذلك هو السؤال الحقيقي.',
+      en: 'Doha sits on the Gulf, and almost everything worth doing here eventually involves getting on the water. The problem when you search for it is that most guides list activities without prices, so you cannot tell whether you are looking at a QAR 100 afternoon or a QAR 3,600 one. This guide is organised by what it costs, because that is the actual question.',
+      ar: 'تقع الدوحة على الخليج، وكل ما يستحق القيام به هنا ينتهي تقريباً بالنزول إلى الماء. والمشكلة عند البحث أن معظم الأدلة تسرد الأنشطة دون أسعار، فلا تعرف إن كنت أمام فترة بعد ظهر بـ100 ر.ق أم بـ3,600 ر.ق. هذا الدليل مرتّب حسب التكلفة، لأن ذلك هو السؤال الحقيقي.',
     },
     sections: [
       {
@@ -466,18 +474,14 @@ export const SEO_GUIDES: SeoGuide[] = [
             en: 'Kayaking is the cheapest way onto the Gulf and the easiest to do with no experience. A Kayak Ride is QAR 100 for an hour and a Kayaking Single QAR 180, both seating one. A Kayaking Double is QAR 280 and seats two — the one to pick if you are nervous, because sharing a boat with someone steadier makes a considerable difference on a first outing.',
             ar: 'التجديف أرخص طريقة للنزول إلى الخليج وأسهلها دون خبرة سابقة. جولة الكاياك بـ100 ر.ق لمدة ساعة، والكاياك الفردي بـ180 ر.ق، وكلاهما لشخص واحد. أما الكاياك المزدوج فبـ280 ر.ق ويتّسع لشخصين — وهو الخيار المناسب إن كنت متوتراً، فمشاركة القارب مع شخص أثبت تُحدث فرقاً كبيراً في أول خروج.',
           },
-          {
-            en: 'The other option in this band is Public Al Safliya Island Water Sports at QAR 125, a four-hour trip out to Al Safliya island. Note that this one is priced per person rather than per boat — almost everything else on this page is for the whole vessel. For the money it is the broadest experience here: you get the crossing and time in the water, not one or the other.',
-            ar: 'والخيار الآخر في هذه الفئة هو الرياضات المائية العامة في جزيرة الصفلية بـ125 ر.ق، وهي رحلة من أربع ساعات إلى جزيرة الصفلية. لاحظ أن سعرها يُحسب للشخص لا للقارب — بخلاف كل ما تبقّى في هذه الصفحة تقريباً الذي يُحسب للقارب كاملاً. وبهذا المبلغ تُعدّ أوسع تجربة هنا: تحصل على العبور والوقت في الماء معاً لا أحدهما.',
-          },
         ],
       },
       {
         heading: { en: 'QAR 350–900 — speedboats and the fun stuff', ar: 'من 350 إلى 900 ر.ق — القوارب السريعة والمرح' },
         body: [
           {
-            en: 'Speedboats are priced for the whole boat rather than per person, which makes them progressively better value the more of you there are. They run an hour each: QAR 350 for up to four people, QAR 450 for five, QAR 600 for eight. There is also a standard Speed boat at QAR 550 for seven, the Dragon and C Princess at QAR 500 each for five, and the Q Speed Boat at QAR 800 for ten — which works out at QAR 80 a head, the cheapest way to get a large group out together.',
-            ar: 'تُسعَّر القوارب السريعة للقارب كاملاً لا للشخص، ما يجعل قيمتها أفضل كلما زاد عددكم. ومدّتها ساعة لكل منها: 350 ر.ق حتى أربعة أشخاص، و450 ر.ق لخمسة، و600 ر.ق لثمانية. وهناك أيضاً قارب سريع قياسي بـ550 ر.ق لسبعة، وقاربا Dragon وC Princess بـ500 ر.ق لكل منهما لخمسة، وقارب Q السريع بـ800 ر.ق لعشرة — أي نحو 80 ر.ق للفرد، وهي أرخص طريقة لإخراج مجموعة كبيرة معاً.',
+            en: 'Speedboats are priced for the whole boat rather than per person, which makes them progressively better value the more of you there are. They run an hour each: QAR 350 for up to four people, QAR 450 for five, QAR 600 for eight. There is also the Speed Boat Rental at QAR 550 for seven and C Princess at QAR 500 for five.',
+            ar: 'تُسعَّر القوارب السريعة للقارب كاملاً لا للشخص، ما يجعل قيمتها أفضل كلما زاد عددكم. ومدّتها ساعة لكل منها: 350 ر.ق حتى أربعة أشخاص، و450 ر.ق لخمسة، و600 ر.ق لثمانية. وهناك أيضاً قارب سريع للإيجار بـ550 ر.ق لسبعة، وقارب الأميرة السريع (C Princess) بـ500 ر.ق لخمسة.',
           },
           {
             en: 'For something more active, a Wakeboard session is QAR 550 for up to five. Banana rides — the inflatable towed behind a boat, and the one activity groups reliably end up laughing through — are QAR 600 for the Banana Ride, seating five, and QAR 865 for the Banana Boat Ride, seating six. All of these run an hour.',
@@ -486,15 +490,11 @@ export const SEO_GUIDES: SeoGuide[] = [
         ],
       },
       {
-        heading: { en: 'QAR 1,000–1,800 — yachts, fishing and flying', ar: 'من 1,000 إلى 1,800 ر.ق — يخوت وصيد وطيران' },
+        heading: { en: 'QAR 1,000–1,500 — yachts, fishing and flying', ar: 'من 1,000 إلى 1,500 ر.ق — يخوت وصيد وطيران' },
         body: [
           {
-            en: 'This is where private charters begin, and the differences are in duration and size rather than price alone. The C-Ray Luxury Yacht is QAR 1,200 for two hours and takes five. The Versace Yacht and the Luxury Yacht Rental in Doha are QAR 1,500 for three hours and take fifteen — the best group-to-cost ratio in this band. The Q Luxury Yacht is QAR 1,600 for three hours and takes twelve. The Mini Yacht Ride is also QAR 1,500 but only an hour, for nine.',
-            ar: 'هنا تبدأ الرحلات الخاصة، والفروق بينها في المدة والحجم لا في السعر وحده. يخت C-Ray الفاخر بـ1,200 ر.ق لساعتين ويتّسع لخمسة. ويخت فيرزاتشي وتأجير يخت فاخر في الدوحة بـ1,500 ر.ق لثلاث ساعات ويتّسعان لخمسة عشر — وهي أفضل نسبة بين حجم المجموعة والتكلفة في هذه الفئة. ويخت Q الفاخر بـ1,600 ر.ق لثلاث ساعات ويتّسع لاثني عشر. أما جولة اليخت الصغير فبـ1,500 ر.ق أيضاً لكن لساعة واحدة، لتسعة أشخاص.',
-          },
-          {
-            en: 'A Catamaran is QAR 1,800 for four hours and takes ten. It is the steadier hull of everything in this band, which is worth knowing if anyone aboard is unsure about boats or prone to seasickness.',
-            ar: 'والكاتاماران بـ1,800 ر.ق لأربع ساعات ويتّسع لعشرة. وهو أثبت الهياكل في هذه الفئة كلها، وهو أمر يستحق المعرفة إن كان أحد الركاب غير مطمئن للقوارب أو عرضة لدوار البحر.',
+            en: 'This is where private charters begin, and the differences are in duration and size rather than price alone. The C-Ray Luxury Yacht is QAR 1,200 for two hours and takes five. The Versace Yacht and the Luxury Yacht Rental in Doha are QAR 1,500 for three hours and take fifteen — the best group-to-cost ratio in this band. The Mini Yacht Ride is also QAR 1,500 but only an hour, for nine.',
+            ar: 'هنا تبدأ الرحلات الخاصة، والفروق بينها في المدة والحجم لا في السعر وحده. يخت C-Ray الفاخر بـ1,200 ر.ق لساعتين ويتّسع لخمسة. ويخت فيرزاتشي وتأجير يخت فاخر في الدوحة بـ1,500 ر.ق لثلاث ساعات ويتّسعان لخمسة عشر — وهي أفضل نسبة بين حجم المجموعة والتكلفة في هذه الفئة. أما جولة اليخت الصغير فبـ1,500 ر.ق أيضاً لكن لساعة واحدة، لتسعة أشخاص.',
           },
           {
             en: 'Fishing sits in the same band and all three options run four hours: the Balhambar Boat Fishing Trip and the Marlin Speed Boat Fishing Trip are QAR 1,500 for up to seven, and a general Speedboat Fishing trip is QAR 1,500 for four. For the adrenaline end, Fly Board with Supercharge Jetski is QAR 1,000 for three people and the Jetboat QAR 1,000 for six, both an hour.',
@@ -506,12 +506,12 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'QAR 2,000 and up — full-day charters', ar: 'من 2,000 ر.ق فأكثر — رحلات اليوم الكامل' },
         body: [
           {
-            en: 'At the top end you are chartering the whole vessel, and the capacities change the arithmetic completely. A Traditional Dhow rental is QAR 2,000 for four hours and holds up to 105 people — at capacity that is roughly QAR 19 a head, which makes the most traditional boat on this page also the cheapest per person, undercutting a single kayak. The Safliyah water sports Trip is QAR 2,500 for five hours and takes 60.',
-            ar: 'في الفئة العليا أنت تستأجر القارب بأكمله، والسعات تغيّر الحساب تماماً. استئجار مركب داو تقليدي بـ2,000 ر.ق لأربع ساعات ويتّسع حتى 105 أشخاص — أي نحو 19 ر.ق للفرد عند اكتمال السعة، ما يجعل أعرق قارب في هذه الصفحة أرخصها أيضاً للشخص الواحد، بأقل من كاياك فردي. ورحلة الرياضات المائية في الصفلية بـ2,500 ر.ق لخمس ساعات وتتّسع لستين.',
+            en: 'At the top end you are chartering the whole vessel, and the capacities change the arithmetic completely. A Traditional Dhow rental is QAR 2,000 per dhow for four hours and takes up to 35 guests. The Safliyah Island Water Sports Trip is QAR 2,500 per boat for five hours and takes up to 15 people per boat.',
+            ar: 'في الفئة العليا أنت تستأجر القارب بأكمله، والسعات تغيّر الحساب تماماً. استئجار مركب داو تقليدي بـ2,000 ر.ق للمركب لأربع ساعات ويتّسع حتى 35 ضيفاً. ورحلة جزيرة السافلية للرياضات المائية بـ2,500 ر.ق للقارب لخمس ساعات وتتّسع حتى 15 شخصاً للقارب الواحد.',
           },
           {
-            en: 'Houseboats are the most expensive per booking and all run four hours: the Royal Home Houseboat at QAR 3,000 for 25 people, the Q Houseboat at QAR 3,000 for 20, and a standard Houseboat at QAR 3,800 for 25. The dhow is still worth singling out though — it is the wooden boat Qatar built its pearling economy on, which makes it the one trip on this page that is about the country rather than the view.',
-            ar: 'والبيوت العائمة هي الأغلى في الحجز الواحد ومدّتها جميعاً أربع ساعات: بيت Royal Home العائم بـ3,000 ر.ق لخمسة وعشرين شخصاً، وبيت Q العائم بـ3,000 ر.ق لعشرين، والبيت العائم القياسي بـ3,800 ر.ق لخمسة وعشرين. ومع ذلك يستحق الداو إفراداً بالذكر — فهو القارب الخشبي الذي بنت عليه قطر اقتصاد اللؤلؤ، وهو ما يجعله الرحلة الوحيدة في هذه الصفحة التي تدور حول البلد لا حول المنظر.',
+            en: 'Houseboats are the most expensive per booking and both run four hours: the Royal Home Houseboat at QAR 3,000 for 25 people and the standard Houseboat at QAR 3,600 for 25. The dhow is still worth singling out though — it is the wooden boat Qatar built its pearling economy on, which makes it the one trip on this page that is about the country rather than the view.',
+            ar: 'والبيوت العائمة هي الأغلى في الحجز الواحد ومدّة كل منها أربع ساعات: بيت Royal Home العائم بـ3,000 ر.ق لخمسة وعشرين شخصاً، والبيت العائم القياسي بـ3,600 ر.ق لخمسة وعشرين. ومع ذلك يستحق الداو إفراداً بالذكر — فهو القارب الخشبي الذي بنت عليه قطر اقتصاد اللؤلؤ، وهو ما يجعله الرحلة الوحيدة في هذه الصفحة التي تدور حول البلد لا حول المنظر.',
           },
         ],
       },
@@ -536,8 +536,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'معظم هذه القوارب مُدرجة في بوكس بارك، لذا احسب وقت التنقّل من مكان إقامتك. واحجز مسبقاً ليومي الجمعة والسبت — عطلة نهاية الأسبوع المحلية في قطر، وبالتالي اليومان اللذان يتركّز فيهما الطلب — خصوصاً في موسم الذروة.',
           },
           {
-            en: 'Bring more sun protection than you think you need; glare off the water roughly doubles the exposure. And understand how these prices work: with one exception on this page — Public Al Safliya Island Water Sports, which is per person — every price quoted here is for the entire boat, however many of you board it. That changes the arithmetic completely. A QAR 800 Q Speed Boat is QAR 80 each for ten people. Work out the per-head figure before deciding something is out of reach.',
-            ar: 'أحضر من الحماية من الشمس أكثر مما تظن أنك تحتاج؛ فانعكاس الضوء عن الماء يضاعف التعرّض تقريباً. وافهم كيف تعمل هذه الأسعار: باستثناء واحد في هذه الصفحة — الرياضات المائية العامة في جزيرة الصفلية التي تُحسب للشخص — كل سعر مذكور هنا هو للقارب بأكمله مهما كان عددكم على متنه. وهذا يغيّر الحساب تماماً. فقارب Q السريع بـ800 ر.ق يصبح 80 ر.ق للفرد بعشرة أشخاص. احسب نصيب الفرد قبل أن تقرّر أن شيئاً ما بعيد عن متناولك.',
+            en: 'Bring more sun protection than you think you need; glare off the water roughly doubles the exposure. And understand how these prices work: every price quoted here is for the entire boat, however many of you board it. That changes the arithmetic completely. A QAR 600 speedboat is QAR 75 each for eight people. Work out the per-head figure before deciding something is out of reach.',
+            ar: 'أحضر من الحماية من الشمس أكثر مما تظن أنك تحتاج؛ فانعكاس الضوء عن الماء يضاعف التعرّض تقريباً. وافهم كيف تعمل هذه الأسعار: كل سعر مذكور هنا هو للقارب بأكمله مهما كان عددكم على متنه. وهذا يغيّر الحساب تماماً. فالقارب السريع بـ600 ر.ق يصبح 75 ر.ق للفرد بثمانية أشخاص. احسب نصيب الفرد قبل أن تقرّر أن شيئاً ما بعيد عن متناولك.',
           },
         ],
       },
@@ -552,7 +552,7 @@ export const SEO_GUIDES: SeoGuide[] = [
     slug: 'best-activities-to-do-in-doha',
     published: true,
     priority: 0.7,
-    updated: '2026-08-26',
+    updated: '2026-12-30',
     title: {
       en: 'Best Activities to Do in Doha 2026: A Local Guide with Prices',
       ar: 'أفضل الأنشطة في الدوحة 2026: دليل محلي مع الأسعار',
@@ -574,8 +574,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'هذا هو النشاط الذي يميّز الدوحة، وأرخص الخيارات الجيدة. جولة الكاياك بـ100 ر.ق لساعة، والكاياك الفردي بـ180 ر.ق، والمزدوج بـ280 ر.ق. وإن كنت تفضّل الجلوس على التجديف، فالقارب السريع بـ350 ر.ق حتى أربعة أشخاص أو 450 ر.ق لخمسة — ولأن السعر يشمل القارب لا المقعد، فإنه ينخفض سريعاً للفرد متى كنتم عدة أشخاص.',
           },
           {
-            en: 'For an occasion, a private yacht starts at QAR 1,200 for the C-Ray and QAR 1,600 for the Q Luxury Yacht. A Traditional Dhow at QAR 2,000 is the more characterful choice — a wooden pearling boat rather than a modern hull. Departures are generally from Box Park on the old port side.',
-            ar: 'وللمناسبات، يبدأ اليخت الخاص من 1,200 ر.ق ليخت C-Ray و1,600 ر.ق ليخت Q الفاخر. أما مركب الداو التقليدي بـ2,000 ر.ق فهو الخيار الأكثر طابعاً — قارب لؤلؤ خشبي بدل هيكل حديث. وتنطلق الرحلات عموماً من بوكس بارك في الميناء القديم.',
+            en: 'For an occasion, private yachts run from QAR 1,200 for the C-Ray to QAR 1,500. A Traditional Dhow at QAR 2,000 is the more characterful choice — a wooden pearling boat rather than a modern hull. Departures are generally from Box Park on the old port side.',
+            ar: 'وللمناسبات، تبدأ اليخوت الخاصة من 1,200 ر.ق ليخت C-Ray وتصل إلى 1,500 ر.ق. أما مركب الداو التقليدي بـ2,000 ر.ق فهو الخيار الأكثر طابعاً — قارب لؤلؤ خشبي بدل هيكل حديث. وتنطلق الرحلات عموماً من بوكس بارك في الميناء القديم.',
           },
         ],
       },
@@ -596,12 +596,12 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'The desert, an hour away', ar: 'الصحراء على بُعد ساعة' },
         body: [
           {
-            en: 'You do not need to leave Doha for long to reach real desert. A Full-Day Desert Safari at QAR 150 per person is the best-value activity available and runs south to the Inland Sea at Khor Al Adaid, where the dunes meet tidal seawater. Operators use 4x4s because the last stretch is over sand.',
-            ar: 'لا تحتاج للابتعاد كثيراً عن الدوحة للوصول إلى صحراء حقيقية. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص هو أفضل نشاط من حيث القيمة، ويتجه جنوباً إلى البحر الداخلي في خور العديد حيث تلتقي الكثبان بمياه البحر. ويستخدم المشغّلون سيارات الدفع الرباعي لأن المسافة الأخيرة فوق الرمل.',
+            en: 'You do not need to leave Doha for long to reach real desert. A Full-Day Desert Safari at QAR 150 per person is the best-value activity available: a camp at Sealine from 2pm to 10pm, with dinner, sandboarding and swimming. There is no pickup from Doha, so you need to get to Sealine Beach Resort yourself, and the camp\'s transport takes you on from there. A 4x4 dune bashing ride can be added at QAR 1,000 per car, for up to 6 people.',
+            ar: 'لا تحتاج للابتعاد كثيراً عن الدوحة للوصول إلى صحراء حقيقية. سفاري الصحراء ليوم كامل بـ150 ر.ق للشخص هو أفضل نشاط من حيث القيمة: مخيم في سيلين من الساعة 2 ظهراً حتى 10 مساءً، مع العشاء والتزلج على الرمال والسباحة. ولا يوجد توصيل من الدوحة، فعليك الوصول بنفسك إلى منتجع شاطئ سيلين، ومن هناك تنقلك مواصلات المخيم. ويمكن إضافة جولة تطعيس بسيارة دفع رباعي بـ1,000 ر.ق للسيارة، حتى 6 أشخاص.',
           },
           {
-            en: 'If you have a free evening rather than a free day, an Overnight Desert Safari at Sealine Camp is QAR 250 per person. The stars are the actual reason to do it — Doha\'s light reaches further than you would expect, and you will not see a sky like that from the city.',
-            ar: 'وإن كان لديك مساء حر بدل يوم حر، فسفاري صحراوي مع مبيت في مخيم سيلين بـ250 ر.ق للشخص. والنجوم هي السبب الحقيقي للقيام به — فضوء الدوحة يمتد أبعد مما تتوقّع، ولن ترى سماءً كهذه من المدينة.',
+            en: 'If you have a free evening rather than a free day, an Overnight Desert Safari at Sealine Camp is QAR 350 per person. The stars are the actual reason to do it — Doha\'s light reaches further than you would expect, and you will not see a sky like that from the city.',
+            ar: 'وإن كان لديك مساء حر بدل يوم حر، فسفاري صحراوي مع مبيت في مخيم سيلين بـ350 ر.ق للشخص. والنجوم هي السبب الحقيقي للقيام به — فضوء الدوحة يمتد أبعد مما تتوقّع، ولن ترى سماءً كهذه من المدينة.',
           },
         ],
       },
@@ -618,8 +618,8 @@ export const SEO_GUIDES: SeoGuide[] = [
         heading: { en: 'If you want a base outside the city', ar: 'إن أردت قاعدة خارج المدينة' },
         body: [
           {
-            en: 'Renting a private place for a weekend is normal here. A Lusail Apartment is QAR 800, caravans start at QAR 1,050 for the Al Marona VIP, and full resorts and chalets run from QAR 1,200 for Cavilam Resort and from QAR 1,700 for Al Kadi Resort or J Rest Private Chalet. These suit groups who would rather have a kitchen and privacy than a hotel room.',
-            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد هنا. شقة في لوسيل بـ800 ر.ق، وتبدأ الكرفانات من 1,050 ر.ق لكرفان المارونة VIP، وتبدأ المنتجعات والشاليهات الكاملة من 1,200 ر.ق لمنتجع كافيلام، ومن 1,700 ر.ق لمنتجع الكادي أو شاليه J Rest الخاص. وتناسب هذه المجموعات التي تفضّل مطبخاً وخصوصية على غرفة فندقية.',
+            en: 'Renting a private place for a weekend is normal here. A Lusail Apartment is QAR 800, caravans start at QAR 1,200 for the Al Marona VVIP, and full resorts and chalets run from QAR 1,200 for Cavilam Resort and from QAR 1,700 for Al Kadi Resort or J Rest Private Chalet. These suit groups who would rather have a kitchen and privacy than a hotel room.',
+            ar: 'استئجار مكان خاص لعطلة نهاية الأسبوع أمر معتاد هنا. شقة في لوسيل بـ800 ر.ق، وتبدأ الكرفانات من 1,200 ر.ق لكرفان المارونة VVIP، وتبدأ المنتجعات والشاليهات الكاملة من 1,200 ر.ق لمنتجع كافيلام، ومن 1,700 ر.ق لمنتجع الكادي أو شاليه J Rest الخاص. وتناسب هذه المجموعات التي تفضّل مطبخاً وخصوصية على غرفة فندقية.',
           },
         ],
       },
@@ -644,8 +644,8 @@ export const SEO_GUIDES: SeoGuide[] = [
             ar: 'تفرغ الدوحة في نهاية الأسبوع، ومن المفيد معرفة إلى أين يذهب الناس حتى في رحلة قصيرة — مع التحقّق من مدة الطريق قبل الحجز، فقطر صغيرة لكن ليست إلى هذا الحد. الخور رحلة مريحة شمالاً على الساحل، وفيها كابينات الكرفان بـ1,500 ر.ق وتتّسع لنحو خمسة عشر شخصاً. أما الرويس فالتزام مختلف: تقع في أقصى شمال شبه الجزيرة، على بُعد أكثر من ساعة بكثير، وتستحق مبيتاً لا رحلة يوم واحد. ومنتجع كافيلام هناك بـ1,200 ر.ق حتى ثلاثين شخصاً وفيلا الشمال بـ2,500 ر.ق لما يصل إلى خمسين.',
           },
           {
-            en: 'West into the desert at Al Shahaniya, Ghatha Resort is QAR 1,500 for fifteen and Stone Chalet QAR 2,500 for eight — smaller, quieter, and closer to open desert than to a beach. South at Sealine, the Mais Al Reem Caravan is QAR 2,000 for fifteen, which puts you where the safaris launch.',
-            ar: 'وغرباً في الصحراء عند الشحانية، منتجع غاثة بـ1,500 ر.ق لخمسة عشر وشاليه ستون بـ2,500 ر.ق لثمانية — أصغر وأهدأ وأقرب إلى الصحراء المفتوحة منها إلى الشاطئ. وجنوباً في سيلين، كرفان ميس الريم بـ2,000 ر.ق لخمسة عشر، ما يضعك حيث تنطلق رحلات السفاري.',
+            en: 'West into the desert at Al Shahaniya, Ghatha Resort is QAR 1,500 for fifteen and Stone Chalet QAR 2,500 for eight — smaller, quieter, and closer to open desert than to a beach.',
+            ar: 'وغرباً في الصحراء عند الشحانية، منتجع غاثة بـ1,500 ر.ق لخمسة عشر وشاليه ستون بـ2,500 ر.ق لثمانية — أصغر وأهدأ وأقرب إلى الصحراء المفتوحة منها إلى الشاطئ.',
           },
           {
             en: 'Inside the city, a Lusail Apartment at QAR 800 suits two, while Al Kadi Resort and J Rest Private Chalet are from QAR 1,700 each for up to thirty. Because these are priced per property rather than per guest, a group almost always pays less per head here than for hotel rooms.',
