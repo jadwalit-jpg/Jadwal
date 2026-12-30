@@ -6,6 +6,17 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* `cphone:` = on a phone AND on a customer page. For shared components (the
+   Button, toasts) that staff screens also use: the class does nothing there.
+   Customer pages carry a [data-customer-ui] marker (components/customer-shell). */
+@custom-variant cphone {
+  @media (max-width: 639.98px) {
+    body:has([data-customer-ui]) & {
+      @slot;
+    }
+  }
+}
+
 /* ──────────────────────────────────────────────────────────────
    Jadwal design tokens
    Mirrors Design System/lib/tokens.jsx — warm off-white bg, sky
@@ -145,6 +156,11 @@ body {
      edge instead of dragging the whole page sideways on mobile.
      `clip` (not `hidden`) preserves position:sticky inside the viewport. */
   overflow-x: clip;
+  /* The viewport covers the whole screen (viewport-fit=cover, see layout.tsx)
+     so the bottom safe area can be measured. In landscape that would put text
+     under the notch, so the page keeps clear of the two sides. 0 elsewhere. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -225,6 +241,112 @@ body {
   font-size: 0.875rem !important; /* 14px */
   line-height: 1.4 !important;
   font-weight: 600 !important;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Phone rules for customer pages (20 Dec 2026: "it's not mobile friendly")
+
+   Scoped with body:has([data-customer-ui]) so they cover every customer page,
+   dialogs and toasts included, and never an admin or vendor screen. These are
+   written outside any @layer on purpose: unlayered rules win over Tailwind's
+   utility classes, so a new component cannot opt out by accident.
+   ────────────────────────────────────────────────────────────── */
+
+/* Text a customer or a vendor typed (titles, descriptions, addresses,
+   reviews, add-on names). A pasted link or a word with no spaces breaks
+   instead of pushing the page wider than the screen, and the block may
+   shrink inside a flex or grid row. */
+.user-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* Safety net for everything else: a word longer than its line breaks instead
+   of sticking out. No effect on text that fits. */
+body:has([data-customer-ui]) {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 639.98px) {
+  /* Readable text: on a phone nothing is smaller than 14px. Arabic already had
+     this floor (rule above); this is the same floor for English. `.text-fixed`
+     opts a decoration out (a count bubble); it is not for text people read. */
+  body:has([data-customer-ui]) :is(
+    .text-xs,
+    .text-\[8px\],
+    .text-\[9px\],
+    .text-\[10px\],
+    .text-\[11px\],
+    .text-\[12px\],
+    .text-\[12\.5px\],
+    .text-\[13px\],
+    .text-\[13\.5px\]
+  ):not(.text-fixed) {
+    font-size: 0.875rem;
+    line-height: var(--tw-leading, 1.4);
+  }
+
+  /* Map zoom buttons: 30px in Leaflet's own stylesheet, 44px to tap. */
+  body:has([data-customer-ui]) .leaflet-touch .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
+/* Form fields are 16px on phones and other touch screens. iOS Safari zooms the
+   whole page when a focused field is smaller and does not zoom back out, which
+   leaves the page wider than the screen. Fields that are already larger (the
+   code boxes) keep their size. The :root prefix and the :not() lists make this
+   stronger than the Arabic 14px floor above, which also matches `text-sm`
+   fields. Page zoom itself stays available (no maximum-scale). */
+@media (max-width: 639.98px), (hover: none) and (pointer: coarse) {
+  :root body:has([data-customer-ui]) :is(input, select, textarea):not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="file"],
+    [type="color"],
+    [type="hidden"],
+    [type="button"],
+    [type="submit"]
+  ):not(
+    .text-base,
+    .text-lg,
+    .text-xl,
+    [class*="text-2xl"],
+    [class*="text-3xl"],
+    [class*="text-4xl"],
+    [class*="text-[16"],
+    [class*="text-[17"],
+    [class*="text-[18"],
+    [class*="text-[19"],
+    [class*="text-[2"],
+    [class*="text-[3"]
+  ) {
+    font-size: 1rem !important;
+  }
+}
+
+/* Fixed helpers at the bottom of the screen (WhatsApp button, cookie banner)
+   stay clear of the iPhone home indicator and of a page's own bottom bar. A
+   bar publishes its height as --jadwal-bottom-bar (lib/bottom-bar.ts); with no
+   bar the variable is unset and counts as 0. */
+.jadwal-float-bottom {
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px), calc(var(--jadwal-bottom-bar, 0px) + 0.75rem));
+}
+/* One step higher on phones: toasts and prompts sit above the WhatsApp button
+   (48px plus a gap) instead of on top of it. */
+.jadwal-stack-bottom {
+  bottom: calc(
+    max(1rem, env(safe-area-inset-bottom, 0px), calc(var(--jadwal-bottom-bar, 0px) + 0.75rem)) + 3.75rem
+  );
+}
+@media (min-width: 640px) {
+  .jadwal-float-bottom,
+  .jadwal-stack-bottom {
+    bottom: max(1.5rem, env(safe-area-inset-bottom, 0px), calc(var(--jadwal-bottom-bar, 0px) + 0.75rem));
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────

@@ -45,6 +45,12 @@ api.interceptors.response.use(
       const data = error.response.data as Record<string, unknown>;
       const retryAfter = typeof data?.retryAfterSeconds === 'number' ? data.retryAfterSeconds : 60;
       data.message = `Too many requests. Please wait ${retryAfter} seconds before trying again.`;
+      // The same sentence in the page's language: getApiError reads the code
+      // (errors.COMMON.RATE_LIMITED) before the English message above.
+      if (typeof data.errorCode !== 'string') {
+        data.errorCode = 'COMMON.RATE_LIMITED';
+        data.params = { seconds: retryAfter };
+      }
       return Promise.reject(error);
     }
 

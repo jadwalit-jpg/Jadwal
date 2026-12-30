@@ -31,6 +31,9 @@ jest.mock('next/navigation', () => ({
 // The real i18next singleton boots resources and fires listeners; for these
 // tests we only care which router calls happen for a given target language.
 let currentLang = 'en';
+// What the `jadwal_lang` cookie holds, and the spy for writes to it.
+let cookieLang = 'en';
+const persistLang = jest.fn();
 jest.mock('@/lib/i18n', () => ({
   __esModule: true,
   default: {
@@ -45,6 +48,8 @@ jest.mock('@/lib/i18n', () => ({
   },
   isLang: (v: unknown) => v === 'en' || v === 'ar',
   readLangClient: () => 'en',
+  readLangCookieClient: () => cookieLang,
+  persistLang: (lng: string) => persistLang(lng),
 }));
 
 jest.mock('react-i18next', () => ({
@@ -70,7 +75,62 @@ function setPath(pathname: string) {
 beforeEach(() => {
   push.mockClear();
   refresh.mockClear();
+  persistLang.mockClear();
   currentLang = 'en';
+  cookieLang = 'en';
+});
+
+/**
+ * A visitor who lands on an /ar link never "switched" language, so nothing had
+ * saved Arabic for them: /login, My Bookings and the payment return page (no
+ * /ar address, language from the cookie alone) then loaded in English.
+ */
+describe('an /ar address saves Arabic as the visitor\'s language', () => {
+  it('writes the cookie on first paint when it is not Arabic yet', () => {
+    setPath('/ar/activity/north-villa');
+    currentLang = 'ar';
+    render(
+      <I18nProvider initialLang="ar">
+        <span>page</span>
+      </I18nProvider>,
+    );
+    expect(persistLang).toHaveBeenCalledTimes(1);
+    expect(persistLang).toHaveBeenCalledWith('ar');
+  });
+
+  it('does not write it again when it is already Arabic', () => {
+    setPath('/ar/explore');
+    currentLang = 'ar';
+    cookieLang = 'ar';
+    render(
+      <I18nProvider initialLang="ar">
+        <span>page</span>
+      </I18nProvider>,
+    );
+    expect(persistLang).not.toHaveBeenCalled();
+  });
+
+  it('an English address never touches a stored choice', () => {
+    setPath('/explore');
+    cookieLang = 'ar';
+    render(
+      <I18nProvider initialLang="en">
+        <span>page</span>
+      </I18nProvider>,
+    );
+    expect(persistLang).not.toHaveBeenCalled();
+  });
+
+  it('pages with no /ar address (My Bookings) do not write it either', () => {
+    setPath('/bookings');
+    currentLang = 'ar';
+    render(
+      <I18nProvider initialLang="ar">
+        <span>page</span>
+      </I18nProvider>,
+    );
+    expect(persistLang).not.toHaveBeenCalled();
+  });
 });
 
 describe('language switch on a PUBLIC route (has an /ar twin)', () => {

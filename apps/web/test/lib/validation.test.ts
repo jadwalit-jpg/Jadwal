@@ -7,6 +7,7 @@ import {
   validatePhone,
   validateSlug,
   validateLoginForm,
+  validationMessage,
 } from '@/lib/validation';
 
 describe('sanitize', () => {
@@ -74,8 +75,8 @@ describe('validateEmail', () => {
   });
 
   it('rejects empty/blank email with a clear message', () => {
-    expect(validateEmail('')).toEqual({ valid: false, error: 'Email is required' });
-    expect(validateEmail('   ')).toEqual({ valid: false, error: 'Email is required' });
+    expect(validateEmail('')).toMatchObject({ valid: false, error: 'Email is required' });
+    expect(validateEmail('   ')).toMatchObject({ valid: false, error: 'Email is required' });
   });
 
   it.each([
@@ -93,7 +94,7 @@ describe('validateEmail', () => {
 
   it('rejects overly long email addresses (>254 chars)', () => {
     const long = 'a'.repeat(250) + '@b.co';
-    expect(validateEmail(long)).toEqual({ valid: false, error: 'Email is too long' });
+    expect(validateEmail(long)).toMatchObject({ valid: false, error: 'Email is too long' });
   });
 });
 
@@ -103,33 +104,33 @@ describe('validatePassword', () => {
   });
 
   it('rejects empty', () => {
-    expect(validatePassword('')).toEqual({ valid: false, error: 'Password is required' });
+    expect(validatePassword('')).toMatchObject({ valid: false, error: 'Password is required' });
   });
 
   it('rejects short passwords (< 8 chars)', () => {
     const r = validatePassword('Ab1');
-    expect(r).toEqual({ valid: false, error: 'Password must be at least 8 characters' });
+    expect(r).toMatchObject({ valid: false, error: 'Password must be at least 8 characters' });
   });
 
   it('rejects overly long passwords (> 128 chars)', () => {
     const r = validatePassword('A1' + 'a'.repeat(200));
-    expect(r).toEqual({ valid: false, error: 'Password is too long' });
+    expect(r).toMatchObject({ valid: false, error: 'Password is too long' });
   });
 
   it('requires lowercase', () => {
-    expect(validatePassword('ABCDEFG1')).toEqual({
+    expect(validatePassword('ABCDEFG1')).toMatchObject({
       valid: false, error: 'Password must contain at least one lowercase letter',
     });
   });
 
   it('requires uppercase', () => {
-    expect(validatePassword('abcdefg1')).toEqual({
+    expect(validatePassword('abcdefg1')).toMatchObject({
       valid: false, error: 'Password must contain at least one uppercase letter',
     });
   });
 
   it('requires a digit', () => {
-    expect(validatePassword('Abcdefgh')).toEqual({
+    expect(validatePassword('Abcdefgh')).toMatchObject({
       valid: false, error: 'Password must contain at least one number',
     });
   });
@@ -145,25 +146,25 @@ describe('validateFullName', () => {
   });
 
   it('rejects empty / too short', () => {
-    expect(validateFullName('')).toEqual({ valid: false, error: 'Full name is required' });
-    expect(validateFullName('A')).toEqual({ valid: false, error: 'Name is too short' });
+    expect(validateFullName('')).toMatchObject({ valid: false, error: 'Full name is required' });
+    expect(validateFullName('A')).toMatchObject({ valid: false, error: 'Name is too short' });
   });
 
   it('rejects names > 100 chars', () => {
-    expect(validateFullName('x'.repeat(101))).toEqual({ valid: false, error: 'Name is too long' });
+    expect(validateFullName('x'.repeat(101))).toMatchObject({ valid: false, error: 'Name is too long' });
   });
 
   it('rejects names containing unsafe characters', () => {
     for (const ch of ['<', '>', '{', '}', '(', ')', '[', ']', '\\', '/', ';', '@', '$', '#', '%', '&', '*', '!']) {
       const r = validateFullName(`Naji${ch}Khalil`);
-      expect(r).toEqual({ valid: false, error: 'Name contains invalid characters' });
+      expect(r).toMatchObject({ valid: false, error: 'Name contains invalid characters' });
     }
   });
 
   it('rejects names containing ASCII digits', () => {
     for (const sample of ['John 1', 'Naji9', '5lice', 'Mary 23 Smith']) {
       const r = validateFullName(sample);
-      expect(r).toEqual({ valid: false, error: 'Name cannot contain numbers' });
+      expect(r).toMatchObject({ valid: false, error: 'Name cannot contain numbers' });
     }
   });
 
@@ -172,7 +173,7 @@ describe('validateFullName', () => {
     // as ASCII; reject these the same way to avoid an unicode bypass.
     for (const sample of ['لمى٥', 'محمد ١', 'سارة٢٣']) {
       const r = validateFullName(sample);
-      expect(r).toEqual({ valid: false, error: 'Name cannot contain numbers' });
+      expect(r).toMatchObject({ valid: false, error: 'Name cannot contain numbers' });
     }
   });
 });
@@ -203,7 +204,7 @@ describe('validatePhone', () => {
     });
 
     it('rejects non-numeric input', () => {
-      expect(validatePhone('+974abcdefgh', 'QA')).toEqual({
+      expect(validatePhone('+974abcdefgh', 'QA')).toMatchObject({
         valid: false,
         error: 'Phone number must contain only digits',
       });
@@ -212,7 +213,7 @@ describe('validatePhone', () => {
 
   it('falls back to generic validation when country is unknown', () => {
     expect(validatePhone('+14155551234')).toEqual({ valid: true });
-    expect(validatePhone('abc')).toEqual({ valid: false, error: 'Invalid phone number' });
+    expect(validatePhone('abc')).toMatchObject({ valid: false, error: 'Invalid phone number' });
   });
 });
 
@@ -229,7 +230,7 @@ describe('validateSlug', () => {
   });
 
   it('rejects slugs > 60 chars', () => {
-    expect(validateSlug('a'.repeat(61))).toEqual({ valid: false, error: 'Slug is too long' });
+    expect(validateSlug('a'.repeat(61))).toMatchObject({ valid: false, error: 'Slug is too long' });
   });
 });
 
@@ -240,12 +241,92 @@ describe('validateLoginForm', () => {
 
   it('short-circuits on an email error', () => {
     const r = validateLoginForm('bad-email', 'Str0ngPass!');
-    expect(r).toEqual({ valid: false, error: 'Invalid email address' });
+    expect(r).toMatchObject({ valid: false, error: 'Invalid email address' });
   });
 
   it('surfaces the password error when email is fine', () => {
     const r = validateLoginForm('naji@jadwal.app', 'weak');
     expect(r.valid).toBe(false);
     expect((r as any).error).toMatch(/at least 8 characters/);
+  });
+});
+
+/**
+ * Customer pages show these messages in the page's language. Each failed check
+ * therefore names a locale key; the English sentence stays as the fallback and
+ * for the screens that still print it directly.
+ */
+describe('locale keys on failed checks', () => {
+  const en = jest.requireActual('@/locales/en.json') as Record<string, unknown>;
+  const ar = jest.requireActual('@/locales/ar.json') as Record<string, unknown>;
+  const lookup = (bundle: Record<string, unknown>, key: string): unknown =>
+    key.split('.').reduce<unknown>(
+      (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      bundle,
+    );
+
+  const failures = [
+    validateEmail(''),
+    validateEmail('nope'),
+    validateEmail('a'.repeat(250) + '@b.co'),
+    validatePassword(''),
+    validatePassword('Ab1'),
+    validatePassword('A1' + 'a'.repeat(130)),
+    validatePassword('ABCDEFG1'),
+    validatePassword('abcdefg1'),
+    validatePassword('Abcdefgh'),
+    validateFullName(''),
+    validateFullName('A'),
+    validateFullName('A'.repeat(101)),
+    validateFullName('John 3'),
+    validateFullName('John <>'),
+    validatePhone('55abc123', 'QA'),
+    validatePhone('5512', 'QA'),
+    validatePhone('12'),
+    validateSlug(''),
+    validateSlug('Not A Slug'),
+    validateSlug('a'.repeat(61)),
+  ];
+
+  it('every failed check has a key that exists in both locale files', () => {
+    for (const result of failures) {
+      expect(result.valid).toBe(false);
+      if (result.valid) continue;
+      expect(result.key).toMatch(/^validation\.[A-Za-z]+$/);
+      expect(typeof lookup(en, result.key)).toBe('string');
+      expect(typeof lookup(ar, result.key)).toBe('string');
+    }
+  });
+
+  it('the English locale text says the same as the built-in sentence', () => {
+    const same = [validateEmail(''), validatePassword('Ab1'), validateFullName('John 3'), validatePhone('12')];
+    for (const result of same) {
+      if (result.valid) continue;
+      expect(lookup(en, result.key)).toBe(result.error);
+    }
+  });
+
+  it('the phone length message carries the number of digits and the pattern', () => {
+    const result = validatePhone('5512', 'QA');
+    expect(result).toMatchObject({
+      valid: false,
+      key: 'validation.phoneExpectedDigits',
+      params: { digits: 8, example: '+974 XXXXXXXX' },
+    });
+  });
+
+  it('validationMessage translates with the key and passes the params', () => {
+    const t = jest.fn((key: string, options: Record<string, unknown>) => `${key}|${String(options.digits ?? '')}`);
+    expect(validationMessage(validatePhone('5512', 'QA'), t)).toBe('validation.phoneExpectedDigits|8');
+    expect(t).toHaveBeenCalledWith(
+      'validation.phoneExpectedDigits',
+      expect.objectContaining({ defaultValue: 'Expected 8 digits for Qatar (+974 XXXXXXXX)', digits: 8 }),
+    );
+  });
+
+  it('validationMessage is empty for a check that passed', () => {
+    const t = jest.fn(() => 'unused');
+    expect(validationMessage(validateEmail('a@b.co'), t)).toBe('');
+    expect(t).not.toHaveBeenCalled();
   });
 });

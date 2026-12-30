@@ -78,7 +78,9 @@ export function PushPrompt() {
   return (
     <div
       className={cn(
-        'fixed bottom-6 inset-x-6 sm:inset-x-auto sm:inset-e-6 sm:max-w-sm z-50',
+        // Above the WhatsApp button and any page bottom bar on phones
+        // (`.jadwal-stack-bottom`); the end-corner card from sm up.
+        'jadwal-stack-bottom fixed inset-x-4 sm:inset-x-auto sm:inset-e-6 sm:max-w-sm z-50',
         'transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none',
         visible ? 'translate-y-0 opacity-100' : 'translate-y-12 opacity-0 pointer-events-none',
       )}
@@ -96,22 +98,29 @@ export function PushPrompt() {
           </p>
           <div className="flex items-center gap-2 mt-3">
             <button
+              type="button"
               onClick={handleEnable}
               disabled={subscribing}
-              className="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+              className="min-h-11 px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               {subscribing ? t('common.loading') : t('notifications.enablePush')}
             </button>
             <button
+              type="button"
               onClick={handleDismiss}
-              className="px-3 py-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
+              className="min-h-11 px-3 py-1.5 text-xs text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
             >
               {t('notifications.notNow')}
             </button>
           </div>
         </div>
-        <button onClick={handleDismiss} className="text-gray-300 dark:text-slate-600 hover:text-gray-500 dark:hover:text-slate-400 cursor-pointer">
-          <X className="h-4 w-4" />
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label={t('common.close')}
+          className="grid h-11 w-11 shrink-0 -me-2 -mt-2 place-items-center rounded-lg text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 cursor-pointer"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>

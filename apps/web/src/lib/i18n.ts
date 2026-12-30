@@ -56,22 +56,32 @@ i18n.use(initReactI18next).init({
 });
 
 /**
- * Persist language choice. On change we write BOTH a cookie (so server can
- * read it on the next request) and localStorage (legacy, retained so in-
- * flight tabs keep working). Doc dir + lang attrs are applied to the live DOM.
+ * Save the language so the server can read it on the next request: a cookie
+ * (1 year, root path, SameSite=Lax; survives top-level navigation and blocks
+ * third-party contexts) plus localStorage (legacy, kept so in-flight tabs keep
+ * working). The cookie is not HttpOnly because the client-side i18n init reads
+ * it synchronously to avoid a paint flash on hard refresh. The Secure flag is
+ * set only over HTTPS so local development over plain http still works. The
+ * value is enum-bounded ('en' | 'ar'), so it is not an injection surface.
+ *
+ * Called on every language change, and by I18nProvider for a visitor who
+ * ARRIVES on an /ar link. That second case never fires `languageChanged` (the
+ * page already starts in Arabic), so before it existed such a visitor had no
+ * cookie at all, and every page without an /ar address (login, My Bookings,
+ * the return from the payment provider) loaded in English for them.
  */
-i18n.on('languageChanged', (lng) => {
+export function persistLang(lng: Lang): void {
   if (typeof window === 'undefined') return;
   try { localStorage.setItem(STORAGE_KEY, lng); } catch { /* private mode */ }
-  // Cookie persistence: 1 year, root path, SameSite=Lax (survives top-level
-  // nav + blocks third-party cross-site contexts). Not HttpOnly because the
-  // client-side i18n init needs to read it synchronously to avoid a paint
-  // flash on hard refresh. Secure flag set only over HTTPS so dev on
-  // http://localhost still works. Cookie value is enum-bounded ('en'|'ar'),
-  // no user-controlled content, so it's not an injection surface.
   const isSecure = window.location.protocol === 'https:';
   const flags = `path=/; max-age=31536000; samesite=lax${isSecure ? '; secure' : ''}`;
   document.cookie = `${LANG_COOKIE}=${lng}; ${flags}`;
+}
+
+/** On change: save the choice and apply dir + lang to the live document. */
+i18n.on('languageChanged', (lng) => {
+  if (typeof window === 'undefined') return;
+  if (isLang(lng)) persistLang(lng);
   document.documentElement.lang = lng;
   document.documentElement.dir = lng === 'ar' ? 'rtl' : 'ltr';
 });

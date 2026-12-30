@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { LocaleLink } from '@/components/locale-link';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
@@ -72,7 +72,10 @@ export default function TermsConsentGate() {
   return (
     <div
       className={cn(
-        'fixed bottom-4 end-4 z-50 w-[min(92vw,22rem)] font-outfit',
+        // Phones: full width with a margin, above the WhatsApp button and any
+        // page bottom bar (`.jadwal-stack-bottom`), so it never covers the
+        // listing's Book button. From sm up: the end-corner card it always was.
+        'jadwal-stack-bottom fixed inset-x-3 z-50 font-outfit sm:inset-x-auto sm:end-4 sm:w-[22rem]',
         'transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none',
         visible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0 pointer-events-none',
       )}
@@ -87,15 +90,15 @@ export default function TermsConsentGate() {
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-slate-400 text-start">
               {t('auth.termsGate.bannerBody', 'Browse freely — to book, please accept our')}{' '}
-              <Link href="/terms" target="_blank" className="underline text-[#1d4f35] dark:text-emerald-400">{t('terms.title')}</Link>
+              <LocaleLink href="/terms" target="_blank" className="underline text-[#1d4f35] dark:text-emerald-400">{t('terms.title')}</LocaleLink>
               {' '}{t('auth.and')}{' '}
-              <Link href="/privacy" target="_blank" className="underline text-[#1d4f35] dark:text-emerald-400">{t('privacy.title')}</Link>.
+              <LocaleLink href="/privacy" target="_blank" className="underline text-[#1d4f35] dark:text-emerald-400">{t('privacy.title')}</LocaleLink>.
             </p>
             <button
               type="button"
               onClick={accept}
               disabled={submitting}
-              className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1d4f35] hover:bg-[#163e29] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl bg-[#1d4f35] hover:bg-[#163e29] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('auth.termsGate.accept', 'Accept')}
@@ -105,7 +108,7 @@ export default function TermsConsentGate() {
             type="button"
             onClick={dismiss}
             aria-label={t('auth.termsGate.dismiss', 'Dismiss')}
-            className="shrink-0 -me-1 -mt-1 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+            className="grid h-11 w-11 shrink-0 -me-2 -mt-2 place-items-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

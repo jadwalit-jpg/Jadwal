@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Tajawal, Outfit } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
@@ -79,6 +79,17 @@ const siteUrl = (() => {
     return new URL('http://127.0.0.1:3000');
   }
 })();
+
+// The page covers the whole screen (viewport-fit=cover) so the iPhone's bottom
+// safe area can be measured: without it Safari reports the inset as 0 and the
+// Book bar and the WhatsApp button sit under the home indicator. Width and
+// scale are Next's defaults, stated here because this export replaces them.
+// No maximum-scale: pinch zoom stays available.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
